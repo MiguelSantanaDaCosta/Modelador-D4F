@@ -547,9 +547,10 @@ fn rasterize_ui(a: &mut App, w: usize, h: usize, path: &str) {
     let ctx = egui::Context::default();
     let mut textures: HashMap<egui::TextureId, (usize, usize, Vec<[u8; 4]>)> = HashMap::new();
     let mut prims = vec![];
-    for _ in 0..3 {
+    for n in 0..30 {
         let mut out = ctx.run_ui(
             egui::RawInput {
+                time: Some(n as f64 * 0.05),
                 screen_rect: Some(Rect::from_min_size(
                     Pos2::ZERO,
                     egui::vec2(w as f32, h as f32),
@@ -805,4 +806,77 @@ fn forma_pronta_na_face_do_3d_corta_ou_une() {
     a.new_op = Op::Add; // Base não existe na face: vira saliência
     a.place_primitive(v, at, Some((d, sg)));
     assert_eq!(a.sk.view(v).last().unwrap().op, Op::Join);
+}
+
+fn key(k: egui::Key, pressed: bool) -> egui::Event {
+    egui::Event::Key {
+        key: k,
+        physical_key: Some(k),
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+/// F1 abre e fecha a ajuda, Esc fecha, e a janela desenha.
+#[test]
+fn ajuda_abre_com_f1_e_fecha_com_esc() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    assert!(!a.show_help);
+    frame(
+        &ctx,
+        &mut a,
+        vec![key(egui::Key::F1, true), key(egui::Key::F1, false)],
+    );
+    assert!(a.show_help, "F1 abre");
+    frame(&ctx, &mut a, vec![]);
+    frame(
+        &ctx,
+        &mut a,
+        vec![key(egui::Key::Escape, true), key(egui::Key::Escape, false)],
+    );
+    assert!(!a.show_help, "Esc fecha");
+    frame(
+        &ctx,
+        &mut a,
+        vec![key(egui::Key::F1, true), key(egui::Key::F1, false)],
+    );
+    frame(
+        &ctx,
+        &mut a,
+        vec![key(egui::Key::F1, true), key(egui::Key::F1, false)],
+    );
+    assert!(!a.show_help, "F1 de novo fecha");
+}
+
+/// A tecla 1 realmente foca a primeira vista, como a ajuda diz.
+#[test]
+fn teclas_de_foco_batem_com_o_que_a_ajuda_promete() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    for (i, pane) in Pane::ALL_ORDER.iter().enumerate() {
+        let k = [
+            egui::Key::Num1,
+            egui::Key::Num2,
+            egui::Key::Num3,
+            egui::Key::Num4,
+        ][i];
+        a.layout.focus = None;
+        frame(&ctx, &mut a, vec![key(k, true), key(k, false)]);
+        assert_eq!(a.layout.focus, Some(*pane), "tecla {}", i + 1);
+    }
+}
+
+#[test]
+#[ignore]
+fn inspecao_visual_da_ajuda() {
+    let Ok(dir) = std::env::var("INSPECAO_DIR") else {
+        return;
+    };
+    let mut a = app();
+    a.show_help = true;
+    rasterize_ui(&mut a, 1300, 800, &format!("{dir}/ui_ajuda.rgb"));
 }

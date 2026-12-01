@@ -122,6 +122,13 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(6.0);
                 if ui
+                    .add(egui::Button::new("Ajuda").selected(self.show_help))
+                    .on_hover_text("Atalhos e roteiro de uso (F1)")
+                    .clicked()
+                {
+                    self.show_help = !self.show_help;
+                }
+                if ui
                     .add(egui::Button::new("Formas").selected(self.show_shapes))
                     .on_hover_text("Mostrar ou ocultar o painel de formas")
                     .clicked()

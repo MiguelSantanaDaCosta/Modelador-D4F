@@ -22,6 +22,12 @@ impl Pane {
     }
 }
 
+impl Pane {
+    /// Ordem das teclas 1–4 e dos botões da barra de vistas.
+    #[cfg(test)]
+    pub(crate) const ALL_ORDER: [Pane; 4] = PANES;
+}
+
 pub(crate) const PANES: [Pane; 4] = [
     Pane::Flat(ViewKind::Top),
     Pane::Iso,
@@ -517,6 +523,17 @@ impl App {
 
     /// Teclas 1–4 focam uma vista; 0 volta ao layout.
     pub(crate) fn view_hotkeys(&mut self, ui: &egui::Ui) {
+        let (f1, esc) = ui.input(|i| {
+            (
+                i.key_pressed(egui::Key::F1),
+                i.key_pressed(egui::Key::Escape),
+            )
+        });
+        if f1 {
+            self.show_help = !self.show_help;
+        } else if esc && self.show_help {
+            self.show_help = false;
+        }
         let keys = [
             egui::Key::Num1,
             egui::Key::Num2,

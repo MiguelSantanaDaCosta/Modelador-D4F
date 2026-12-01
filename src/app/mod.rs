@@ -1,6 +1,7 @@
 mod actions;
 #[cfg(test)]
 mod e2e_tests;
+mod help;
 mod icons;
 mod interaction;
 mod layout;
@@ -159,6 +160,7 @@ impl App {
         });
 
         self.dimension_box(ui.ctx());
+        self.help_window(ui.ctx());
         self.poll_index(ui.ctx());
         if self.enc_auto
             && self.enc_key != 0

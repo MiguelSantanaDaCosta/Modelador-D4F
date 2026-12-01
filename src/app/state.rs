@@ -141,6 +141,7 @@ pub(crate) struct App {
     pub(crate) cut_spec: cuts::CutSpec,
     pub(crate) prim: primitives::PrimSpec,
     pub(crate) show_shapes: bool,
+    pub(crate) show_help: bool,
     pub(crate) dim_edit: bool,
     pub(crate) finish: finish::FinishSpec,
     /// Ponto e normal da face sob o mouse na vista 3D (pré-visualização).
@@ -269,6 +270,7 @@ impl App {
             cut_spec: cuts::CutSpec::default(),
             prim: primitives::PrimSpec::default(),
             show_shapes: true,
+            show_help: false,
             dim_edit: false,
             finish: finish::FinishSpec::default(),
             cut_hover: None,

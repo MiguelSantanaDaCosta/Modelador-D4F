@@ -97,11 +97,11 @@ termos técnicos). Português com termos do CAD; ícones desenhados em código
 - **R3 – Biblioteca de formas (estilo Tinkercad)** (concluído)
   - [x] Painel direito com formas prontas e componentes; arrastar para uma vista.
   - [x] Caixa de dimensões ao selecionar uma forma.
-- **R4 – Terminologia, tema e ajuda** (nomes concluídos; tema descartado; ajuda pendente)
+- **R4 – Terminologia, tema e ajuda** (concluído; tema de cores descartado)
   - [x] Nomes do CAD: Esboço, Extrusão base/boss/corte, Plano, Recurso.
   - [-] Tema de cores do CAD: descartado a pedido (a aparência atual fica).
-  - [ ] Atalhos visíveis.
-  - [ ] Dicas ao passar o mouse e tela de ajuda rápida.
+  - [x] Atalhos visíveis.
+  - [x] Dicas ao passar o mouse e tela de ajuda rápida.
 
 ## Próximas implementações
 Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):

@@ -106,6 +106,13 @@ vermelhos na vista 3D (mais vermelho = mais fino). A marcação some quando o
 sólido muda, e é preciso analisar de novo. É uma amostragem: detalhes menores
 que o espaçamento entre pontos podem passar despercebidos.
 
+## Ajuda rápida
+
+Pressione **F1** (ou o botão **Ajuda** no topo) para abrir a ajuda: roteiro de
+uso em cinco passos, atalhos de teclado, uso do mouse nas vistas 2D e no 3D e uma
+descrição de cada área da tela. **Esc** ou F1 de novo fecham. Os botões da barra
+de comandos também mostram dicas com os atalhos ao passar o mouse.
+
 ## Barra de comandos
 
 O topo da janela tem abas no estilo dos CADs tradicionais: **Esboço**,
