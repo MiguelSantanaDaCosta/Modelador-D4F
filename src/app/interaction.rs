@@ -26,6 +26,7 @@ impl App {
             enc_part: self.enc_part,
             flip_print: self.flip_print,
             nets: self.nets.clone(),
+            material: self.material,
         }
     }
 
@@ -43,6 +44,7 @@ impl App {
         self.guides = p.guides;
         self.molds = p.molds;
         self.nets = p.nets;
+        self.material = p.material;
         self.profile = p.profile;
         self.enc = p.enc;
         self.enc_part = p.enc_part;
@@ -1026,6 +1028,23 @@ mod tests {
 
         a.do_undo();
         assert_eq!(a.sk.view(v).len(), count);
+    }
+
+    #[test]
+    fn material_vai_para_o_projeto_salvo_e_projetos_antigos_abrem() {
+        let mut a = app();
+        a.material.pattern = render::Pattern::Brushed;
+        a.material.color = [10, 20, 30];
+        let json = serde_json::to_string(&a.project()).unwrap();
+        let mut b = app();
+        b.restore_project(serde_json::from_str(&json).unwrap());
+        assert_eq!(b.material, a.material);
+        // projeto sem o campo continua abrindo com a aparência padrão
+        let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        v.as_object_mut().unwrap().remove("material");
+        let mut c = app();
+        c.restore_project(serde_json::from_value(v).unwrap());
+        assert_eq!(c.material, render::Material::default());
     }
 
     #[test]

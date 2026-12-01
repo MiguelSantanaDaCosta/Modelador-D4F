@@ -1,7 +1,10 @@
 //! Rasterizador por software com z-buffer e suavização (supersampling 2x).
 //! Gera uma imagem que a interface mostra como textura.
 
+mod material;
 mod view3d;
+
+pub use material::{COLORS, Material, Pattern};
 
 use crate::solid::Solid;
 use eframe::egui::ColorImage;
@@ -97,6 +100,18 @@ impl Raster {
     }
 
     fn fill(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], col: [u8; 3], alpha: f32) {
+        self.fill_with(a, b, c, alpha, |_, _, _| col);
+    }
+
+    /// Como `fill`, mas a cor vem das coordenadas baricêntricas do pixel.
+    fn fill_with(
+        &mut self,
+        a: [f32; 3],
+        b: [f32; 3],
+        c: [f32; 3],
+        alpha: f32,
+        color: impl Fn(f32, f32, f32) -> [u8; 3],
+    ) {
         let area = edge(a, b, (c[0], c[1]));
         if area.abs() < 1e-9 {
             return;
@@ -123,6 +138,7 @@ impl Raster {
                 if z <= self.depth[i] {
                     continue;
                 }
+                let col = color(w0, w1, w2);
                 if alpha >= 1.0 {
                     self.depth[i] = z;
                     self.color[i] = [col[0], col[1], col[2], 255];
@@ -201,12 +217,13 @@ pub fn render(
     solid: Option<&Solid>,
     ghosts: &[Ghost],
     wireframe: bool,
+    mat: &Material,
 ) -> ColorImage {
     let ss = if width * height * 4 > 6_000_000 { 1 } else { 2 };
     let (w, h) = (width * ss, height * ss);
     let mut r = Raster::new(w, h);
     let (wf, hf) = (w as f32, h as f32);
-    let base = [125, 170, 235];
+    let base = mat.color;
 
     if let Some(s) = solid {
         let proj: Vec<Option<[f32; 3]>> =
@@ -231,7 +248,17 @@ pub fn render(
                     proj[t[1] as usize],
                     proj[t[2] as usize],
                 ) {
-                    r.fill(pa, pb, pc, shade(n, base), 1.0);
+                    if mat.is_textured() {
+                        let (wa, wb, wc) = (pa[2], pb[2], pc[2]);
+                        r.fill_with(pa, pb, pc, 1.0, |w0, w1, w2| {
+                            // posição no mundo com correção de perspectiva
+                            let (k0, k1, k2) = (w0 * wa, w1 * wb, w2 * wc);
+                            let pos = (a * k0 + b * k1 + c * k2) / (k0 + k1 + k2).max(1e-12);
+                            shade(n, mat.albedo(pos, n))
+                        });
+                    } else {
+                        r.fill(pa, pb, pc, shade(n, base), 1.0);
+                    }
                 }
             }
             for e in &s.edges {
@@ -296,6 +323,55 @@ mod tests {
     use crate::sketch::*;
     use crate::solid::{BuildOpts, build};
     use glam::Vec2;
+
+    #[test]
+    fn textura_muda_os_pixels_mas_liso_e_igual_ao_padrao() {
+        let mut sk = Sketches::default();
+        for v in [ViewKind::Front, ViewKind::Top] {
+            sk.view_mut(v).push(Shape::new(
+                Geometry::Rect {
+                    min: Vec2::new(0.0, -40.0),
+                    max: Vec2::new(40.0, 0.0),
+                    corner: Corner::default(),
+                },
+                Op::Add,
+            ));
+        }
+        let s = build(&sk, BuildOpts::default()).unwrap();
+        let eye = Vec3::new(90.0, 80.0, 110.0);
+        let view = glam::camera::rh::view::look_at_mat4(eye, Vec3::new(20.0, 0.0, -20.0), Vec3::Y);
+        let proj =
+            glam::camera::rh::proj::opengl::perspective(45f32.to_radians(), 1.0, 1.0, 20000.0);
+        let vp = proj * view;
+        let smooth = render(
+            200,
+            200,
+            vp,
+            eye,
+            Some(&s),
+            &[],
+            false,
+            &Material::default(),
+        );
+        let textured = render(
+            200,
+            200,
+            vp,
+            eye,
+            Some(&s),
+            &[],
+            false,
+            &Material {
+                pattern: Pattern::Grain,
+                strength: 0.9,
+                ..Material::default()
+            },
+        );
+        assert_ne!(smooth.pixels, textured.pixels);
+        let covered = |img: &ColorImage| img.pixels.iter().filter(|p| p.a() > 0).count();
+        assert_eq!(covered(&smooth), covered(&textured), "mesma silhueta");
+        assert!(covered(&smooth) > 2000);
+    }
 
     #[test]
     fn renderiza_cena_de_exemplo() {
@@ -366,7 +442,16 @@ mod tests {
             1.0,
             20000.0,
         );
-        let img = render(700, 450, proj * view, eye, Some(&s), &ghosts, false);
+        let img = render(
+            700,
+            450,
+            proj * view,
+            eye,
+            Some(&s),
+            &ghosts,
+            false,
+            &Material::default(),
+        );
         if let Ok(path) = std::env::var("RENDER_OUT") {
             let mut raw = Vec::new();
             for p in &img.pixels {
@@ -435,7 +520,16 @@ mod tests_projeto_real {
             1.0,
             20000.0,
         );
-        let img = render(900, 560, proj * view, eye, Some(&s), &ghosts, false);
+        let img = render(
+            900,
+            560,
+            proj * view,
+            eye,
+            Some(&s),
+            &ghosts,
+            false,
+            &Material::default(),
+        );
         let mut raw = Vec::new();
         for px in &img.pixels {
             let a = px.a() as f32 / 255.0;

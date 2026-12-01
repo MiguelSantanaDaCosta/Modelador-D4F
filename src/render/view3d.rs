@@ -111,6 +111,9 @@ impl App {
             self.show_nets,
         )
             .hash(&mut h);
+        serde_json::to_string(&self.material)
+            .unwrap_or_default()
+            .hash(&mut h);
         serde_json::to_string(&self.nets)
             .unwrap_or_default()
             .hash(&mut h);
@@ -125,6 +128,7 @@ impl App {
                 self.solid.as_ref(),
                 &ghosts,
                 self.wireframe,
+                &self.material,
             );
             match &mut self.tex {
                 Some(t) => t.set(img, egui::TextureOptions::LINEAR),

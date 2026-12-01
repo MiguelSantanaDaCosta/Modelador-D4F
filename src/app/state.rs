@@ -61,6 +61,8 @@ pub(crate) struct Project {
     pub(crate) flip_print: bool,
     #[serde(default)]
     pub(crate) nets: Vec<circuit::Net>,
+    #[serde(default)]
+    pub(crate) material: render::Material,
 }
 
 pub(crate) struct App {
@@ -109,6 +111,7 @@ pub(crate) struct App {
     pub(crate) dist: f32,
     pub(crate) target: Vec3,
     pub(crate) wireframe: bool,
+    pub(crate) material: render::Material,
     pub(crate) tex: Option<egui::TextureHandle>,
     pub(crate) tex_key: u64,
     // arquivos
@@ -230,6 +233,7 @@ impl App {
             dist: 160.0,
             target: Vec3::new(30.0, 10.0, -15.0),
             wireframe: false,
+            material: render::Material::default(),
             tex: None,
             tex_key: 0,
             file: "peca".into(),

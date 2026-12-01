@@ -330,6 +330,43 @@ impl App {
             self.set_tool(Tool::Finish);
         }
         ui.separator();
+        ui.label("Aparência no 3D (só visual)");
+        ui.horizontal_wrapped(|ui| {
+            for (name, color) in render::COLORS {
+                let on = self.material.color == color;
+                let dark = color.iter().map(|c| *c as u32).sum::<u32>() < 330;
+                let text = if dark { Color32::WHITE } else { Color32::BLACK };
+                let swatch = egui::Button::new(egui::RichText::new(name).color(text))
+                    .fill(Color32::from_rgb(color[0], color[1], color[2]))
+                    .selected(on);
+                if ui.add(swatch).clicked() {
+                    self.material.color = color;
+                }
+            }
+        });
+        let mut rgb = self.material.color.map(|c| c as f32 / 255.0);
+        if ui.color_edit_button_rgb(&mut rgb).changed() {
+            self.material.color = rgb.map(|c| (c * 255.0).round() as u8);
+        }
+        egui::ComboBox::from_id_salt("material_pattern")
+            .selected_text(self.material.pattern.label())
+            .show_ui(ui, |ui| {
+                for pt in render::Pattern::ALL {
+                    ui.selectable_value(&mut self.material.pattern, pt, pt.label());
+                }
+            });
+        if self.material.is_textured() {
+            ui.add(
+                egui::DragValue::new(&mut self.material.scale)
+                    .speed(0.02)
+                    .range(0.1..=5.0)
+                    .prefix("Tamanho ")
+                    .suffix(" mm"),
+            );
+            ui.add(egui::Slider::new(&mut self.material.strength, 0.0..=1.0).text("Contraste"));
+        }
+        ui.small("A textura é apenas visual: não altera a malha nem o STL exportado.");
+        ui.separator();
         ui.label("Bordas da caixa");
         ui.add(
             egui::DragValue::new(&mut self.enc.corner_r)

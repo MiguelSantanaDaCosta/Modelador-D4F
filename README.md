@@ -121,6 +121,9 @@ vertical, textura de pontos) ou ajuste:
 - **Ventilação**: grade de fendas (colunas, linhas, comprimento, largura,
   passo, horizontal ou vertical). Use profundidade maior que a parede.
 - **Textura de pontos**: grade de furos ou pinos pequenos.
+- **Aparência no 3D**: cor (prontas ou livre) e textura procedural (granulado,
+  escovado, quadriculado) com tamanho e contraste. É só visual: não altera a
+  malha nem o STL, e fica salva no projeto.
 - **Bordas**: raio dos cantos em planta e das arestas horizontais, com opção de
   chanfro. O raio das arestas é limitado pela espessura do material.
 
