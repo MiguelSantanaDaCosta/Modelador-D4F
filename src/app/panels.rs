@@ -2,7 +2,17 @@ use super::*;
 
 impl App {
     pub(crate) fn side_panel(&mut self, ui: &mut egui::Ui) {
-        let before = self.project();
+        // Só serializa o projeto quando há entrada capaz de editar o painel
+        // (clique, arrasto, teclado); em repouso o quadro não paga esse custo.
+        let may_edit = ui.input(|i| {
+            i.pointer.any_down()
+                || i.pointer.any_released()
+                || i.events
+                    .iter()
+                    .any(|e| !matches!(e, egui::Event::PointerMoved(_) | egui::Event::PointerGone))
+        });
+        let before = may_edit.then(|| self.project());
+        let before_bytes = before.as_ref().and_then(|b| serde_json::to_vec(b).ok());
         let epoch = self.history_epoch;
         ui.horizontal_wrapped(|ui| {
             ui.heading("Modelador 3D");
@@ -111,8 +121,9 @@ impl App {
                 Tab::Print => self.tab_print(ui),
             });
         // Um gesto de edição no painel também inclui moldes, conexões e parâmetros.
-        if epoch == self.history_epoch
-            && serde_json::to_vec(&before).ok() != serde_json::to_vec(&self.project()).ok()
+        if let Some(before) = before
+            && epoch == self.history_epoch
+            && before_bytes != serde_json::to_vec(&self.project()).ok()
         {
             if !self.sidebar_edit {
                 self.undo.push(before);
