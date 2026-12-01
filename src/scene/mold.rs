@@ -6,6 +6,7 @@
 //! Todas as medidas da biblioteca interna são aproximadas: confira com um
 //! paquímetro e ajuste (os valores são editáveis).
 
+use super::ports;
 use crate::sketch::ViewKind;
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -36,6 +37,9 @@ impl Face {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Connector {
     pub name: String,
+    /// Perfil da abertura; `Auto` descobre pelo nome.
+    #[serde(default)]
+    pub kind: ports::PortKind,
     pub face: Face,
     pub min: Vec3,
     pub max: Vec3,
@@ -90,6 +94,9 @@ pub struct Component {
     /// Peça que fica na parede da caixa (USB, jack, botão...): gera recorte automático.
     #[serde(default)]
     pub port: bool,
+    /// Perfil da abertura quando a peça é uma porta de parede.
+    #[serde(default)]
+    pub port_kind: ports::PortKind,
     #[serde(skip)]
     pub mesh: Option<std::rc::Rc<MeshData>>,
 }
@@ -211,9 +218,19 @@ pub fn view_point(kind: ViewKind, p: Vec3) -> Vec2 {
     }
 }
 
+/// Coordenadas (u, v) de uma vista -> ponto do modelo, na profundidade dada.
+pub fn world_point(kind: ViewKind, p: Vec2, depth: f32) -> Vec3 {
+    match kind {
+        ViewKind::Front => Vec3::new(p.x, p.y, depth),
+        ViewKind::Top => Vec3::new(p.x, depth, -p.y),
+        ViewKind::Right => Vec3::new(depth, p.y, -p.x),
+    }
+}
+
 fn conn(name: &str, face: Face, min: [f32; 3], max: [f32; 3]) -> Connector {
     Connector {
         name: name.into(),
+        kind: ports::PortKind::Auto,
         face,
         min: Vec3::from(min),
         max: Vec3::from(max),
@@ -237,6 +254,7 @@ fn comp(
         source: None,
         height_guessed: false,
         port: false,
+        port_kind: ports::PortKind::Auto,
         mesh: None,
     }
 }
@@ -293,12 +311,7 @@ pub fn builtin_library() -> Vec<Component> {
         comp(
             "Arduino Nano",
             [43.2, 9.0, 18.5],
-            vec![conn(
-                "mini/micro-USB",
-                NegX,
-                [-1.0, 1.6, 5.0],
-                [6.0, 4.6, 13.5],
-            )],
+            vec![conn("mini-USB", NegX, [-1.0, 1.6, 5.0], [6.0, 4.6, 13.5])],
             vec![],
         ),
         comp(
@@ -320,7 +333,22 @@ pub fn builtin_library() -> Vec<Component> {
                 conn("micro-HDMI 0", NegZ, [20.0, 1.6, -1.0], [27.5, 4.6, 5.0]),
                 conn("micro-HDMI 1", NegZ, [34.0, 1.6, -1.0], [41.5, 4.6, 5.0]),
                 conn("Ethernet", PosX, [70.0, 1.6, 3.0], [86.5, 15.0, 19.0]),
-                conn("USB (2x)", PosX, [70.0, 1.6, 22.0], [86.5, 17.0, 53.5]),
+                // Quatro portas USB-A (2×2); antes era um único bloco que abria
+                // um buraco grande demais na parede.
+                conn("USB-A 3.0 (1)", PosX, [70.0, 1.6, 22.0], [86.5, 7.4, 37.75]),
+                conn("USB-A 3.0 (2)", PosX, [70.0, 1.6, 37.75], [86.5, 7.4, 53.5]),
+                conn(
+                    "USB-A 2.0 (1)",
+                    PosX,
+                    [70.0, 7.4, 22.0],
+                    [86.5, 13.2, 37.75],
+                ),
+                conn(
+                    "USB-A 2.0 (2)",
+                    PosX,
+                    [70.0, 7.4, 37.75],
+                    [86.5, 13.2, 53.5],
+                ),
             ],
             vec![
                 hole(3.5, 3.5, 2.7),
@@ -447,6 +475,44 @@ pub fn load_stl(path: &str) -> Result<(Vec3, MeshData), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ponto_do_modelo_e_ponto_da_vista_sao_inversos() {
+        for k in ViewKind::ALL {
+            for p in [Vec2::new(3.0, -7.5), Vec2::ZERO, Vec2::new(-12.0, 4.0)] {
+                let w = world_point(k, p, 9.0);
+                assert!((view_point(k, w) - p).length() < 1e-5, "{k:?} {p:?}");
+                assert!((w[k.depth_axis()] - 9.0).abs() < 1e-5, "{k:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn biblioteca_infere_perfis_de_saida_pelo_nome() {
+        let lib = builtin_library();
+        let uno = lib.iter().find(|c| c.name.contains("Arduino Uno")).unwrap();
+        let usb = uno.connectors.iter().find(|c| c.name == "USB-B").unwrap();
+        assert_eq!(
+            ports::resolve_connector(usb.kind, &usb.name),
+            ports::PortKind::UsbB
+        );
+        let oled = lib.iter().find(|c| c.name.contains("OLED")).unwrap();
+        let janela = &oled.connectors[0];
+        assert_eq!(
+            ports::resolve_connector(janela.kind, &janela.name),
+            ports::PortKind::Screen
+        );
+        let pi = lib
+            .iter()
+            .find(|c| c.name.contains("Raspberry Pi 4"))
+            .unwrap();
+        let usb_a = pi
+            .connectors
+            .iter()
+            .filter(|c| c.name.starts_with("USB-A"))
+            .count();
+        assert_eq!(usb_a, 4, "as quatro portas USB-A devem ser separadas");
+    }
 
     #[test]
     fn transformacao_importada_refletida_ou_obliqua_preserva_origem() {

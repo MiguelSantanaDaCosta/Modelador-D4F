@@ -23,6 +23,8 @@ pub(crate) enum DragPayload {
     Library(usize),
     Fritzing(usize),
     Feature(Feature),
+    /// Saída pronta da paleta (medida nominal, recorte cego na peça ativa).
+    Port(PortKind),
 }
 
 #[derive(Clone, Copy)]

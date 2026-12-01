@@ -126,14 +126,32 @@ impl App {
             for c in &m.comp.connectors {
                 let (clo, chi) = m.world_box(c.min, c.max);
                 let (a, b) = view_rect(kind, clo, chi);
-                let r = Rect::from_two_pos(to_screen(rect, vw, a), to_screen(rect, vw, b));
-                painter.rect_filled(r, 0.0, Color32::from_rgba_unmultiplied(255, 170, 60, 40));
-                painter.rect_stroke(
-                    r,
-                    0.0,
-                    Stroke::new(1.0, Color32::from_rgb(255, 170, 60)),
-                    StrokeKind::Middle,
-                );
+                if m.connector_view(c) == kind {
+                    // Na vista em que a face aparece de frente, desenha o perfil real.
+                    let pk = ports::resolve_connector(c.kind, &c.name);
+                    let size = (b - a).abs();
+                    let geom = ports::profile(pk, (a + b) / 2.0, size.x, size.y);
+                    let pts: Vec<Pos2> = Shape::new(geom, Op::Cut)
+                        .outline()
+                        .iter()
+                        .map(|p| to_screen(rect, vw, *p))
+                        .collect();
+                    if pts.len() >= 3 {
+                        painter.add(egui::Shape::closed_line(
+                            pts,
+                            Stroke::new(1.0, Color32::from_rgb(255, 170, 60)),
+                        ));
+                    }
+                } else {
+                    let r = Rect::from_two_pos(to_screen(rect, vw, a), to_screen(rect, vw, b));
+                    painter.rect_filled(r, 0.0, Color32::from_rgba_unmultiplied(255, 170, 60, 40));
+                    painter.rect_stroke(
+                        r,
+                        0.0,
+                        Stroke::new(1.0, Color32::from_rgb(255, 170, 60)),
+                        StrokeKind::Middle,
+                    );
+                }
             }
             if kind == ViewKind::Top {
                 for h in &m.comp.holes {

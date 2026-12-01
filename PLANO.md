@@ -39,7 +39,7 @@ Uso pessoal. Desenhar peças em 2D (como CAD) e ver o 3D se montar sozinho. Expo
 - `app/`: interface e estado (`state`, `views`, `panels`, `actions`, `interaction`).
 - `features/`: `printing` (perfil/exportação), `enclosure` (caixa/tampa e aba) e
   `fritzing` (biblioteca, importação e aba).
-- `scene/`: moldes e picking, sem dependência de egui.
+- `scene/`: moldes, perfis de saída (`ports`) e picking, sem dependência de egui.
 - `core/`: `sketch`, `solid` e `circuit`, geometria e modelo de dados puros.
 - `render/`: rasterizador por software e vista 3D.
 
@@ -62,6 +62,8 @@ mantidas na refatoração, assim como os testes originais de `sketch`/`solid`.
 - [x] Prévia de aparência, esquema elétrico, ícone e pegada PCB na escolha
 - [x] Janela ampliada de prévia com navegação entre as vistas da peça
 - [x] Painel em três passos (Componentes → Caixa → Imprimir) e estado vazio no 3D
+- [x] Perfis de saída (HDMI, USB, mini/micro USB, RJ45, jack, sensores e tela)
+- [x] Paleta arrastável de saídas, peça ativa explícita e janela de tela na tampa
 - [x] Refatoração em `app/`, `features/`, `scene/`, `core/` e `render/`
 - [ ] Análise de espessura mínima de parede
 

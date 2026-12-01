@@ -27,9 +27,11 @@ O painel segue três passos: **1 Componentes → 2 Caixa → 3 Imprimir**.
 5. Em **2 Caixa**, ajuste paredes, folgas, suportes, parafusos e encaixes.
 6. Ative **Ver caixa e tampa montadas** para conferir a montagem. A separação
    pode ficar em zero ou abrir a tampa para inspeção.
-7. **Gerar caixa** / **Gerar tampa** escolhem a peça ativa. Em **3 Imprimir**,
-   exporte cada peça para STL ou 3MF com nomes diferentes. A tampa é virada para
-   imprimir com o lado plano na mesa.
+7. Em **2 Caixa**, use **Peça ativa: Caixa / Tampa** para escolher qual desenho
+   recebe os recortes manuais e a exportação. **Gerar caixa** / **Gerar tampa**
+   regeneram a peça correspondente. Em **3 Imprimir**, exporte cada peça para
+   STL ou 3MF com nomes diferentes. A tampa é virada para imprimir com o lado
+   plano na mesa.
 
 A biblioteca preparada neste computador fica em
 `~/.local/share/modelador3d/fritzing-parts`.
@@ -72,6 +74,19 @@ e rebaixos correspondentes na caixa.
 
 Ao **regenerar**, as formas automáticas são recalculadas. Para ajustes manuais
 dessas formas, desative a atualização automática; cópias são formas manuais.
+
+## Saídas e janelas
+
+A seção **Saídas e janelas prontas** traz HDMI, USB-A/B/C, mini/micro USB,
+RJ45, jack, slots de sensor e janela de tela. Arraste um ícone para uma vista
+2D ou para uma parede no 3D; o recorte cego entra na peça ativa e usa as
+medidas nominais do perfil (editáveis depois nas propriedades da forma).
+
+Nos conectores dos moldes, o perfil **Automático** é descoberto pelo nome
+(“micro-USB”, “HDMI”, “Janela do display”...) e o recorte automático usa a
+medida real do conector, com a margem configurada. Um conector de display
+voltado para cima abre a janela na tampa; a paleta também permite desenhá-la
+manualmente.
 
 ## Controles
 

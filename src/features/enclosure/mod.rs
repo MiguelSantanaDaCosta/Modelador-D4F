@@ -10,6 +10,7 @@
 mod ui;
 
 use crate::mold::{PlacedMold, view_rect};
+use crate::ports::{self, PortKind};
 use crate::sketch::{Corner, Geometry, Op, Shape, ViewKind};
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -396,23 +397,18 @@ pub fn generate(
                 for c in cutouts(molds, &l, p) {
                     match c.wall {
                         Wall::Side(axis, neg) => {
-                            let (a, b) = if neg {
+                            let span = if neg {
                                 (l.out_min[axis] - 1.0, l.cav_min[axis] + 0.5)
                             } else {
                                 (l.cav_max[axis] - 0.5, l.out_max[axis] + 1.0)
                             };
-                            let (mut lo, mut hi) = (c.lo, c.hi);
-                            lo[axis] = a;
-                            hi[axis] = b;
                             let gr = g.group();
-                            g.box3(Op::Cut, lo, hi, gr);
+                            g.push(c.view, c.geom, Op::Cut, Some(span), gr);
                         }
                         Wall::Bottom => {
-                            let (mut lo, mut hi) = (c.lo, c.hi);
-                            lo.y = l.out_min.y - 1.0;
-                            hi.y = l.cav_min.y + 0.5;
+                            let span = (l.out_min.y - 1.0, l.cav_min.y + 0.5);
                             let gr = g.group();
-                            g.box3(Op::Cut, lo, hi, gr);
+                            g.push(c.view, c.geom, Op::Cut, Some(span), gr);
                         }
                         Wall::Top => {}
                     }
@@ -510,11 +506,9 @@ pub fn generate(
             if p.cutouts {
                 for c in cutouts(molds, &l, p) {
                     if c.wall == Wall::Top {
-                        let (mut lo, mut hi) = (c.lo, c.hi);
-                        lo.y = top - 0.5;
-                        hi.y = top + p.lid + 1.0;
+                        let span = (top - 0.5, top + p.lid + 1.0);
                         let gr = g.group();
-                        g.box3(Op::Cut, lo, hi, gr);
+                        g.push(c.view, c.geom, Op::Cut, Some(span), gr);
                     }
                 }
             }
@@ -579,8 +573,17 @@ enum Wall {
 
 struct Cutout {
     wall: Wall,
-    lo: Vec3,
-    hi: Vec3,
+    view: ViewKind,
+    geom: Geometry,
+}
+
+/// Vista em que a face da parede aparece de frente.
+fn wall_view(wall: Wall) -> ViewKind {
+    match wall {
+        Wall::Side(0, _) => ViewKind::Right,
+        Wall::Side(_, _) => ViewKind::Front,
+        Wall::Top | Wall::Bottom => ViewKind::Top,
+    }
 }
 
 /// Peça embaixo cobrindo a maior parte da pegada (ex.: componente sobre a PCB).
@@ -602,7 +605,7 @@ fn covered_below(molds: &[PlacedMold], i: usize) -> bool {
 }
 
 fn cutouts(molds: &[PlacedMold], l: &Layout, p: &EncParams) -> Vec<Cutout> {
-    let mg = Vec3::splat(p.cutout_margin);
+    let mg = p.cutout_margin;
     let mut out = vec![];
     for m in molds.iter().filter(|m| m.visible) {
         for c in &m.comp.connectors {
@@ -617,13 +620,19 @@ fn cutouts(molds: &[PlacedMold], l: &Layout, p: &EncParams) -> Vec<Cutout> {
             } else {
                 Wall::Bottom
             };
+            let view = wall_view(wall);
+            let (a, b) = view_rect(view, lo, hi);
+            let center = (a + b) / 2.0;
+            let size = (b - a).abs() + Vec2::splat(2.0 * mg);
+            let kind = ports::resolve_connector(c.kind, &c.name);
             out.push(Cutout {
                 wall,
-                lo: lo - mg,
-                hi: hi + mg,
+                view,
+                geom: ports::profile(kind, center, size.x, size.y),
             });
         }
-        // Peças de parede (USB, jack...) sem conectores: abertura na parede mais próxima
+        // Peças de parede (USB, jack...) sem conectores: abertura na parede mais próxima.
+        // Com um perfil conhecido, usa a medida nominal da saída em vez do corpo inteiro.
         if m.comp.port && m.comp.connectors.is_empty() {
             let (lo, hi) = m.body_box();
             let c = (lo + hi) / 2.0;
@@ -634,10 +643,20 @@ fn cutouts(molds: &[PlacedMold], l: &Layout, p: &EncParams) -> Vec<Cutout> {
                 (l.cav_max.z - c.z, Wall::Side(2, false)),
             ];
             let wall = dists.iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap().1;
+            let view = wall_view(wall);
+            let (a, b) = view_rect(view, lo, hi);
+            let center = (a + b) / 2.0;
+            let body = (b - a).abs();
+            let kind = ports::resolve_component(m.comp.port_kind, &m.comp.name);
+            let (w, h) = if kind == PortKind::Generic {
+                (body.x, body.y)
+            } else {
+                kind.nominal_size()
+            };
             out.push(Cutout {
                 wall,
-                lo: lo - mg,
-                hi: hi + mg,
+                view,
+                geom: ports::profile(kind, center, w + 2.0 * mg, h + 2.0 * mg),
             });
         }
     }
@@ -892,6 +911,7 @@ mod tests {
         ];
         c.connectors.push(crate::mold::Connector {
             name: "USB".into(),
+            kind: crate::ports::PortKind::Auto,
             face: crate::mold::Face::NegX,
             min: Vec3::new(-1.0, 1.6, 10.0),
             max: Vec3::new(5.0, 4.6, 18.0),
@@ -961,6 +981,87 @@ mod tests {
             sem - com > 30.0 && sem - com < 80.0,
             "diferença {}",
             sem - com
+        );
+    }
+
+    #[test]
+    fn recorte_automatico_usa_a_medida_real_e_o_perfil_do_conector() {
+        let mut ms = molds();
+        // micro-USB de 12 mm de largura real (nominal seria 7 mm)
+        ms[0].comp.connectors[0].name = "micro-USB".into();
+        ms[0].comp.connectors[0].max = Vec3::new(5.0, 4.6, 22.0);
+        let p = EncParams::default();
+        let g = generate(&ms, &p, Part::Base, 0).unwrap();
+        let (view, cut) = g
+            .shapes
+            .iter()
+            .find(|(v, s)| *v == ViewKind::Right && s.op == Op::Cut)
+            .expect("recorte na parede -X");
+        assert_eq!(*view, ViewKind::Right);
+        assert!(
+            matches!(cut.geom, Geometry::Poly { .. }),
+            "micro-USB deveria usar o perfil trapezoidal"
+        );
+        let pts = Shape::new(cut.geom.clone(), Op::Cut).outline();
+        let lo = pts.iter().fold(Vec2::splat(f32::MAX), |a, p| a.min(*p));
+        let hi = pts.iter().fold(Vec2::splat(f32::MIN), |a, p| a.max(*p));
+        assert!(
+            ((hi.x - lo.x) - (12.0 + 2.0 * p.cutout_margin)).abs() < 1e-3,
+            "largura real com margem: {}",
+            hi.x - lo.x
+        );
+    }
+
+    #[test]
+    fn tela_voltada_para_cima_abre_janela_na_tampa() {
+        let mut c = custom_component("OLED", Vec3::new(30.0, 8.0, 20.0));
+        c.connectors.push(crate::mold::Connector {
+            name: "Janela do display".into(),
+            kind: crate::ports::PortKind::Auto,
+            face: crate::mold::Face::PosY,
+            min: Vec3::new(5.0, 7.0, 4.0),
+            max: Vec3::new(25.0, 9.0, 16.0),
+        });
+        let mut m = PlacedMold::new(c);
+        m.pos = Vec3::new(10.0, 3.0, 10.0);
+        let ms = vec![m];
+        let p = EncParams::default();
+        let l = layout(&ms, &p).unwrap();
+
+        let lid = generate(&ms, &p, Part::Lid, 0).unwrap();
+        let janela = lid
+            .shapes
+            .iter()
+            .find(|(v, s)| {
+                *v == ViewKind::Top
+                    && s.op == Op::Cut
+                    && matches!(&s.geom, Geometry::Rect { corner, .. } if corner.size >= 0.8)
+                    && s.span.is_some_and(|(a, _)| a > l.cav_max.y - 1.0)
+            })
+            .expect("janela na face de cima da tampa");
+        let (clo, chi) =
+            ms[0].world_box(ms[0].comp.connectors[0].min, ms[0].comp.connectors[0].max);
+        let (a, b) = view_rect(ViewKind::Top, clo, chi);
+        let center = (a + b) / 2.0;
+        let janela_center = match &janela.1.geom {
+            Geometry::Rect { min, max, .. } => (*min + *max) / 2.0,
+            _ => panic!("janela deveria ser retângulo arredondado"),
+        };
+        assert!(
+            (janela_center.x - center.x).abs() < 1e-3 && (janela_center.y - center.y).abs() < 1e-3,
+            "janela {janela_center:?} x conector {center:?}"
+        );
+
+        // a caixa não recebe esse corte: a janela é só na tampa
+        let base = generate(&ms, &p, Part::Base, 0).unwrap();
+        assert!(
+            !base.shapes.iter().any(|(v, s)| {
+                *v == ViewKind::Top
+                    && s.op == Op::Cut
+                    && matches!(&s.geom, Geometry::Rect { corner, .. } if corner.size >= 0.8)
+                    && s.span.is_some_and(|(a, _)| a > l.cav_max.y - 1.0)
+            }),
+            "a tampa é a única peça que deve abrir a janela"
         );
     }
 

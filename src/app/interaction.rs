@@ -14,14 +14,6 @@ pub(crate) enum Drag3D {
     },
 }
 
-fn world_point(view: ViewKind, p: Vec2, depth: f32) -> Vec3 {
-    match view {
-        ViewKind::Front => Vec3::new(p.x, p.y, depth),
-        ViewKind::Top => Vec3::new(p.x, depth, -p.y),
-        ViewKind::Right => Vec3::new(depth, p.y, -p.x),
-    }
-}
-
 impl App {
     pub(super) fn project(&self) -> Project {
         Project {
@@ -111,6 +103,53 @@ impl App {
         self.dirty = true;
     }
 
+    /// Trecho cego a partir de uma face: `depth` é a coordenada da face clicada
+    /// (3D); sem ela, usa a face mais afastada do conteúdo da vista (2D).
+    pub(crate) fn blind_span(&self, view: ViewKind, depth: Option<f32>, sign: f32) -> (f32, f32) {
+        let axis = view.depth_axis();
+        let anchor = match depth {
+            Some(d) => d,
+            None => {
+                let (lo, hi) = self
+                    .solid
+                    .as_ref()
+                    .map(|s| s.bounds())
+                    .or_else(|| self.content_box())
+                    .unwrap_or((Vec3::ZERO, Vec3::ZERO));
+                if sign >= 0.0 { hi[axis] } else { lo[axis] }
+            }
+        };
+        if sign >= 0.0 {
+            (anchor - self.cut_depth, anchor + 1.0)
+        } else {
+            (anchor - 1.0, anchor + self.cut_depth)
+        }
+    }
+
+    /// Recorte de uma saída da paleta, com as medidas nominais do perfil.
+    pub(crate) fn place_port_cut(
+        &mut self,
+        kind: PortKind,
+        view: ViewKind,
+        at: Vec2,
+        depth: Option<f32>,
+        sign: f32,
+    ) {
+        let (w, h) = kind.nominal_size();
+        let mut s = Shape::new(ports::profile(kind, self.snap_pt(at), w, h), Op::Cut);
+        s.span = Some(self.blind_span(view, depth, sign));
+        let span = s.span.unwrap();
+        self.add_shape(view, s);
+        self.status = format!(
+            "Recorte de {} na peça ativa: {:.1} × {:.1} mm, cego {:.0}→{:.0} mm",
+            kind.label(),
+            w,
+            h,
+            span.0,
+            span.1
+        );
+    }
+
     pub(crate) fn drop_payload(
         &mut self,
         payload: DragPayload,
@@ -152,6 +191,10 @@ impl App {
             DragPayload::Feature(f) => {
                 self.feature = f;
                 self.place_surface_feature(view, at, depth, 1.0);
+                return;
+            }
+            DragPayload::Port(kind) => {
+                self.place_port_cut(kind, view, at, None, 1.0);
                 return;
             }
             DragPayload::Fritzing(_) => unreachable!(),
@@ -252,6 +295,15 @@ impl App {
                             v,
                             view_point(v, p),
                             p[v.depth_axis()],
+                            n[v.depth_axis()].signum(),
+                        );
+                    }
+                    DragPayload::Port(kind) => {
+                        self.place_port_cut(
+                            kind,
+                            v,
+                            view_point(v, p),
+                            Some(p[v.depth_axis()]),
                             n[v.depth_axis()].signum(),
                         );
                     }
@@ -411,6 +463,66 @@ mod tests {
             Vec3::new(40.0, 12.0, 25.0),
         )));
         app
+    }
+
+    #[test]
+    fn paleta_de_saida_corta_a_peca_ativa_com_medida_nominal_e_desfaz() {
+        let mut a = app();
+        let before = serde_json::to_string(&a.project()).unwrap();
+        a.drop_payload(
+            DragPayload::Port(PortKind::UsbC),
+            ViewKind::Front,
+            Vec2::new(15.0, 6.0),
+            0.0,
+        );
+        let (v, i) = a.selected.expect("recorte selecionado");
+        assert_eq!(v, ViewKind::Front);
+        let s = &a.sk.view(v)[i];
+        assert_eq!(s.op, Op::Cut);
+        match &s.geom {
+            Geometry::Rect { min, max, corner } => {
+                assert!((max.x - min.x - 9.0).abs() < 1e-4, "largura nominal");
+                assert!((max.y - min.y - 3.4).abs() < 1e-4, "altura nominal");
+                assert!((corner.size - 1.7).abs() < 1e-4, "raio USB-C");
+            }
+            _ => panic!("USB-C deveria ser retângulo arredondado"),
+        }
+        let (a0, b0) = s.span.expect("recorte cego");
+        assert!((b0 - a0 - (a.cut_depth + 1.0)).abs() < 1e-4);
+        assert!(a.other_sk.views.iter().all(Vec::is_empty), "tampa intocada");
+        a.do_undo();
+        assert_eq!(serde_json::to_string(&a.project()).unwrap(), before);
+    }
+
+    #[test]
+    fn troca_de_peca_ativa_recebe_o_recorte_e_volta_com_desfazer() {
+        let mut a = app();
+        a.generate_enclosure(enclosure::Part::Base, false);
+        a.set_active_part(enclosure::Part::Lid);
+        assert_eq!(a.enc_part, enclosure::Part::Lid);
+        assert!(a.flip_print);
+        let base = serde_json::to_string(&a.other_sk).unwrap();
+        a.drop_payload(
+            DragPayload::Port(PortKind::Screen),
+            ViewKind::Top,
+            Vec2::new(10.0, -10.0),
+            0.0,
+        );
+        assert!(
+            a.sk.view(ViewKind::Top).iter().any(|s| s.op == Op::Cut),
+            "a tela entra no desenho da tampa"
+        );
+        assert_eq!(
+            serde_json::to_string(&a.other_sk).unwrap(),
+            base,
+            "a caixa não muda"
+        );
+        a.do_undo();
+        assert_eq!(a.enc_part, enclosure::Part::Lid);
+        assert!(!a.sk.view(ViewKind::Top).iter().any(|s| s.op == Op::Cut));
+        a.do_undo();
+        assert_eq!(a.enc_part, enclosure::Part::Base);
+        assert!(!a.flip_print);
     }
 
     #[test]

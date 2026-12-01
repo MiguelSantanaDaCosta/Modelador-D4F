@@ -688,6 +688,7 @@ pub fn to_component(p: &PartInfo) -> Option<Component> {
     c.height_guessed = true;
     c.buses = p.buses.clone();
     c.port = is_port(&p.title, &p.family, &p.package);
+    c.port_kind = crate::ports::infer_component(&p.title, &p.family, &p.package);
     if let Some(svg) = p.svg_text() {
         c.pins = svg_pins(&svg, &p.pin_names);
     }

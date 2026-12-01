@@ -1,11 +1,83 @@
 use super::*;
 use crate::app::*;
 use crate::egui;
+use crate::ports::{self, PortKind};
 use crate::sketch::ViewKind;
-use eframe::egui::{Color32, Sense};
+use eframe::egui::{Align2, Color32, FontId, Sense, Stroke, StrokeKind};
 use glam::Vec2;
 
+/// Ícone da paleta: desenha o perfil em escala nominal e devolve a resposta
+/// para o arrasto.
+fn port_icon(ui: &mut egui::Ui, kind: PortKind) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(64.0, 48.0), Sense::click_and_drag());
+    let painter = ui.painter();
+    let bg = if resp.hovered() {
+        Color32::from_gray(60)
+    } else {
+        Color32::from_gray(42)
+    };
+    painter.rect_filled(rect, 4.0, bg);
+    painter.rect_stroke(
+        rect,
+        4.0,
+        Stroke::new(1.0, Color32::from_gray(88)),
+        StrokeKind::Inside,
+    );
+    let icon = egui::Rect::from_min_max(
+        rect.min + egui::vec2(5.0, 5.0),
+        rect.max - egui::vec2(5.0, 14.0),
+    );
+    let (w, h) = kind.nominal_size();
+    let s = (icon.width() / w).min(icon.height() / h);
+    let geom = ports::profile(kind, Vec2::ZERO, w * s, h * s);
+    let pts: Vec<egui::Pos2> = Shape::new(geom, Op::Cut)
+        .outline()
+        .iter()
+        .map(|p| egui::pos2(icon.center().x + p.x, icon.center().y - p.y))
+        .collect();
+    if pts.len() >= 3 {
+        painter.add(egui::Shape::closed_line(
+            pts,
+            Stroke::new(1.5, Color32::from_rgb(120, 190, 255)),
+        ));
+    }
+    painter.text(
+        egui::pos2(rect.center().x, rect.bottom() - 3.0),
+        Align2::CENTER_BOTTOM,
+        kind.short_label(),
+        FontId::proportional(9.0),
+        Color32::from_gray(215),
+    );
+    resp
+}
+
 impl App {
+    /// Troca o desenho ativo entre caixa e tampa (cada peça tem suas formas).
+    pub(crate) fn set_active_part(&mut self, part: Part) {
+        if part == self.enc_part {
+            return;
+        }
+        self.push_undo();
+        std::mem::swap(&mut self.sk, &mut self.other_sk);
+        self.enc_part = part;
+        self.flip_print = part == Part::Lid;
+        self.selected = None;
+        self.sel_mold = None;
+        self.drag = None;
+        self.drag3d = None;
+        self.enc_key = if self.sk.views.iter().flatten().any(|s| s.auto) {
+            self.enc_state_key()
+        } else {
+            0
+        };
+        self.dirty = true;
+        self.assembly_key = 0;
+        self.status = format!(
+            "Peça ativa: {}. Recortes manuais e exportação vão para este desenho.",
+            if part == Part::Base { "caixa" } else { "tampa" }
+        );
+    }
+
     pub(crate) fn generate_enclosure(&mut self, part: Part, record_undo: bool) {
         match generate(&self.molds, &self.enc, part, self.next_group) {
             Err(e) => self.status = e,
@@ -105,6 +177,22 @@ impl App {
             )
             .changed()
         }
+        ui.horizontal(|ui| {
+            ui.label("Peça ativa:");
+            if ui
+                .selectable_label(self.enc_part == Part::Base, "Caixa")
+                .clicked()
+            {
+                self.set_active_part(Part::Base);
+            }
+            if ui
+                .selectable_label(self.enc_part == Part::Lid, "Tampa")
+                .clicked()
+            {
+                self.set_active_part(Part::Lid);
+            }
+        });
+        ui.small("Os recortes manuais e a exportação usam a peça ativa.");
         ui.label("Caixa ao redor dos componentes (aba Moldes / Fritzing)");
         match layout(&self.molds, &self.enc) {
             Ok(l) => {
@@ -231,6 +319,33 @@ impl App {
             );
             dv(ui, &mut self.enc.cutout_margin, "Margem ", 0.0, 3.0);
         });
+        egui::CollapsingHeader::new("Saídas e janelas prontas (arraste)")
+            .default_open(true)
+            .show(ui, |ui| {
+                ui.small("Arraste um ícone para uma vista 2D ou para uma parede no 3D. O recorte cego entra na peça ativa; estas medidas são nominais.");
+                ui.horizontal_wrapped(|ui| {
+                    for kind in PortKind::PALETTE {
+                        let resp = port_icon(ui, kind);
+                        resp.dnd_set_drag_payload(DragPayload::Port(kind));
+                        if resp.clicked() {
+                            let (w, h) = kind.nominal_size();
+                            self.status = format!(
+                                "Arraste {} para uma vista ou parede (nominal {:.1} × {:.1} mm).",
+                                kind.label(),
+                                w,
+                                h
+                            );
+                        }
+                        let (w, h) = kind.nominal_size();
+                        resp.on_hover_text(format!(
+                            "{} — {:.1} × {:.1} mm nominais",
+                            kind.label(),
+                            w,
+                            h
+                        ));
+                    }
+                });
+            });
         egui::CollapsingHeader::new("Encaixes (sem parafuso)").show(ui, |ui| {
             egui::ComboBox::from_id_salt("snap")
                 .selected_text(match self.enc.snap {

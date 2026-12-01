@@ -84,6 +84,22 @@ impl App {
                 self.focus_content();
             }
         });
+        ui.horizontal(|ui| {
+            ui.small("Peça ativa:");
+            if ui
+                .selectable_label(self.enc_part == enclosure::Part::Base, "Caixa")
+                .clicked()
+            {
+                self.set_active_part(enclosure::Part::Base);
+            }
+            if ui
+                .selectable_label(self.enc_part == enclosure::Part::Lid, "Tampa")
+                .clicked()
+            {
+                self.set_active_part(enclosure::Part::Lid);
+            }
+            ui.small("(recebe recortes manuais e exportação)");
+        });
         ui.separator();
         egui::ScrollArea::vertical()
             .id_salt(self.tab)
@@ -495,7 +511,7 @@ impl App {
         };
         ui.separator();
         let mut remove = false;
-        let mut cut_requests: Vec<(ViewKind, Vec2, Vec2, (f32, f32))> = vec![];
+        let mut cut_requests: Vec<(ViewKind, Geometry, (f32, f32))> = vec![];
         {
             let wall = self.cut_depth;
             let m = &mut self.molds[mi];
@@ -557,26 +573,53 @@ impl App {
                         .range(1.0..=50.0)
                         .prefix("Profundidade "),
                 );
-                ui.small("O recorte é cego: 4 mm para fora e a profundidade acima para dentro da face do conector.");
-                for c in &m.comp.connectors {
-                    if ui.button(format!("Recorte: {}", c.name)).clicked() {
-                        let kind = m.connector_view(c);
-                        let (lo, hi) = m.world_box(c.min, c.max);
-                        let (a, b) = view_rect(kind, lo, hi);
-                        let ax = kind.depth_axis();
-                        let dir = {
-                            let mut d = c.face.dir();
-                            for _ in 0..m.rot % 4 {
-                                d = Vec3::new(d.z, d.y, -d.x);
-                            }
-                            d[ax]
-                        };
+                ui.small("O recorte é cego: 4 mm para fora e a profundidade acima para dentro da face do conector. O perfil Automático é descoberto pelo nome.");
+                for ci in 0..m.comp.connectors.len() {
+                    let view = m.connector_view(&m.comp.connectors[ci]);
+                    let (lo, hi) =
+                        m.world_box(m.comp.connectors[ci].min, m.comp.connectors[ci].max);
+                    let (a, b) = view_rect(view, lo, hi);
+                    let ax = view.depth_axis();
+                    let dir = {
+                        let mut d = m.comp.connectors[ci].face.dir();
+                        for _ in 0..m.rot % 4 {
+                            d = Vec3::new(d.z, d.y, -d.x);
+                        }
+                        d[ax]
+                    };
+                    let cname = m.comp.connectors[ci].name.clone();
+                    let current = m.comp.connectors[ci].kind;
+                    ui.horizontal(|ui| {
+                        ui.label(&cname);
+                        egui::ComboBox::from_id_salt(("connkind", mi, ci))
+                            .width(150.0)
+                            .selected_text(current.label())
+                            .show_ui(ui, |ui| {
+                                for k in PortKind::ALL {
+                                    ui.selectable_value(
+                                        &mut m.comp.connectors[ci].kind,
+                                        k,
+                                        k.label(),
+                                    );
+                                }
+                            });
+                    });
+                    if ui.button(format!("Recorte: {cname}")).clicked() {
+                        let kind = ports::resolve_connector(
+                            m.comp.connectors[ci].kind,
+                            &m.comp.connectors[ci].name,
+                        );
                         let span = if dir > 0.0 {
                             (hi[ax] - wall, hi[ax] + 4.0)
                         } else {
                             (lo[ax] - 4.0, lo[ax] + wall)
                         };
-                        cut_requests.push((kind, a, b, span));
+                        let size = (b - a).abs();
+                        cut_requests.push((
+                            view,
+                            ports::profile(kind, (a + b) / 2.0, size.x, size.y),
+                            span,
+                        ));
                     }
                 }
             }
@@ -606,17 +649,10 @@ impl App {
                 }
             }
         }
-        for (kind, a, b, span) in cut_requests {
-            let mut s = Shape::new(
-                Geometry::Rect {
-                    min: a,
-                    max: b,
-                    corner: Corner::default(),
-                },
-                Op::Cut,
-            );
+        for (view, geom, span) in cut_requests {
+            let mut s = Shape::new(geom, Op::Cut);
             s.span = Some(span);
-            self.add_shape(kind, s);
+            self.add_shape(view, s);
         }
         if remove {
             self.molds.remove(mi);
