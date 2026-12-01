@@ -369,6 +369,15 @@ impl App {
                 self.enc.lid_screws.clear();
             }
         });
+        group(ui, "Reforço", |ui| {
+            let on = self.enc.braces.on;
+            if command_button(ui, Icon::Polygon, "Cantos", on, true)
+                .on_hover_text("Reforços triangulares (cotovelos) nos cantos internos da caixa")
+                .clicked()
+            {
+                self.enc.braces.on = !on;
+            }
+        });
         group(ui, "Fixação da caixa", |ui| {
             let on = self.enc.ears.layout != enclosure::EarLayout::None;
             if command_button(ui, Icon::Fit, "Orelhas", on, true)

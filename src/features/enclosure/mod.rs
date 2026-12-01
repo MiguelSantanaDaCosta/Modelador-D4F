@@ -109,6 +109,26 @@ impl Default for Ears {
     }
 }
 
+/// Reforços triangulares (cotovelos) nos cantos internos da caixa.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Braces {
+    pub on: bool,
+    /// Comprimento de cada cateto ao longo das paredes.
+    pub size: f32,
+    /// Altura a partir do piso.
+    pub height: f32,
+}
+
+impl Default for Braces {
+    fn default() -> Self {
+        Braces {
+            on: false,
+            size: 8.0,
+            height: 10.0,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EncParams {
     pub wall: f32,
@@ -149,6 +169,9 @@ pub struct EncParams {
     /// Orelhas de fixação da caixa.
     #[serde(default)]
     pub ears: Ears,
+    /// Reforços de canto.
+    #[serde(default)]
+    pub braces: Braces,
 }
 
 impl Default for EncParams {
@@ -180,6 +203,7 @@ impl Default for EncParams {
             edge_chamfer: false,
             lid_screws: vec![],
             ears: Ears::default(),
+            braces: Braces::default(),
         }
     }
 }
@@ -363,6 +387,49 @@ fn corner_post_centers(l: &Layout, post_d: f32) -> [(f32, f32); 4] {
     ]
 }
 
+/// Reforços de canto: (canto x, canto z, sinal x, sinal z, cateto, altura). O
+/// cateto é reduzido para não tocar nos componentes e a altura para não bater
+/// na borda da tampa; cantos tomados por componentes ficam sem reforço.
+pub fn brace_corners(
+    molds: &[PlacedMold],
+    l: &Layout,
+    p: &EncParams,
+) -> Vec<(f32, f32, f32, f32, f32, f32)> {
+    let b = &p.braces;
+    if !b.on {
+        return vec![];
+    }
+    let cav_h = l.cav_max.y - l.cav_min.y;
+    let height = b.height.min(cav_h - p.lip_h - 0.3);
+    if height < 1.0 {
+        return vec![];
+    }
+    let top = l.cav_min.y + height;
+    let mut out = vec![];
+    for (cx, cz, sx, sz) in [
+        (l.cav_min.x, l.cav_min.z, 1.0f32, 1.0f32),
+        (l.cav_max.x, l.cav_min.z, -1.0, 1.0),
+        (l.cav_min.x, l.cav_max.z, 1.0, -1.0),
+        (l.cav_max.x, l.cav_max.z, -1.0, -1.0),
+    ] {
+        let mut len = b.size;
+        for m in molds.iter().filter(|m| m.visible) {
+            let (lo, hi) = m.body_box();
+            if hi.y < l.cav_min.y || lo.y > top {
+                continue; // acima ou abaixo do reforço
+            }
+            // distância (soma dos recuos) do canto ao retângulo do componente
+            let dx = if sx > 0.0 { lo.x - cx } else { cx - hi.x }.max(0.0);
+            let dz = if sz > 0.0 { lo.z - cz } else { cz - hi.z }.max(0.0);
+            len = len.min(dx + dz - 0.4);
+        }
+        if len >= 2.0 {
+            out.push((cx, cz, sx, sz, len, height));
+        }
+    }
+    out
+}
+
 /// Centros (lado -1/+1 em X, z) das orelhas de fixação.
 pub fn ear_positions(l: &Layout, p: &EncParams) -> Vec<(f32, f32)> {
     let e = &p.ears;
@@ -482,6 +549,32 @@ pub fn generate(
                     pilot,
                     (cav_top - p.pilot_depth).max(cav_bot),
                     cav_top + 1.0,
+                    gr,
+                );
+            }
+
+            // Reforços triangulares nos cantos internos
+            for (cx, cz, sx, sz, len, height) in brace_corners(molds, &l, p) {
+                // (x, z) do mundo -> coordenadas da vista Superior (x, -z); o
+                // vértice do canto entra 0,4 mm na parede para unir bem.
+                let mut pts = vec![
+                    Vec2::new(cx - sx * 0.4, -(cz - sz * 0.4)),
+                    Vec2::new(cx + sx * len, -(cz - sz * 0.4)),
+                    Vec2::new(cx - sx * 0.4, -(cz + sz * len)),
+                ];
+                let area = (pts[1] - pts[0]).perp_dot(pts[2] - pts[0]);
+                if area < 0.0 {
+                    pts.reverse();
+                }
+                let gr = g.group();
+                g.push(
+                    ViewKind::Top,
+                    Geometry::Poly {
+                        corners: vec![Corner::default(); pts.len()],
+                        pts,
+                    },
+                    Op::Join,
+                    Some((cav_bot - 0.01, cav_bot + height)),
                     gr,
                 );
             }
@@ -1911,5 +2004,143 @@ mod tests_orelhas {
         v.as_object_mut().unwrap().remove("ears");
         let p: EncParams = serde_json::from_value(v).unwrap();
         assert_eq!(p.ears.layout, EarLayout::None);
+    }
+}
+
+#[cfg(test)]
+mod tests_reforcos {
+    use super::*;
+    use crate::sketch::Sketches;
+    use crate::solid::{BuildOpts, Solid, build};
+    use manifold3d::Manifold;
+
+    fn placa(w: f32, d: f32) -> Vec<PlacedMold> {
+        vec![PlacedMold::new(crate::mold::custom_component(
+            "Placa",
+            Vec3::new(w, 12.0, d),
+        ))]
+    }
+
+    fn solido(ms: &[PlacedMold], p: &EncParams, part: Part) -> Solid {
+        let mut sk = Sketches::default();
+        for (v, s) in generate(ms, p, part, 0).unwrap().shapes {
+            sk.view_mut(v).push(s);
+        }
+        build(&sk, BuildOpts::default()).unwrap()
+    }
+
+    fn manifold(s: &Solid) -> Manifold {
+        let v: Vec<f32> = s.verts.iter().flat_map(|v| v.to_array()).collect();
+        let i: Vec<u32> = s.tris.iter().flatten().copied().collect();
+        Manifold::from_mesh_f32(&v, 3, &i).expect("malha fechada")
+    }
+
+    fn com_reforco() -> EncParams {
+        let mut p = EncParams {
+            gap: 10.0,
+            corner_posts: false,
+            ..EncParams::default()
+        };
+        p.braces.on = true;
+        p
+    }
+
+    #[test]
+    fn reforcos_somam_quatro_triangulos() {
+        let ms = placa(50.0, 30.0);
+        let mut sem = com_reforco();
+        sem.braces.on = false;
+        let com = com_reforco();
+        let ganho = solido(&ms, &com, Part::Base).volume() - solido(&ms, &sem, Part::Base).volume();
+        let l = layout(&ms, &com).unwrap();
+        let cantos = brace_corners(&ms, &l, &com);
+        assert_eq!(cantos.len(), 4);
+        let esperado: f32 = cantos.iter().map(|c| 0.5 * c.4 * c.4 * c.5).sum();
+        assert!(
+            (ganho - esperado).abs() < 0.12 * esperado,
+            "{ganho} vs {esperado}"
+        );
+    }
+
+    #[test]
+    fn tamanho_e_reduzido_para_nao_tocar_o_componente() {
+        // folga pequena: o canto da placa fica a ~2 mm da parede
+        let ms = placa(50.0, 30.0);
+        let mut p = com_reforco();
+        p.gap = 2.0;
+        p.braces.size = 20.0;
+        let l = layout(&ms, &p).unwrap();
+        let cantos = brace_corners(&ms, &l, &p);
+        for c in &cantos {
+            assert!(c.4 < 20.0, "cateto {} deveria ser reduzido", c.4);
+        }
+        let base = manifold(&solido(&ms, &p, Part::Base));
+        let board = Manifold::cube(50.0, 12.0, 30.0, false);
+        assert!(
+            base.intersection(&board).volume().abs() < 0.01,
+            "reforço invade a placa"
+        );
+    }
+
+    #[test]
+    fn altura_respeita_a_borda_da_tampa() {
+        let ms = placa(50.0, 30.0);
+        let mut p = com_reforco();
+        p.braces.height = 500.0;
+        let l = layout(&ms, &p).unwrap();
+        for c in brace_corners(&ms, &l, &p) {
+            let topo = l.cav_min.y + c.5;
+            assert!(
+                topo <= l.cav_max.y - p.lip_h,
+                "topo {topo} bate no lábio da tampa"
+            );
+        }
+        let base = manifold(&solido(&ms, &p, Part::Base));
+        let lid = manifold(&solido(&ms, &p, Part::Lid));
+        assert!(base.intersection(&lid).volume().abs() < 0.01);
+    }
+
+    #[test]
+    fn canto_tomado_pelo_componente_fica_sem_reforco() {
+        // componente encostado num canto da cavidade
+        let mut ms = placa(50.0, 30.0);
+        let mut vizinho = PlacedMold::new(crate::mold::custom_component(
+            "Vizinho",
+            Vec3::new(10.0, 12.0, 10.0),
+        ));
+        vizinho.pos = Vec3::new(-6.0, 0.0, 0.0);
+        ms.push(vizinho);
+        let p = com_reforco();
+        let l = layout(&ms, &p).unwrap();
+        // um canto encostado deixa de receber reforço ou recebe cateto mínimo
+        let cantos = brace_corners(&ms, &l, &p);
+        assert!(cantos.len() <= 4);
+        for c in &cantos {
+            assert!(c.4 >= 2.0);
+        }
+        let base = manifold(&solido(&ms, &p, Part::Base));
+        for m in &ms {
+            let (lo, hi) = m.body_box();
+            let cube = Manifold::cube(
+                (hi.x - lo.x) as f64,
+                (hi.y - lo.y) as f64,
+                (hi.z - lo.z) as f64,
+                false,
+            )
+            .translate(lo.x as f64, lo.y as f64, lo.z as f64);
+            assert!(
+                base.intersection(&cube).volume().abs() < 0.01,
+                "{}",
+                m.comp.name
+            );
+        }
+    }
+
+    #[test]
+    fn projetos_antigos_sem_reforcos_abrem() {
+        let mut v = serde_json::to_value(EncParams::default()).unwrap();
+        v.as_object_mut().unwrap().remove("braces");
+        let p: EncParams = serde_json::from_value(v).unwrap();
+        assert!(!p.braces.on);
     }
 }

@@ -116,6 +116,14 @@ na vista Superior, podem ser editadas ou removidas na lista da seção Parafusos
 do painel e são trazidas para dentro da cavidade se ficarem fora. **Limpar**
 remove os parafusos livres. Dá para desligar os postes de canto e usar só os seus.
 
+## Reforços de canto
+
+Na seção **Reforços de canto** (aba Caixa) ou pelo botão **Cantos** da barra,
+os 4 cantos internos da caixa recebem cotovelos triangulares que reforçam as
+paredes. Ajuste o cateto e a altura. O programa reduz sozinho o tamanho para
+não tocar nos componentes (um canto tomado por um componente fica sem reforço)
+e a altura para não bater na borda de encaixe da tampa.
+
 ## Orelhas de fixação
 
 Na seção **Orelhas de fixação** (aba Caixa) ou pelo botão **Orelhas** da barra,

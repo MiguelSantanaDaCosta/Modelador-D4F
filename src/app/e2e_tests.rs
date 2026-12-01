@@ -954,6 +954,7 @@ fn inspecao_visual_da_montagem() {
     a.enc.ears.layout = enclosure::EarLayout::FourCorners;
     a.enc.gap = 9.0;
     a.enc.lid_screws = vec![[30.0, -2.0]];
+    a.enc.braces.on = true;
     a.generate_enclosure(enclosure::Part::Base, false);
     a.solid = solid::build(&a.sk, BuildOpts::default());
     let s = a.solid.as_ref().unwrap();

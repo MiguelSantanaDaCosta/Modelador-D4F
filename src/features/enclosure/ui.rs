@@ -377,6 +377,21 @@ impl App {
                     "Suportes sob a placa (nos furos de fixação, ou nervuras)",
                 );
             });
+        egui::CollapsingHeader::new("Reforços de canto")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.checkbox(
+                    &mut self.enc.braces.on,
+                    "Cotovelos triangulares nos 4 cantos internos",
+                );
+                if self.enc.braces.on {
+                    ui.horizontal(|ui| {
+                        dv(ui, &mut self.enc.braces.size, "Cateto ", 3.0, 40.0);
+                        dv(ui, &mut self.enc.braces.height, "Altura ", 2.0, 60.0);
+                    });
+                }
+                ui.small("Reforçam as paredes. O tamanho é reduzido sozinho para não tocar nos componentes e a altura para não bater na borda da tampa.");
+            });
         egui::CollapsingHeader::new("Orelhas de fixação")
             .default_open(false)
             .show(ui, |ui| {

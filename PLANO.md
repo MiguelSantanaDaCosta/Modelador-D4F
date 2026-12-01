@@ -137,7 +137,8 @@ Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
    - [x] Orelhas de fixação para parafusar a caixa numa superfície (2 ou 4 abas
      com furo; saída, largura, espessura e furo configuráveis).
    - [ ] Dobradiças de pino (caixa e tampa presas por um eixo).
-   - [ ] Reforços de canto (cotovelos em L ou gussets dentro da caixa).
+   - [x] Reforços de canto (cotovelos triangulares dentro da caixa; o tamanho se
+     reduz para não tocar nos componentes nem na borda da tampa).
    - [ ] Análises extras: balanços sem apoio, furos pequenos para o bico e folga
      entre caixa e tampa.
    - [ ] Cor no 3MF.
