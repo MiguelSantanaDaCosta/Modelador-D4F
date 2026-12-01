@@ -1,15 +1,15 @@
 mod app;
 mod features;
+mod scene;
 mod circuit;
 mod interaction;
-mod mold;
-mod picking;
 mod render;
 mod sketch;
 mod solid;
 
 #[allow(unused_imports)]
 pub(crate) use features::enclosure;
+pub(crate) use scene::{mold, picking};
 pub(crate) use features::fritzing;
 pub(crate) use features::printing::{export, profile};
 #[allow(unused_imports)]
