@@ -238,6 +238,30 @@ impl App {
             }
         }
 
+        // Linhas-guia avulsas (por cima das formas, pois são anotações)
+        for (gi, (a, b)) in self.guides.view(kind).iter().enumerate() {
+            let sp = to_screen(rect, vw, *a);
+            let ep = to_screen(rect, vw, *b);
+            let selected = self.sel_guide == Some((kind, gi));
+            let hovered = hover_world.is_some_and(|h| {
+                projections::nearest_on_segment(*a, *b, h).distance(h) * vw.zoom <= 6.0
+            });
+            let (color, width) = if selected || hovered {
+                (Color32::from_rgb(255, 220, 0), 2.0)
+            } else {
+                (Color32::from_rgb(120, 200, 220), 1.0)
+            };
+            painter.extend(egui::Shape::dashed_line(
+                &[sp, ep],
+                Stroke::new(width, color),
+                7.0,
+                5.0,
+            ));
+            for p in [sp, ep] {
+                painter.circle_filled(p, width + 1.0, color);
+            }
+        }
+
         // Entrada do mouse
         let hover_w = resp.hover_pos().map(|h| self.snap_world(kind, rect, vw, h));
         let press_w = resp
@@ -282,11 +306,26 @@ impl App {
                         } else {
                             self.sk.view(kind).iter().rposition(|s| s.contains(p))
                         };
+                        let gh = if mi.is_some() || hit.is_some() {
+                            None
+                        } else {
+                            self.guide_hit(kind, p, 6.0 / vw.zoom.max(0.001))
+                        };
                         self.selected = hit.map(|h| (kind, h));
+                        self.sel_guide = gh.map(|g| (kind, g));
                         if let Some(h) = hit {
                             self.push_undo();
                             self.drag = Some((self.group_shapes(kind, h), p));
                             self.drag_mold = None;
+                            self.drag_guide = None;
+                            self.sel_mold = None;
+                        } else if let Some(gi) = gh {
+                            self.push_undo();
+                            let (a, b) = self.guides.view(kind)[gi];
+                            self.drag_guide = Some((kind, gi, p, a, b));
+                            self.drag = None;
+                            self.drag_mold = None;
+                            self.sel_mold = None;
                         } else {
                             let mi = hit_mold(self, p);
                             if mi.is_some() {
@@ -295,6 +334,7 @@ impl App {
                             self.sel_mold = mi;
                             self.drag_mold = mi.map(|i| (i, self.molds[i].pos, p));
                             self.drag = None;
+                            self.drag_guide = None;
                         }
                     }
                 } else if resp.dragged_by(PointerButton::Primary) {
@@ -317,6 +357,14 @@ impl App {
                         if mi < self.molds.len() {
                             self.molds[mi].pos = np;
                         }
+                    } else if let (Some((gk, gi, start, a0, b0)), Some(p)) =
+                        (self.drag_guide, press_raw)
+                    {
+                        let d = self.snap_pt(p - start);
+                        if let Some(g) = self.guides.view_mut(gk).get_mut(gi) {
+                            *g = (a0 + d, b0 + d);
+                        }
+                        self.dirty = true;
                     }
                 } else if resp.clicked_by(PointerButton::Primary) {
                     if let Some(p) = press_raw {
@@ -330,18 +378,27 @@ impl App {
                         } else {
                             self.sk.view(kind).iter().rposition(|s| s.contains(p))
                         };
+                        let gh = if mi.is_some() || hit.is_some() {
+                            None
+                        } else {
+                            self.guide_hit(kind, p, 6.0 / vw.zoom.max(0.001))
+                        };
                         self.selected = hit.map(|h| (kind, h));
-                        if hit.is_none() {
-                            self.sel_mold = hit_mold(self, p);
-                        }
+                        self.sel_guide = gh.map(|g| (kind, g));
+                        self.sel_mold = if hit.is_none() && gh.is_none() {
+                            hit_mold(self, p)
+                        } else {
+                            None
+                        };
                     }
                 }
                 if resp.drag_stopped() {
                     self.drag = None;
                     self.drag_mold = None;
+                    self.drag_guide = None;
                 }
             }
-            Tool::Rect | Tool::Circle => {
+            Tool::Rect | Tool::Circle | Tool::Slot | Tool::Polygon => {
                 if resp.drag_started_by(PointerButton::Primary) {
                     if let Some(h) = resp.interact_pointer_pos() {
                         // início do arrasto: usa a posição de origem do clique
@@ -353,47 +410,124 @@ impl App {
                     if k == kind {
                         let sp = to_screen(rect, vw, start);
                         let ep = to_screen(rect, vw, end);
-                        let geom = if self.tool == Tool::Rect {
-                            painter.rect_stroke(
-                                Rect::from_two_pos(sp, ep),
-                                0.0,
-                                preview,
-                                StrokeKind::Middle,
-                            );
-                            painter.text(
-                                ep + egui::vec2(8.0, 8.0),
-                                Align2::LEFT_TOP,
-                                format!(
-                                    "{:.1} × {:.1}",
-                                    (end.x - start.x).abs(),
-                                    (end.y - start.y).abs()
-                                ),
-                                FontId::proportional(12.0),
-                                Color32::WHITE,
-                            );
-                            Geometry::Rect {
-                                min: start.min(end),
-                                max: start.max(end),
-                                corner: Corner::default(),
+                        let geom = match self.tool {
+                            Tool::Rect => {
+                                painter.rect_stroke(
+                                    Rect::from_two_pos(sp, ep),
+                                    0.0,
+                                    preview,
+                                    StrokeKind::Middle,
+                                );
+                                painter.text(
+                                    ep + egui::vec2(8.0, 8.0),
+                                    Align2::LEFT_TOP,
+                                    format!(
+                                        "{:.1} × {:.1}",
+                                        (end.x - start.x).abs(),
+                                        (end.y - start.y).abs()
+                                    ),
+                                    FontId::proportional(12.0),
+                                    Color32::WHITE,
+                                );
+                                Geometry::Rect {
+                                    min: start.min(end),
+                                    max: start.max(end),
+                                    corner: Corner::default(),
+                                }
                             }
-                        } else {
-                            let r = start.distance(end);
-                            painter.circle_stroke(sp, r * vw.zoom, preview);
-                            painter.text(
-                                ep + egui::vec2(8.0, 8.0),
-                                Align2::LEFT_TOP,
-                                format!("r {:.1}  ⌀ {:.1}", r, r * 2.0),
-                                FontId::proportional(12.0),
-                                Color32::WHITE,
-                            );
-                            Geometry::Circle {
-                                center: start,
-                                radius: r,
+                            Tool::Circle => {
+                                let r = start.distance(end);
+                                painter.circle_stroke(sp, r * vw.zoom, preview);
+                                painter.text(
+                                    ep + egui::vec2(8.0, 8.0),
+                                    Align2::LEFT_TOP,
+                                    format!("r {:.1}  ⌀ {:.1}", r, r * 2.0),
+                                    FontId::proportional(12.0),
+                                    Color32::WHITE,
+                                );
+                                Geometry::Circle {
+                                    center: start,
+                                    radius: r,
+                                }
                             }
+                            Tool::Slot => {
+                                let geom = self.slot_geometry(start, end);
+                                painter.line_segment(
+                                    [sp, ep],
+                                    Stroke::new(1.0, Color32::from_white_alpha(120)),
+                                );
+                                let pts: Vec<Pos2> = Shape::new(geom.clone(), self.new_op)
+                                    .outline()
+                                    .iter()
+                                    .map(|p| to_screen(rect, vw, *p))
+                                    .collect();
+                                painter.add(egui::Shape::closed_line(pts, preview));
+                                if let Geometry::Slot { length, width, .. } = &geom {
+                                    painter.text(
+                                        ep + egui::vec2(8.0, 8.0),
+                                        Align2::LEFT_TOP,
+                                        format!("{length:.1} × {width:.1}"),
+                                        FontId::proportional(12.0),
+                                        Color32::WHITE,
+                                    );
+                                }
+                                geom
+                            }
+                            Tool::Polygon => {
+                                let geom = self.regular_geometry(start, end);
+                                let pts: Vec<Pos2> = Shape::new(geom.clone(), self.new_op)
+                                    .outline()
+                                    .iter()
+                                    .map(|p| to_screen(rect, vw, *p))
+                                    .collect();
+                                painter.add(egui::Shape::closed_line(pts, preview));
+                                painter.text(
+                                    ep + egui::vec2(8.0, 8.0),
+                                    Align2::LEFT_TOP,
+                                    format!(
+                                        "{} lados  r {:.1}",
+                                        self.poly_sides,
+                                        start.distance(end)
+                                    ),
+                                    FontId::proportional(12.0),
+                                    Color32::WHITE,
+                                );
+                                geom
+                            }
+                            _ => unreachable!(),
                         };
                         if resp.drag_stopped() {
                             self.draft = None;
                             self.add_shape(kind, Shape::new(geom, self.new_op));
+                        }
+                    }
+                }
+                if resp.drag_stopped() {
+                    self.draft = None;
+                }
+            }
+            Tool::Guide => {
+                if resp.drag_started_by(PointerButton::Primary) {
+                    if let Some(h) = resp.interact_pointer_pos() {
+                        let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or(h);
+                        self.draft = Some((kind, self.snap_world(kind, rect, vw, origin)));
+                    }
+                }
+                if let (Some((k, start)), Some(end)) = (self.draft, press_w) {
+                    if k == kind {
+                        let sp = to_screen(rect, vw, start);
+                        let ep = to_screen(rect, vw, end);
+                        painter.extend(egui::Shape::dashed_line(&[sp, ep], preview, 7.0, 5.0));
+                        painter.text(
+                            ep + egui::vec2(8.0, 8.0),
+                            Align2::LEFT_TOP,
+                            format!("guia {:.1} mm", start.distance(end)),
+                            FontId::proportional(12.0),
+                            Color32::WHITE,
+                        );
+                        if resp.drag_stopped() {
+                            self.draft = None;
+                            self.add_guide(kind, start, end);
                         }
                     }
                 }

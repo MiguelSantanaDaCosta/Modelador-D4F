@@ -22,6 +22,7 @@ impl App {
             profile: self.profile.clone(),
             enc: self.enc.clone(),
             other_sk: self.other_sk.clone(),
+            guides: self.guides.clone(),
             enc_part: self.enc_part,
             flip_print: self.flip_print,
             nets: self.nets.clone(),
@@ -39,6 +40,7 @@ impl App {
                 .unwrap_or(0);
         self.sk = p.sk;
         self.other_sk = p.other_sk;
+        self.guides = p.guides;
         self.molds = p.molds;
         self.nets = p.nets;
         self.profile = p.profile;
@@ -47,8 +49,10 @@ impl App {
         self.flip_print = p.flip_print;
         self.selected = None;
         self.sel_mold = None;
+        self.sel_guide = None;
         self.drag = None;
         self.drag_mold = None;
+        self.drag_guide = None;
         self.drag3d = None;
         self.poly = None;
         self.draft = None;
@@ -183,6 +187,7 @@ impl App {
             let height = (self.fz_sel == Some(i)).then_some(self.fz_height);
             self.add_fz_part(i, height, Some(pos));
             self.selected = None;
+            self.sel_guide = None;
             return;
         }
 
@@ -220,6 +225,7 @@ impl App {
             self.molds.push(m);
             self.sel_mold = Some(self.molds.len() - 1);
             self.selected = None;
+            self.sel_guide = None;
             self.tool = Tool::Select;
         }
     }
@@ -245,6 +251,7 @@ impl App {
                 }
                 self.sk.view_mut(view).extend(shapes);
                 self.selected = Some((view, self.sk.view(view).len() - 1));
+                self.sel_guide = None;
                 self.dirty = true;
                 self.status = format!("{} ligado à face {}", self.feature.label(), view.name());
             }
@@ -360,6 +367,7 @@ impl App {
             {
                 self.sel_mold = Some(i);
                 self.selected = None;
+                self.sel_guide = None;
                 if resp.drag_started() {
                     self.push_undo();
                     let p = start_ray.origin + start_ray.dir * t;
@@ -372,6 +380,7 @@ impl App {
             } else if let Some((v, i, t)) = group_hit {
                 self.selected = Some((v, i));
                 self.sel_mold = None;
+                self.sel_guide = None;
                 if resp.drag_started() {
                     self.push_undo();
                     self.drag3d = Some(Drag3D::Group {
@@ -463,6 +472,198 @@ mod tests {
             Vec3::new(40.0, 12.0, 25.0),
         )));
         app
+    }
+
+    /// Simula um arrasto primário entre dois pontos do mundo em uma vista.
+    fn drag_in_view(
+        a: &mut App,
+        ctx: &egui::Context,
+        kind: ViewKind,
+        rect: Rect,
+        from: Vec2,
+        to: Vec2,
+    ) {
+        let vw = a.views[kind.index()];
+        let p0 = to_screen(rect, vw, from);
+        let p1 = to_screen(rect, vw, to);
+        let mut frame = |events| {
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(600.0, 500.0))),
+                    events,
+                    ..Default::default()
+                },
+                |ui| a.view2d(ui, kind, rect),
+            );
+            out.textures_delta.clear();
+        };
+        frame(vec![]);
+        frame(vec![
+            egui::Event::PointerMoved(p0),
+            egui::Event::PointerButton {
+                pos: p0,
+                button: PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]);
+        frame(vec![egui::Event::PointerMoved(p1)]);
+        frame(vec![egui::Event::PointerButton {
+            pos: p1,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+    }
+
+    #[test]
+    fn slot_e_poligono_regular_sao_criados_pelo_arrasto() {
+        let mut a = app();
+        a.views[1] = View2D {
+            pan: Vec2::new(30.0, -15.0),
+            zoom: 5.0,
+        };
+        let rect = Rect::from_min_size(Pos2::new(10.0, 10.0), egui::vec2(500.0, 400.0));
+        let ctx = egui::Context::default();
+
+        a.tool = Tool::Slot;
+        a.slot_width = 6.0;
+        a.new_op = Op::Join;
+        drag_in_view(
+            &mut a,
+            &ctx,
+            ViewKind::Top,
+            rect,
+            Vec2::new(20.0, -15.0),
+            Vec2::new(40.0, -15.0),
+        );
+        assert_eq!(a.sk.view(ViewKind::Top).len(), 1);
+        let s = &a.sk.view(ViewKind::Top)[0];
+        assert_eq!(s.op, Op::Join);
+        match &s.geom {
+            Geometry::Slot {
+                center,
+                length,
+                width,
+                angle,
+            } => {
+                assert!((*center - Vec2::new(30.0, -15.0)).length() < 1e-4);
+                assert!(
+                    (*length - 26.0).abs() < 1e-4,
+                    "comprimento = centro a centro + largura"
+                );
+                assert!((*width - 6.0).abs() < 1e-4);
+                assert!(angle.abs() < 1e-4);
+            }
+            _ => panic!("slot deveria ser Geometry::Slot"),
+        }
+        assert_eq!(a.selected, Some((ViewKind::Top, 0)));
+
+        a.tool = Tool::Polygon;
+        a.poly_sides = 5;
+        drag_in_view(
+            &mut a,
+            &ctx,
+            ViewKind::Top,
+            rect,
+            Vec2::new(20.0, -15.0),
+            Vec2::new(25.0, -15.0),
+        );
+        assert_eq!(a.sk.view(ViewKind::Top).len(), 2);
+        let s = &a.sk.view(ViewKind::Top)[1];
+        match &s.geom {
+            Geometry::Poly { pts, .. } => {
+                assert_eq!(pts.len(), 5);
+                for p in pts {
+                    assert!((p.distance(Vec2::new(20.0, -15.0)) - 5.0).abs() < 1e-4);
+                }
+            }
+            _ => panic!("polígono regular deveria ser Geometry::Poly"),
+        }
+        assert_eq!(a.selected, Some((ViewKind::Top, 1)));
+
+        a.do_undo();
+        assert_eq!(a.sk.view(ViewKind::Top).len(), 1);
+        a.do_undo();
+        assert!(a.sk.view(ViewKind::Top).is_empty());
+    }
+
+    #[test]
+    fn girar_90_em_volta_do_centro_e_desfaz() {
+        let mut a = app();
+        a.add_shape(
+            ViewKind::Front,
+            Shape::new(
+                Geometry::Rect {
+                    min: Vec2::ZERO,
+                    max: Vec2::new(20.0, 10.0),
+                    corner: Corner::default(),
+                },
+                Op::Add,
+            ),
+        );
+        a.rotate_selected();
+        match &a.sk.view(ViewKind::Front)[0].geom {
+            Geometry::Rect { min, max, .. } => {
+                assert!((*min - Vec2::new(5.0, -5.0)).length() < 1e-4, "{min:?}");
+                assert!((*max - Vec2::new(15.0, 15.0)).length() < 1e-4, "{max:?}");
+            }
+            _ => panic!("retângulo virou outra geometria"),
+        }
+        a.do_undo();
+        match &a.sk.view(ViewKind::Front)[0].geom {
+            Geometry::Rect { min, max, .. } => {
+                assert!(min.length() < 1e-4);
+                assert!((*max - Vec2::new(20.0, 10.0)).length() < 1e-4);
+            }
+            _ => panic!("retângulo virou outra geometria"),
+        }
+    }
+
+    #[test]
+    fn linha_guia_avulsa_tem_snap_e_apaga_com_desfazer() {
+        let mut a = app();
+        a.views[1] = View2D {
+            pan: Vec2::new(110.0, 5.0),
+            zoom: 5.0,
+        };
+        let rect = Rect::from_min_size(Pos2::new(10.0, 10.0), egui::vec2(500.0, 400.0));
+        let ctx = egui::Context::default();
+        a.tool = Tool::Guide;
+        drag_in_view(
+            &mut a,
+            &ctx,
+            ViewKind::Top,
+            rect,
+            Vec2::new(100.0, 0.0),
+            Vec2::new(120.0, 10.0),
+        );
+        assert_eq!(a.guides.view(ViewKind::Top).len(), 1);
+        let (g0, g1) = a.guides.view(ViewKind::Top)[0];
+        assert!((g0 - Vec2::new(100.0, 0.0)).length() < 1e-4);
+        assert!((g1 - Vec2::new(120.0, 10.0)).length() < 1e-4);
+        assert_eq!(a.sel_guide, Some((ViewKind::Top, 0)));
+
+        // Qualquer ponto da guia serve de snap.
+        let near = Vec2::new(110.4, 5.4);
+        let screen = to_screen(rect, a.views[1], near);
+        let snapped = a.snap_world(ViewKind::Top, rect, a.views[1], screen);
+        let on_line = projections::nearest_on_segment(g0, g1, near);
+        assert!(
+            (snapped - on_line).length() < 1e-4,
+            "snap {snapped:?}, guia {on_line:?}"
+        );
+
+        // A guia entra no projeto salvo e no desfazer.
+        let json = serde_json::to_string(&a.project()).unwrap();
+        let mut b = app();
+        b.restore_project(serde_json::from_str(&json).unwrap());
+        assert_eq!(b.guides.view(ViewKind::Top).len(), 1);
+
+        a.delete_selected();
+        assert!(a.guides.view(ViewKind::Top).is_empty());
+        a.do_undo();
+        assert_eq!(a.guides.view(ViewKind::Top).len(), 1);
     }
 
     #[test]

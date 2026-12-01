@@ -75,6 +75,7 @@ impl App {
                 self.redo.clear();
                 self.selected = None;
                 self.sel_mold = None;
+                self.sel_guide = None;
                 self.focus_content();
                 self.status = format!("Projeto aberto: {}", self.project_path);
             }

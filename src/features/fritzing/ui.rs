@@ -100,6 +100,7 @@ impl App {
         self.molds.push(m);
         self.tool = Tool::Select;
         self.sel_mold = Some(self.molds.len() - 1);
+        self.sel_guide = None;
         if at.is_none() {
             self.focus_content();
         }
@@ -314,6 +315,7 @@ impl App {
                 self.nets.extend(imp.nets);
                 self.tool = Tool::Select;
                 self.sel_mold = None;
+                self.sel_guide = None;
                 let mut msg = format!("Projeto importado: {n} componentes");
                 if let Some((w, h)) = imp.board {
                     msg += &format!(", placa {w:.1}×{h:.1} mm, {} furos de fixação", imp.holes);

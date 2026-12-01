@@ -135,7 +135,10 @@ impl App {
             (Tool::Select, "Selecionar / mover"),
             (Tool::Rect, "Retângulo"),
             (Tool::Circle, "Círculo"),
-            (Tool::Poly, "Linha / polígono"),
+            (Tool::Slot, "Slot / oblongo"),
+            (Tool::Polygon, "Polígono regular"),
+            (Tool::Poly, "Linha / polígono livre"),
+            (Tool::Guide, "Linha-guia avulsa"),
         ] {
             if ui.selectable_label(self.tool == t, n).clicked() {
                 self.set_tool(t);
@@ -147,6 +150,17 @@ impl App {
             for op in [Op::Add, Op::Join, Op::Cut] {
                 ui.selectable_value(&mut self.new_op, op, op.label());
             }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Slot");
+            ui.add(
+                egui::DragValue::new(&mut self.slot_width)
+                    .speed(0.1)
+                    .range(0.1..=500.0)
+                    .suffix(" mm"),
+            );
+            ui.label("Lados");
+            ui.add(egui::DragValue::new(&mut self.poly_sides).range(3..=64));
         });
         ui.small("Base: volume da peça · Une: pino/reforço · Corta: furo/recorte");
         ui.horizontal(|ui| {
@@ -161,7 +175,7 @@ impl App {
         ui.separator();
         self.shape_props(ui);
         ui.separator();
-        ui.small("Retângulo/círculo: arrastar. Polígono: clique nos pontos; duplo clique, Enter ou clicar no 1º ponto fecha; Esc cancela.");
+        ui.small("Retângulo, círculo e slot: arrastar. Polígono regular: arraste do centro ao vértice. Linha livre: clique nos pontos; duplo clique, Enter ou clicar no 1º ponto fecha; Esc cancela. Linha-guia: arraste; Del apaga.");
         ui.small(
             "2D: scroll = zoom, botão direito/meio = pan. 3D: arrastar = orbitar, Shift = pan.",
         );
@@ -182,6 +196,16 @@ impl App {
     }
 
     pub(crate) fn shape_props(&mut self, ui: &mut egui::Ui) {
+        if let Some((gk, gi)) = self.sel_guide {
+            ui.label("Linha-guia selecionada");
+            if let Some((a, b)) = self.guides.view(gk).get(gi) {
+                ui.small(format!("{} · {:.1} mm", gk.name(), a.distance(*b)));
+            }
+            if ui.button("Excluir linha-guia (Del)").clicked() {
+                self.delete_selected();
+            }
+            return;
+        }
         let Some((k, i)) = self.selected else {
             ui.label("Nenhuma forma selecionada");
             return;
@@ -194,6 +218,7 @@ impl App {
         let mut changed = false;
         let mut copy = false;
         let mut mirror = false;
+        let mut rotate = false;
         let mut delete = false;
 
         ui.horizontal(|ui| {
@@ -314,6 +339,59 @@ impl App {
                     changed = true;
                 }
             }
+            Geometry::Slot {
+                center,
+                length,
+                width,
+                angle,
+            } => {
+                ui.horizontal(|ui| {
+                    changed |= ui
+                        .add(egui::DragValue::new(&mut center.x).speed(0.1).prefix("X "))
+                        .changed();
+                    changed |= ui
+                        .add(egui::DragValue::new(&mut center.y).speed(0.1).prefix("Y "))
+                        .changed();
+                });
+                let (mut l, mut w) = (*length, *width);
+                ui.horizontal(|ui| {
+                    changed |= ui
+                        .add(
+                            egui::DragValue::new(&mut l)
+                                .speed(0.1)
+                                .range(0.1..=5000.0)
+                                .prefix("Comprimento "),
+                        )
+                        .changed();
+                    changed |= ui
+                        .add(
+                            egui::DragValue::new(&mut w)
+                                .speed(0.1)
+                                .range(0.1..=500.0)
+                                .prefix("Largura "),
+                        )
+                        .changed();
+                });
+                if l != *length || w != *width {
+                    *length = l.max(w);
+                    *width = w;
+                    changed = true;
+                }
+                let mut deg = angle.to_degrees().rem_euclid(180.0);
+                if ui
+                    .add(
+                        egui::DragValue::new(&mut deg)
+                            .speed(1.0)
+                            .range(0.0..=180.0)
+                            .prefix("Ângulo ")
+                            .suffix("°"),
+                    )
+                    .changed()
+                {
+                    *angle = deg.to_radians().rem_euclid(std::f32::consts::PI);
+                    changed = true;
+                }
+            }
             Geometry::Poly { pts, corners } => {
                 corners.resize(pts.len(), Corner::default());
                 ui.small("Vértices: X, Y, raio/chanfro (C = chanfro)");
@@ -366,7 +444,10 @@ impl App {
             );
         });
         mirror |= ui.button("Espelhar").clicked();
-        delete |= ui.button("Excluir (Del)").clicked();
+        ui.horizontal(|ui| {
+            rotate |= ui.button("Girar 90° (R)").clicked();
+            delete |= ui.button("Excluir (Del)").clicked();
+        });
 
         if changed {
             // um gesto de edição = um passo de desfazer
@@ -403,6 +484,7 @@ impl App {
                 }
             }
             self.selected = Some((k, self.sk.view(k).len() - 1));
+            self.sel_guide = None;
             self.dirty = true;
         }
         if mirror {
@@ -432,7 +514,11 @@ impl App {
                 self.sk.view_mut(view).push(m);
             }
             self.selected = Some((k, self.sk.view(k).len() - 1));
+            self.sel_guide = None;
             self.dirty = true;
+        }
+        if rotate {
+            self.rotate_selected();
         }
         if delete {
             self.delete_selected();
@@ -464,6 +550,7 @@ impl App {
                 if let Some(c) = self.library.get(self.lib_idx).cloned() {
                     self.molds.push(PlacedMold::new(c));
                     self.sel_mold = Some(self.molds.len() - 1);
+                    self.sel_guide = None;
                 }
             }
             if ui.button("Componente em branco").clicked() {
@@ -472,6 +559,7 @@ impl App {
                     Vec3::new(40.0, 10.0, 30.0),
                 )));
                 self.sel_mold = Some(self.molds.len() - 1);
+                self.sel_guide = None;
             }
         });
         ui.label("Importar STL como molde");
@@ -489,6 +577,7 @@ impl App {
                         c.mesh = Some(std::rc::Rc::new(mesh));
                         self.molds.push(PlacedMold::new(c));
                         self.sel_mold = Some(self.molds.len() - 1);
+                        self.sel_guide = None;
                         self.status = format!(
                             "STL importado: {name} ({:.1}×{:.1}×{:.1} mm)",
                             size.x, size.z, size.y
@@ -504,6 +593,7 @@ impl App {
             let n = self.molds[i].comp.name.clone();
             if ui.selectable_label(self.sel_mold == Some(i), n).clicked() {
                 self.sel_mold = Some(i);
+                self.sel_guide = None;
             }
         }
         let Some(mi) = self.sel_mold.filter(|&i| i < self.molds.len()) else {

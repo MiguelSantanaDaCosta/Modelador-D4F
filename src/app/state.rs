@@ -5,7 +5,10 @@ pub(crate) enum Tool {
     Select,
     Rect,
     Circle,
+    Slot,
+    Polygon,
     Poly,
+    Guide,
     Feature,
 }
 
@@ -46,6 +49,8 @@ pub(crate) struct Project {
     #[serde(default)]
     pub(crate) other_sk: Sketches,
     #[serde(default)]
+    pub(crate) guides: Guides,
+    #[serde(default)]
     pub(crate) enc_part: enclosure::Part,
     #[serde(default)]
     pub(crate) flip_print: bool,
@@ -55,6 +60,7 @@ pub(crate) struct Project {
 
 pub(crate) struct App {
     pub(crate) sk: Sketches,
+    pub(crate) guides: Guides,
     pub(crate) undo: Vec<Project>,
     pub(crate) redo: Vec<Project>,
     pub(crate) panel_edit_active: bool,
@@ -67,11 +73,15 @@ pub(crate) struct App {
     pub(crate) new_op: Op,
     pub(crate) snap: f32,
     pub(crate) obj_snap: bool,
+    pub(crate) slot_width: f32,
+    pub(crate) poly_sides: u32,
     pub(crate) selected: Option<(ViewKind, usize)>,
+    pub(crate) sel_guide: Option<(ViewKind, usize)>,
     pub(crate) draft: Option<(ViewKind, Vec2)>,
     pub(crate) poly: Option<(ViewKind, Vec<Vec2>)>,
     pub(crate) drag: Option<(Vec<(ViewKind, usize, Shape)>, Vec2)>,
     pub(crate) drag_mold: Option<(usize, Vec3, Vec2)>,
+    pub(crate) drag_guide: Option<(ViewKind, usize, Vec2, Vec2, Vec2)>,
     // cópias / espelho
     pub(crate) copy_dx: f32,
     pub(crate) copy_dy: f32,
@@ -160,6 +170,7 @@ impl App {
         library.extend(mold::load_user_library("moldes"));
         App {
             sk: Sketches::default(),
+            guides: Guides::default(),
             undo: vec![],
             redo: vec![],
             panel_edit_active: false,
@@ -182,11 +193,15 @@ impl App {
             new_op: Op::Add,
             snap: 1.0,
             obj_snap: true,
+            slot_width: 6.0,
+            poly_sides: 6,
             selected: None,
+            sel_guide: None,
             draft: None,
             poly: None,
             drag: None,
             drag_mold: None,
+            drag_guide: None,
             copy_dx: 10.0,
             copy_dy: 0.0,
             copy_n: 1,
@@ -287,6 +302,21 @@ impl App {
                         consider(*center + d * *radius);
                     }
                 }
+                Geometry::Slot {
+                    center,
+                    length,
+                    width,
+                    angle,
+                } => {
+                    consider(*center);
+                    let dir = Vec2::new(angle.cos(), angle.sin());
+                    let half = (length.abs() - width.abs()).max(0.0) / 2.0;
+                    let tip = length.abs() / 2.0;
+                    for d in [-dir, dir] {
+                        consider(*center + d * half);
+                        consider(*center + d * tip);
+                    }
+                }
                 Geometry::Poly { pts, .. } => pts.iter().for_each(|p| consider(*p)),
             }
         }
@@ -319,6 +349,10 @@ impl App {
         for (_, _, (a, b)) in self.projections(kind) {
             consider(projections::nearest_edge_point(a, b, w));
         }
+        // Linhas-guia avulsas: snap em qualquer ponto do segmento.
+        for (a, b) in self.guides.view(kind) {
+            consider(projections::nearest_on_segment(*a, *b, w));
+        }
         best.map(|b| b.1).unwrap_or_else(|| self.snap_pt(w))
     }
 
@@ -346,6 +380,15 @@ impl App {
     }
 
     pub(crate) fn delete_selected(&mut self) {
+        if let Some((k, i)) = self.sel_guide.take() {
+            if i < self.guides.view(k).len() {
+                self.push_undo();
+                self.guides.view_mut(k).remove(i);
+                self.dirty = true;
+                self.status = "Linha-guia excluída".into();
+            }
+            return;
+        }
         if let Some((k, i)) = self.selected.take() {
             if i < self.sk.view(k).len() {
                 self.push_undo();
@@ -367,6 +410,7 @@ impl App {
         self.tool = t;
         self.draft = None;
         self.poly = None;
+        self.drag_guide = None;
     }
 
     pub(crate) fn add_shape(&mut self, k: ViewKind, mut shape: Shape) {
@@ -380,6 +424,7 @@ impl App {
         self.push_undo();
         self.sk.view_mut(k).push(shape);
         self.selected = Some((k, self.sk.view(k).len() - 1));
+        self.sel_guide = None;
         self.dirty = true;
     }
 
@@ -403,6 +448,75 @@ impl App {
             let corners = vec![Corner::default(); pts.len()];
             self.add_shape(k, Shape::new(Geometry::Poly { pts, corners }, self.new_op));
         }
+    }
+
+    /// Slot desenhado entre os centros das duas pontas.
+    pub(crate) fn slot_geometry(&self, a: Vec2, b: Vec2) -> Geometry {
+        let width = self.slot_width.clamp(0.1, 500.0);
+        let axis = b - a;
+        Geometry::Slot {
+            center: (a + b) / 2.0,
+            length: axis.length() + width,
+            width,
+            angle: if axis.length_squared() > 1e-8 {
+                axis.to_angle().rem_euclid(std::f32::consts::PI)
+            } else {
+                0.0
+            },
+        }
+    }
+
+    /// Polígono regular com centro no início do arrasto e um vértice no fim.
+    pub(crate) fn regular_geometry(&self, center: Vec2, vertex: Vec2) -> Geometry {
+        let axis = vertex - center;
+        regular_polygon(
+            center,
+            axis.length(),
+            self.poly_sides as usize,
+            axis.to_angle(),
+        )
+    }
+
+    pub(crate) fn guide_hit(&self, k: ViewKind, p: Vec2, tol: f32) -> Option<usize> {
+        self.guides
+            .view(k)
+            .iter()
+            .rposition(|(a, b)| projections::nearest_on_segment(*a, *b, p).distance(p) <= tol)
+    }
+
+    pub(crate) fn add_guide(&mut self, k: ViewKind, a: Vec2, b: Vec2) {
+        if a.distance(b) < 1e-3 {
+            return;
+        }
+        self.push_undo();
+        self.guides.view_mut(k).push((a, b));
+        self.sel_guide = Some((k, self.guides.view(k).len() - 1));
+        self.selected = None;
+        self.sel_mold = None;
+        self.dirty = true;
+        self.status = format!("Linha-guia em {}: {:.1} mm", k.name(), a.distance(b));
+    }
+
+    /// Gira 90° cada forma do grupo em torno do próprio centro.
+    pub(crate) fn rotate_selected(&mut self) {
+        if self.sel_guide.is_some() {
+            return;
+        }
+        let Some((k, i)) = self.selected else {
+            self.status = "Selecione uma forma para girar".into();
+            return;
+        };
+        if i >= self.sk.view(k).len() {
+            return;
+        }
+        self.push_undo();
+        for (view, index, _) in self.group_shapes(k, i) {
+            if let Some(s) = self.sk.view_mut(view).get_mut(index) {
+                s.rotate90();
+            }
+        }
+        self.dirty = true;
+        self.status = format!("Forma girada 90° em {}", k.name());
     }
 
     pub(crate) fn mold_key(&self) -> u64 {

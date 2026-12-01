@@ -12,12 +12,13 @@ use crate::circuit;
 use crate::enclosure::{self, EncParams, Feature};
 use crate::export;
 use crate::fritzing;
+use crate::guides::Guides;
 use crate::mold::{self, Component, PlacedMold, view_point, view_rect, world_point};
 use crate::picking;
 use crate::ports::{self, PortKind};
 use crate::profile::Profile;
 use crate::render;
-use crate::sketch::{Corner, Geometry, Op, Shape, Sketches, ViewKind, is_convex};
+use crate::sketch::{Corner, Geometry, Op, Shape, Sketches, ViewKind, is_convex, regular_polygon};
 use crate::solid::{self, BuildOpts, Solid};
 use eframe::egui::{
     self, Align2, Color32, FontId, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind,
@@ -64,7 +65,7 @@ impl App {
         }
 
         if !ui.ctx().egui_wants_keyboard_input() {
-            let (del, undo, redo, enter, esc, save) = ui.input(|i| {
+            let (del, undo, redo, enter, esc, save, rotate) = ui.input(|i| {
                 let cmd = i.modifiers.command;
                 (
                     i.key_pressed(egui::Key::Delete),
@@ -74,6 +75,7 @@ impl App {
                     i.key_pressed(egui::Key::Enter),
                     i.key_pressed(egui::Key::Escape),
                     cmd && i.key_pressed(egui::Key::S),
+                    !cmd && i.key_pressed(egui::Key::R),
                 )
             });
             if undo {
@@ -83,12 +85,16 @@ impl App {
             } else if del {
                 self.delete_selected();
             }
+            if rotate {
+                self.rotate_selected();
+            }
             if enter {
                 self.finish_poly();
             }
             if esc {
                 self.poly = None;
                 self.draft = None;
+                self.drag_guide = None;
             }
             if save {
                 self.save_project();

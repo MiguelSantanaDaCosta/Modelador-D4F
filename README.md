@@ -96,6 +96,21 @@ o mouse fica em negrito, e o snap adere às bordas das guias. Formas geradas
 automaticamente pela caixa/tampa não entram. Desligue a opção para limpar as
 vistas; o snap volta a usar só pontos e a grade.
 
+## Ferramentas de desenho
+
+Na aba **Desenho**, além de retângulo, círculo e polígono livre:
+
+- **Slot / oblongo**: arraste entre os centros das pontas; a largura vem do
+  campo **Slot** e o comprimento inclui as pontas redondas. O painel permite
+  editar centro, comprimento, largura e ângulo.
+- **Polígono regular**: arraste do centro até um vértice; o número de lados vem
+  do campo **Lados**.
+- **Linha-guia avulsa**: arraste para criar uma anotação tracejada. Ela não
+  entra no sólido nem na exportação, mas serve de snap; selecione e use Del para
+  apagar. Ctrl+Z desfaz.
+- **Girar 90°**: com uma forma selecionada, use o botão do painel ou a tecla R.
+  Cada forma do grupo gira em torno do próprio centro.
+
 ## Controles
 
 - 2D: arrastar desenha/move; botão direito ou meio desloca; roda faz zoom.
@@ -103,14 +118,16 @@ vistas; o snap volta a usar só pontos e a grade.
   Com **Selecionar**, arrastar um componente ou grupo o move.
 - Prévia de componente: clique na imagem para abrir a janela ampliada; use as
   abas **Aparência**, **Esquema elétrico**, **Ícone** e **Pegada PCB**.
-- Polígono: cliques adicionam pontos; Enter ou clique no primeiro fecha.
-- Ctrl+Z / Ctrl+Y: desfazer/refazer. Del: excluir grupo selecionado.
+- Polígono livre: cliques adicionam pontos; Enter ou clique no primeiro fecha.
+- R: gira a forma selecionada em 90°.
+- Ctrl+Z / Ctrl+Y: desfazer/refazer. Del: exclui o grupo ou a linha-guia
+  selecionada.
 - Ctrl+S: salvar projeto. Caminhos de salvar/abrir ficam em **Impressão**.
 - **Enquadrar** ajusta todas as vistas ao conteúdo.
 
 Os projetos JSON armazenam componentes, conexões, parâmetros, desenho da
-caixa/tampa e orientação de exportação. Moldes STL externos são referenciados
-pelo caminho e precisam continuar disponíveis.
+caixa/tampa, linhas-guia avulsas e orientação de exportação. Moldes STL externos
+são referenciados pelo caminho e precisam continuar disponíveis.
 
 ## O que as medidas significam
 

@@ -90,6 +90,13 @@ pub enum Geometry {
         center: Vec2,
         radius: f32,
     },
+    /// Oblongo (stadium): comprimento total e largura, girado em torno do centro.
+    Slot {
+        center: Vec2,
+        length: f32,
+        width: f32,
+        angle: f32,
+    },
     Poly {
         pts: Vec<Vec2>,
         corners: Vec<Corner>,
@@ -150,6 +157,12 @@ impl Shape {
                     *center + Vec2::new(t.cos(), t.sin()) * radius.abs()
                 })
                 .collect(),
+            Geometry::Slot {
+                center,
+                length,
+                width,
+                angle,
+            } => slot_outline(*center, *length, *width, *angle),
             Geometry::Poly { pts, corners } => apply_corners(pts, corners),
         };
         if signed_area(&pts) < 0.0 {
@@ -164,6 +177,7 @@ impl Shape {
                 (max.x - min.x).abs() > 1e-4 && (max.y - min.y).abs() > 1e-4
             }
             Geometry::Circle { radius, .. } => radius.abs() > 1e-4,
+            Geometry::Slot { length, width, .. } => length.abs() > 1e-4 && width.abs() > 1e-4,
             Geometry::Poly { pts, .. } => pts.len() >= 3 && signed_area(pts).abs() > 1e-6,
         }
     }
@@ -182,6 +196,7 @@ impl Shape {
                 *max += d;
             }
             Geometry::Circle { center, .. } => *center += d,
+            Geometry::Slot { center, .. } => *center += d,
             Geometry::Poly { pts, .. } => pts.iter_mut().for_each(|p| *p += d),
         }
     }
@@ -203,15 +218,96 @@ impl Shape {
                 *max = a.max(b);
             }
             Geometry::Circle { center, .. } => *center = f(*center),
+            Geometry::Slot { center, angle, .. } => {
+                *center = f(*center);
+                *angle = if vertical_axis {
+                    std::f32::consts::PI - *angle
+                } else {
+                    -*angle
+                };
+            }
             Geometry::Poly { pts, .. } => pts.iter_mut().for_each(|p| *p = f(*p)),
         }
         s
     }
 
+    /// Gira 90° no plano da vista, em torno do próprio centro.
+    pub fn rotate90(&mut self) {
+        let around = self.center();
+        let rot = |p: Vec2| around + Vec2::new(-(p.y - around.y), p.x - around.x);
+        match &mut self.geom {
+            Geometry::Rect { min, max, .. } => {
+                let (a, b) = (rot(*min), rot(*max));
+                *min = a.min(b);
+                *max = a.max(b);
+            }
+            Geometry::Circle { center, .. } => *center = rot(*center),
+            Geometry::Slot { center, angle, .. } => {
+                *center = rot(*center);
+                *angle = (*angle + std::f32::consts::FRAC_PI_2).rem_euclid(std::f32::consts::PI);
+            }
+            Geometry::Poly { pts, .. } => pts.iter_mut().for_each(|p| *p = rot(*p)),
+        }
+    }
+
     /// Centro aproximado (para posicionar cópias).
     pub fn center(&self) -> Vec2 {
+        if let Geometry::Slot { center, .. } = &self.geom {
+            return *center;
+        }
         let o = self.outline();
         o.iter().copied().sum::<Vec2>() / o.len().max(1) as f32
+    }
+}
+
+/// Contorno de um oblongo com `length` total e `width` de largura, girado por
+/// `angle` (radianos, 0 = eixo X).
+fn slot_outline(center: Vec2, length: f32, width: f32, angle: f32) -> Vec<Vec2> {
+    const CAP_SEGMENTS: usize = 24;
+    let width = width.abs().max(1e-4);
+    let length = length.abs().max(width);
+    let r = width / 2.0;
+    if length - width <= 1e-4 {
+        return (0..CIRCLE_SEGMENTS)
+            .map(|i| {
+                let t = std::f32::consts::TAU * i as f32 / CIRCLE_SEGMENTS as f32;
+                center + Vec2::new(t.cos(), t.sin()) * r
+            })
+            .collect();
+    }
+    let half = (length - width) / 2.0;
+    let dir = Vec2::new(angle.cos(), angle.sin());
+    let normal = Vec2::new(-dir.y, dir.x);
+    let (c0, c1) = (center - dir * half, center + dir * half);
+    let mut pts = Vec::with_capacity(2 * CAP_SEGMENTS + 2);
+    pts.push(c0 - normal * r);
+    for i in 0..=CAP_SEGMENTS {
+        let a =
+            -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * i as f32 / CAP_SEGMENTS as f32;
+        pts.push(c1 + dir * (a.cos() * r) + normal * (a.sin() * r));
+    }
+    pts.push(c0 + normal * r);
+    for i in 1..=CAP_SEGMENTS {
+        let a = std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * i as f32 / CAP_SEGMENTS as f32;
+        pts.push(c0 + dir * (a.cos() * r) + normal * (a.sin() * r));
+    }
+    pts.pop();
+    pts
+}
+
+/// Polígono regular em ordem anti-horária, com o primeiro vértice em `rotation`.
+pub fn regular_polygon(center: Vec2, radius: f32, sides: usize, rotation: f32) -> Geometry {
+    let n = sides.max(3);
+    let r = radius.abs();
+    let pts = (0..n)
+        .map(|i| {
+            let a = rotation + std::f32::consts::TAU * i as f32 / n as f32;
+            center + Vec2::new(a.cos(), a.sin()) * r
+        })
+        .collect();
+    Geometry::Poly {
+        pts,
+        corners: vec![Corner::default(); n],
     }
 }
 
@@ -360,5 +456,80 @@ mod tests {
         );
         let a = signed_area(&r.outline());
         assert!((a - (200.0 - 4.0 * 2.0)).abs() < 1e-3, "{a}");
+    }
+
+    #[test]
+    fn slot_tem_pontas_redondas_e_gira_em_torno_do_centro() {
+        let mut s = Shape::new(
+            Geometry::Slot {
+                center: Vec2::new(10.0, 0.0),
+                length: 20.0,
+                width: 6.0,
+                angle: 0.0,
+            },
+            Op::Cut,
+        );
+        let pts = s.outline();
+        let lo = pts.iter().fold(Vec2::splat(f32::MAX), |a, p| a.min(*p));
+        let hi = pts.iter().fold(Vec2::splat(f32::MIN), |a, p| a.max(*p));
+        assert!(
+            (lo.x - 0.0).abs() < 1e-4 && (hi.x - 20.0).abs() < 1e-4,
+            "{lo:?} {hi:?}"
+        );
+        assert!(
+            (lo.y + 3.0).abs() < 1e-4 && (hi.y - 3.0).abs() < 1e-4,
+            "{lo:?} {hi:?}"
+        );
+        let area = signed_area(&pts);
+        let esperado = (20.0 - 6.0) * 6.0 + std::f32::consts::PI * 9.0;
+        assert!((area - esperado).abs() < 0.5, "{area} vs {esperado}");
+        assert!(s.contains(Vec2::new(10.0, 2.9)));
+        assert!(!s.contains(Vec2::new(10.0, 3.1)));
+
+        s.rotate90();
+        match &s.geom {
+            Geometry::Slot {
+                center,
+                angle,
+                length,
+                width,
+            } => {
+                assert!(
+                    (*center - Vec2::new(10.0, 0.0)).length() < 1e-4,
+                    "{center:?}"
+                );
+                assert!((*angle - std::f32::consts::FRAC_PI_2).abs() < 1e-4);
+                assert!((*length - 20.0).abs() < 1e-4 && (*width - 6.0).abs() < 1e-4);
+            }
+            _ => panic!("slot virou outra geometria"),
+        }
+        let pts = s.outline();
+        let lo = pts.iter().fold(Vec2::splat(f32::MAX), |a, p| a.min(*p));
+        let hi = pts.iter().fold(Vec2::splat(f32::MIN), |a, p| a.max(*p));
+        assert!(
+            (lo.x - 7.0).abs() < 1e-4 && (hi.x - 13.0).abs() < 1e-4,
+            "{lo:?} {hi:?}"
+        );
+        assert!(
+            (lo.y + 10.0).abs() < 1e-4 && (hi.y - 10.0).abs() < 1e-4,
+            "{lo:?} {hi:?}"
+        );
+    }
+
+    #[test]
+    fn poligono_regular_tem_lados_e_area_corretos() {
+        let g = regular_polygon(Vec2::new(5.0, -2.0), 10.0, 6, std::f32::consts::FRAC_PI_2);
+        let pts = Shape::new(g, Op::Add).outline();
+        assert_eq!(pts.len(), 6);
+        assert!(
+            (pts[0] - Vec2::new(5.0, 8.0)).length() < 1e-4,
+            "primeiro vértice deve seguir a rotação: {:?}",
+            pts[0]
+        );
+        for p in &pts {
+            assert!((p.distance(Vec2::new(5.0, -2.0)) - 10.0).abs() < 1e-4);
+        }
+        let esperado = 3.0 * 3f32.sqrt() / 2.0 * 100.0;
+        assert!((signed_area(&pts) - esperado).abs() < 0.01);
     }
 }

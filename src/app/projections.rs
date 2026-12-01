@@ -47,6 +47,11 @@ pub(crate) fn rect(
     Some((lo, hi))
 }
 
+/// Ponto do segmento `a`–`b` mais próximo de `p` (para o snap nas linhas).
+pub(crate) fn nearest_on_segment(a: Vec2, b: Vec2, p: Vec2) -> Vec2 {
+    closest_on_segment(a, b, p)
+}
+
 /// Ponto do contorno do retângulo mais próximo de `p` (para o snap nas linhas).
 pub(crate) fn nearest_edge_point(a: Vec2, b: Vec2, p: Vec2) -> Vec2 {
     let (lo, hi) = (a.min(b), a.max(b));

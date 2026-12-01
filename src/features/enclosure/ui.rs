@@ -63,6 +63,7 @@ impl App {
         self.flip_print = part == Part::Lid;
         self.selected = None;
         self.sel_mold = None;
+        self.sel_guide = None;
         self.drag = None;
         self.drag3d = None;
         self.enc_key = if self.sk.views.iter().flatten().any(|s| s.auto) {
@@ -96,6 +97,7 @@ impl App {
                     self.sk.view_mut(v).push(s);
                 }
                 self.selected = None;
+                self.sel_guide = None;
                 self.enc_part = part;
                 self.flip_print = part == Part::Lid;
                 self.enc_key = self.enc_state_key();
@@ -132,6 +134,7 @@ impl App {
         }
         self.enc_key = 0;
         self.selected = None;
+        self.sel_guide = None;
         self.dirty = true;
         self.assembly = false;
     }
@@ -154,6 +157,7 @@ impl App {
                     self.sk.view_mut(kind).push(s);
                 }
                 self.selected = Some((kind, self.sk.view(kind).len() - 1));
+                self.sel_guide = None;
                 self.dirty = true;
                 self.status = format!(
                     "{} colocado em ({:.1}, {:.1})",

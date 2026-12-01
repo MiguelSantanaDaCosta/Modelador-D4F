@@ -417,6 +417,50 @@ mod tests {
 }
 
 #[cfg(test)]
+mod tests_slot {
+    use super::*;
+    use crate::sketch::{Corner, Geometry};
+    use glam::Vec2;
+
+    #[test]
+    fn slot_atravessado_reduz_o_volume() {
+        let mut sk = Sketches::default();
+        sk.view_mut(ViewKind::Front).push(Shape::new(
+            Geometry::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::new(40.0, 20.0),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        ));
+        sk.view_mut(ViewKind::Top).push(Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(0.0, -30.0),
+                max: Vec2::new(40.0, 0.0),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        ));
+        let cheio = build(&sk, BuildOpts::default()).unwrap().volume();
+
+        sk.view_mut(ViewKind::Top).push(Shape::new(
+            Geometry::Slot {
+                center: Vec2::new(20.0, -15.0),
+                length: 20.0,
+                width: 6.0,
+                angle: 0.0,
+            },
+            Op::Cut,
+        ));
+        let aberto = build(&sk, BuildOpts::default()).unwrap().volume();
+        assert!(
+            cheio - aberto > 1000.0,
+            "volume cheio {cheio}, com slot {aberto}"
+        );
+    }
+}
+
+#[cfg(test)]
 mod tests_join_top {
     use super::*;
     use crate::sketch::{Corner, Geometry};
