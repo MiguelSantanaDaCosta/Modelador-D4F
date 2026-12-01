@@ -1,0 +1,166 @@
+mod actions;
+mod fritzing_ui;
+mod panels;
+mod state;
+mod views;
+
+pub(crate) use state::{App, DragPayload, Project, Tab, Tool, View2D};
+pub(crate) use views::{to_screen, to_world};
+
+use crate::circuit;
+use crate::enclosure::{self, EncParams, Feature, ScrewMode, SnapKind};
+use crate::export;
+use crate::fritzing;
+use crate::interaction;
+use crate::mold::{self, Component, PlacedMold, view_point, view_rect};
+use crate::profile::{Material, NOZZLES, Printer, Profile};
+use crate::render;
+use crate::sketch::{Corner, Geometry, Op, Shape, Sketches, ViewKind, is_convex};
+use crate::solid::{self, BuildOpts, Solid};
+use eframe::egui::{
+    self, Align2, Color32, FontId, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind,
+};
+use glam::{Mat4, Vec2, Vec3};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::sync::mpsc;
+
+pub(crate) fn expand_path(p: &str) -> std::path::PathBuf {
+    let p = p.trim();
+    if let Some(rest) = p.strip_prefix("~/") {
+        if let Some(h) = std::env::var_os("HOME") {
+            return std::path::PathBuf::from(h).join(rest);
+        }
+    }
+    std::path::PathBuf::from(p)
+}
+
+impl App {
+    pub(crate) fn draw_ui(&mut self, ui: &mut egui::Ui) {
+        // Arrastar um arquivo do sistema para a janela: .fzz importa o projeto
+        // inteiro; .fzpz acrescenta a peça à biblioteca.
+        let dropped = ui.input(|i| i.raw.dropped_files.clone());
+        for f in dropped {
+            let path = f.path();
+            let ext = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            match ext.as_str() {
+                "fzz" => {
+                    self.fz_proj = path.to_string_lossy().to_string();
+                    self.import_fz_project();
+                }
+                "fzpz" => {
+                    self.fz_path = path.to_string_lossy().to_string();
+                    self.import_fz_part_file();
+                }
+                _ => {}
+            }
+        }
+
+        if !ui.ctx().egui_wants_keyboard_input() {
+            let (del, undo, redo, enter, esc, save) = ui.input(|i| {
+                let cmd = i.modifiers.command;
+                (
+                    i.key_pressed(egui::Key::Delete),
+                    cmd && !i.modifiers.shift && i.key_pressed(egui::Key::Z),
+                    cmd && (i.key_pressed(egui::Key::Y)
+                        || (i.modifiers.shift && i.key_pressed(egui::Key::Z))),
+                    i.key_pressed(egui::Key::Enter),
+                    i.key_pressed(egui::Key::Escape),
+                    cmd && i.key_pressed(egui::Key::S),
+                )
+            });
+            if undo {
+                self.do_undo();
+            } else if redo {
+                self.do_redo();
+            } else if del {
+                self.delete_selected();
+            }
+            if enter {
+                self.finish_poly();
+            }
+            if esc {
+                self.poly = None;
+                self.draft = None;
+            }
+            if save {
+                self.save_project();
+            }
+        }
+
+        // Em janelas estreitas (comum quando o gerenciador de janelas divide a
+        // tela), o painel não pode engolir as quatro vistas.
+        let screen_w = ui.available_width();
+        let panel_default = (screen_w * 0.30).clamp(300.0, 370.0);
+        let panel_max = (screen_w * 0.40).clamp(300.0, 440.0);
+        egui::Panel::left("painel")
+            .default_size(panel_default)
+            .min_size(290.0)
+            .max_size(panel_max)
+            .resizable(true)
+            .show(ui, |ui| self.side_panel(ui));
+
+        egui::CentralPanel::default().show(ui, |ui| {
+            let full = ui.available_rect_before_wrap();
+            let g = 3.0;
+            let (w, h) = ((full.width() - g) / 2.0, (full.height() - g) / 2.0);
+            let tl = Rect::from_min_size(full.min, egui::vec2(w, h));
+            let tr = Rect::from_min_size(full.min + egui::vec2(w + g, 0.0), egui::vec2(w, h));
+            let bl = Rect::from_min_size(full.min + egui::vec2(0.0, h + g), egui::vec2(w, h));
+            let br = Rect::from_min_size(full.min + egui::vec2(w + g, h + g), egui::vec2(w, h));
+            // Superior acima da Frontal (eixo X alinhado); Lateral à direita da Frontal
+            self.view2d(ui, ViewKind::Top, tl);
+            self.view3d(ui, tr);
+            self.view2d(ui, ViewKind::Front, bl);
+            self.view2d(ui, ViewKind::Right, br);
+        });
+
+        self.poll_index(ui.ctx());
+        if self.enc_auto
+            && self.enc_key != 0
+            && !self.molds.is_empty()
+            && self.enc_state_key() != self.enc_key
+        {
+            let part = self.enc_part;
+            self.generate_enclosure(part, false);
+        }
+        if self.dirty {
+            self.solid = solid::build(&self.sk, BuildOpts::default());
+            self.solid_version += 1;
+            self.dirty = false;
+            ui.ctx().request_repaint();
+            if self.solid.is_none() && self.sk.views.iter().any(|v| !v.is_empty()) {
+                self.status = "Sem sólido: desenhe ao menos uma forma 'Base'.".into();
+            }
+        }
+        let key = self.assembly_key;
+        self.update_assembly();
+        if self.assembly_key != key {
+            ui.ctx().request_repaint();
+        }
+        self.preview_window(ui.ctx());
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.draw_ui(ui);
+    }
+}
+
+pub(crate) fn run() -> eframe::Result {
+    let opts = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_inner_size([1500, 900].map(|v| v as f32)),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "Modelador 3D",
+        opts,
+        Box::new(|_cc| Ok(Box::new(App::new()))),
+    )
+}
