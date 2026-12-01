@@ -108,6 +108,16 @@ As folgas dos recursos automáticos já estão nas dimensões geradas. Para form
 manuais de corte, a compensação do perfil pode ser ligada individualmente.
 Valores de perfil são pontos de partida editáveis, não calibração automática.
 
+## Organização do código
+
+- `src/app/`: estado da interface, vistas 2D/3D, painéis, ações e interação.
+- `src/features/printing/`: perfil de impressão e exportação STL/3MF.
+- `src/features/enclosure/`: geração da caixa/tampa e aba correspondente.
+- `src/features/fritzing/`: biblioteca, importação e aba de componentes.
+- `src/scene/`: moldes e picking, sem dependência de egui.
+- `src/core/`: `sketch`, `solid` e `circuit`, sem dependência de egui.
+- `src/render/`: rasterizador por software e vista 3D.
+
 ## Verificar
 
 ```sh

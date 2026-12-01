@@ -34,6 +34,18 @@ Uso pessoal. Desenhar peças em 2D (como CAD) e ver o 3D se montar sozinho. Expo
 5. Gerador de caixa com tampa, furos de parafuso e recortes de conector.
 6. Export 3MF, desfazer/refazer, salvar projeto.
 
+## Estrutura do código
+- `main.rs`: entrada do aplicativo e reexportações usadas pelos testes.
+- `app/`: interface e estado (`state`, `views`, `panels`, `actions`, `interaction`).
+- `features/`: `printing` (perfil/exportação), `enclosure` (caixa/tampa e aba) e
+  `fritzing` (biblioteca, importação e aba).
+- `scene/`: moldes e picking, sem dependência de egui.
+- `core/`: `sketch`, `solid` e `circuit`, geometria e modelo de dados puros.
+- `render/`: rasterizador por software e vista 3D.
+
+A ordem CSG e a semântica de `Op::Add`/`Join`/`Cut` em `core/solid.rs` foram
+mantidas na refatoração, assim como os testes originais de `sketch`/`solid`.
+
 ## Status
 - [x] Etapa 1: 3 vistas 2D + 3D, snap, interseção, export STL
 - [x] Etapa 2: Base/Une/Corta, furo cego, raio/chanfro, copiar (matriz), espelhar, desfazer/refazer
@@ -50,6 +62,7 @@ Uso pessoal. Desenhar peças em 2D (como CAD) e ver o 3D se montar sozinho. Expo
 - [x] Prévia de aparência, esquema elétrico, ícone e pegada PCB na escolha
 - [x] Janela ampliada de prévia com navegação entre as vistas da peça
 - [x] Painel em três passos (Componentes → Caixa → Imprimir) e estado vazio no 3D
+- [x] Refatoração em `app/`, `features/`, `scene/`, `core/` e `render/`
 - [ ] Análise de espessura mínima de parede
 
 ## Precisão e limites da importação
