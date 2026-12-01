@@ -1,10 +1,12 @@
 mod actions;
 mod interaction;
+mod layout;
 mod panels;
 mod projections;
 mod state;
 mod views;
 
+pub(crate) use layout::{Layout, PANES, Pane};
 pub(crate) use state::{App, DragPayload, Project, Tab, Tool, View2D};
 pub(crate) use views::{to_screen, to_world};
 
@@ -65,6 +67,7 @@ impl App {
         }
 
         if !ui.ctx().egui_wants_keyboard_input() {
+            self.view_hotkeys(ui);
             let (del, undo, redo, enter, esc, save, rotate) = ui.input(|i| {
                 let cmd = i.modifiers.command;
                 (
@@ -114,18 +117,17 @@ impl App {
             .show(ui, |ui| self.side_panel(ui));
 
         egui::CentralPanel::default().show(ui, |ui| {
+            self.view_bar(ui);
             let full = ui.available_rect_before_wrap();
-            let g = 3.0;
-            let (w, h) = ((full.width() - g) / 2.0, (full.height() - g) / 2.0);
-            let tl = Rect::from_min_size(full.min, egui::vec2(w, h));
-            let tr = Rect::from_min_size(full.min + egui::vec2(w + g, 0.0), egui::vec2(w, h));
-            let bl = Rect::from_min_size(full.min + egui::vec2(0.0, h + g), egui::vec2(w, h));
-            let br = Rect::from_min_size(full.min + egui::vec2(w + g, h + g), egui::vec2(w, h));
+            let rects = self.layout.rects(full);
             // Superior acima da Frontal (eixo X alinhado); Lateral à direita da Frontal
-            self.view2d(ui, ViewKind::Top, tl);
-            self.view3d(ui, tr);
-            self.view2d(ui, ViewKind::Front, bl);
-            self.view2d(ui, ViewKind::Right, br);
+            for (pane, rect) in rects {
+                match pane {
+                    Pane::Flat(kind) => self.view2d(ui, kind, rect),
+                    Pane::Iso => self.view3d(ui, rect),
+                }
+            }
+            self.layout_dividers(ui, full);
         });
 
         self.poll_index(ui.ctx());

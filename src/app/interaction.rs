@@ -895,6 +895,31 @@ mod tests {
     }
 
     #[test]
+    fn interface_renderiza_com_foco_e_ordem_trocada() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        let draw = |a: &mut App| {
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1200.0, 800.0))),
+                    ..Default::default()
+                },
+                |ui| a.draw_ui(ui),
+            );
+            assert!(!out.shapes.is_empty());
+            out.textures_delta.clear();
+        };
+        a.layout.swap(Pane::Iso, Pane::Flat(ViewKind::Front));
+        draw(&mut a);
+        for pane in PANES {
+            a.layout.focus = Some(pane);
+            draw(&mut a);
+        }
+        a.layout.focus = None;
+        draw(&mut a);
+    }
+
+    #[test]
     fn mouse_move_molde_mesmo_com_cavidade_por_cima_no_2d() {
         let mut a = app();
         a.generate_enclosure(enclosure::Part::Base, false);
