@@ -1,7 +1,6 @@
 mod app;
 mod features;
 mod circuit;
-mod fritzing;
 mod interaction;
 mod mold;
 mod picking;
@@ -11,6 +10,7 @@ mod solid;
 
 #[allow(unused_imports)]
 pub(crate) use features::enclosure;
+pub(crate) use features::fritzing;
 pub(crate) use features::printing::{export, profile};
 #[allow(unused_imports)]
 pub(crate) use app::{App, DragPayload, Project, Tab, Tool, View2D, to_screen, to_world};
