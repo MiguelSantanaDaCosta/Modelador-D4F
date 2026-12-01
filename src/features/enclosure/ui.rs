@@ -107,6 +107,41 @@ impl App {
         );
     }
 
+    /// Marca só o componente `i` como "na caixa" e regera a caixa e a tampa.
+    pub(crate) fn box_around_only(&mut self, i: usize) {
+        if i >= self.molds.len() {
+            return;
+        }
+        self.push_undo();
+        for (j, m) in self.molds.iter_mut().enumerate() {
+            m.in_box = j == i;
+        }
+        self.regenerate_after_box_change(format!(
+            "Caixa moldada só em volta de {}.",
+            self.molds[i].comp.name
+        ));
+    }
+
+    /// Marca todos os componentes como "na caixa" e regera.
+    pub(crate) fn box_around_all(&mut self) {
+        self.push_undo();
+        for m in &mut self.molds {
+            m.in_box = true;
+        }
+        self.regenerate_after_box_change("Caixa moldada em volta de todos os componentes.".into());
+    }
+
+    fn regenerate_after_box_change(&mut self, msg: String) {
+        // se já há caixa gerada, acompanha a mudança agora (a atualização
+        // automática também faria, mas o botão deve responder sempre)
+        if self.sk.views.iter().flatten().any(|s| s.auto)
+            || self.other_sk.views.iter().flatten().any(|s| s.auto)
+        {
+            self.mark_on_box_with_undo(false);
+        }
+        self.status = msg;
+    }
+
     /// Acrescenta um parafuso livre da tampa na posição (x, z) do mundo.
     pub(crate) fn add_lid_screw(&mut self, x: f32, z: f32) {
         if layout(&self.molds, &self.enc).is_err() {
@@ -125,13 +160,19 @@ impl App {
     /// Gera caixa e tampa de uma vez com os itens marcados nos componentes
     /// (portas, telas e parafusos), mantendo a peça ativa.
     pub(crate) fn mark_on_box(&mut self) {
+        self.mark_on_box_with_undo(true);
+    }
+
+    /// Como `mark_on_box`, mas permite não registrar um novo ponto de desfazer
+    /// (quando o chamador já registrou o seu).
+    pub(crate) fn mark_on_box_with_undo(&mut self, record_undo: bool) {
         let active = self.enc_part;
         let other = if active == Part::Base {
             Part::Lid
         } else {
             Part::Base
         };
-        self.generate_enclosure(other, true);
+        self.generate_enclosure(other, record_undo);
         self.generate_enclosure(active, false);
         self.focus_content();
         self.status = "Itens marcados aplicados à caixa e à tampa.".into();

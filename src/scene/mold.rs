@@ -183,6 +183,9 @@ pub struct PlacedMold {
     /// Rotações de 90° em torno de Y
     pub rot: u8,
     pub visible: bool,
+    /// A caixa é gerada em volta deste componente (desmarque para deixá-lo de fora).
+    #[serde(default = "yes")]
+    pub in_box: bool,
     /// Identificador da instância importada; independente da ordem na lista.
     #[serde(default)]
     pub instance: String,
@@ -202,9 +205,15 @@ impl PlacedMold {
             pos: Vec3::ZERO,
             rot: 0,
             visible: true,
+            in_box: true,
             instance: String::new(),
             basis: identity_basis(),
         }
+    }
+
+    /// Entra na caixa gerada: visível e marcado como "na caixa".
+    pub fn boxed(&self) -> bool {
+        self.visible && self.in_box
     }
 
     fn rotate(&self, p: Vec3) -> Vec3 {

@@ -400,6 +400,21 @@ impl App {
                 };
             }
         });
+        group(ui, "Em volta de", |ui| {
+            let sel = self.sel_mold.filter(|i| *i < self.molds.len());
+            if command_button(ui, Icon::Chip, "Só este", false, sel.is_some())
+                .on_hover_text("Moldar a caixa só em volta do componente selecionado")
+                .clicked()
+            {
+                self.box_around_only(sel.unwrap());
+            }
+            if command_button(ui, Icon::Library, "Todos", false, !self.molds.is_empty())
+                .on_hover_text("Moldar a caixa em volta de todos os componentes visíveis")
+                .clicked()
+            {
+                self.box_around_all();
+            }
+        });
         group(ui, "Peça ativa", |ui| {
             for (part, icon, name) in [
                 (enclosure::Part::Base, Icon::Box, "Caixa"),

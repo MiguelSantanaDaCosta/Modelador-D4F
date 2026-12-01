@@ -106,6 +106,17 @@ vermelhos na vista 3D (mais vermelho = mais fino). A marcação some quando o
 sólido muda, e é preciso analisar de novo. É uma amostragem: detalhes menores
 que o espaçamento entre pontos podem passar despercebidos.
 
+## Caixa em volta dos componentes escolhidos
+
+Na árvore de recursos cada componente tem duas caixas de seleção: **visível** e
+**na caixa**. A caixa e a tampa são moldadas só em volta dos componentes
+marcados como "na caixa"; os outros continuam visíveis, em cinza-azulado, mas
+ficam de fora: não entram nas medidas, nos recortes de conectores nem nos
+suportes. No grupo **Em volta de** da aba Caixa, **Só este** deixa só o
+componente selecionado dentro da caixa e **Todos** marca todos de novo, ambos
+regerando a caixa e com desfazer. Se nenhum componente estiver marcado, o
+programa avisa em vez de gerar.
+
 ## Suportes e componentes
 
 Os suportes sob as placas (postes nos furos de fixação e nervuras) e os

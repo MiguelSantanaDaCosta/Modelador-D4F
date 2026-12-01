@@ -718,6 +718,13 @@ fn inspecao_visual_da_interface() {
         "Placa teste",
         Vec3::new(60.0, 12.0, 40.0),
     )));
+    let mut extra = PlacedMold::new(mold::custom_component(
+        "Sensor DHT22",
+        Vec3::new(15.0, 8.0, 12.0),
+    ));
+    extra.pos = Vec3::new(90.0, 0.0, 5.0);
+    extra.in_box = false;
+    a.molds.push(extra);
     a.generate_enclosure(enclosure::Part::Base, false);
     a.solid = solid::build(&a.sk, BuildOpts::default());
     a.solid_version += 1;
@@ -1217,4 +1224,46 @@ fn caixa_so_e_regerada_ao_soltar_o_componente() {
         antes,
         "caixa acompanha o componente"
     );
+}
+
+/// "Só este" molda a caixa em volta do componente escolhido; desfazer restaura.
+#[test]
+fn caixa_so_em_volta_do_componente_escolhido() {
+    let mut a = app();
+    for (n, x) in [("A", 0.0), ("B", 120.0)] {
+        let mut m = PlacedMold::new(mold::custom_component(n, Vec3::new(40.0, 12.0, 25.0)));
+        m.pos = Vec3::new(x, 0.0, 0.0);
+        a.molds.push(m);
+    }
+    a.generate_enclosure(enclosure::Part::Base, false);
+    let larga = enclosure::layout(&a.molds, &a.enc).unwrap();
+    assert!(larga.out_max.x - larga.out_min.x > 150.0);
+    let formas_antes = serde_json::to_string(&a.sk).unwrap();
+
+    a.box_around_only(0);
+    assert!(a.molds[0].in_box && !a.molds[1].in_box);
+    let estreita = enclosure::layout(&a.molds, &a.enc).unwrap();
+    assert!(
+        estreita.out_max.x - estreita.out_min.x < 80.0,
+        "só em volta de A"
+    );
+    assert_ne!(
+        serde_json::to_string(&a.sk).unwrap(),
+        formas_antes,
+        "a caixa foi regerada"
+    );
+    assert!(a.status.contains("só em volta de A"), "{}", a.status);
+
+    a.box_around_all();
+    assert!(a.molds.iter().all(|m| m.in_box));
+    a.do_undo();
+    assert!(
+        a.molds[0].in_box && !a.molds[1].in_box,
+        "desfazer volta ao estado anterior"
+    );
+
+    // a árvore e o 3D desenham com um componente fora da caixa
+    let ctx = egui::Context::default();
+    a.select_ribbon_tab(RibbonTab::Enclosure);
+    frame(&ctx, &mut a, vec![]);
 }

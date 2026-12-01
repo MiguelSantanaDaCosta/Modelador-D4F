@@ -65,12 +65,16 @@ impl App {
             .show(ui, |ui| {
                 if self.molds.is_empty() {
                     ui.small("Nenhum componente. Use a aba Componentes.");
+                } else {
+                    ui.small("Colunas: visível · na caixa (a caixa é moldada em volta dos marcados)");
                 }
                 let mut pick = None;
                 for (i, m) in self.molds.iter_mut().enumerate() {
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut m.visible, "")
                             .on_hover_text("Mostrar ou ocultar");
+                        ui.checkbox(&mut m.in_box, "")
+                            .on_hover_text("Na caixa: a caixa e a tampa são geradas em volta dos componentes marcados");
                         if ui
                             .selectable_label(self.sel_mold == Some(i), &m.comp.name)
                             .clicked()

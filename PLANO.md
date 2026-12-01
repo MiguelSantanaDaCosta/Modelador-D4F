@@ -133,6 +133,8 @@ Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
      ambiente e redução feitas na resolução final, e resolução simples enquanto
      a câmera se move, com quadro final suavizado ao parar.
 2. **Montagem e impressão**
+   - [x] Caixa moldada só em volta dos componentes escolhidos (coluna "na caixa"
+     na árvore; botões Só este / Todos).
    - [x] Parafusos da tampa em posições livres (ferramenta Livre na aba Caixa;
      clique na vista Superior ou numa face do 3D; lista editável no painel).
    - [x] Orelhas de fixação para parafusar a caixa numa superfície (2 ou 4 abas

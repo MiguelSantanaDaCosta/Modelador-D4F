@@ -585,8 +585,13 @@ impl App {
                     shade: true,
                 });
             } else {
-                let mut ghost =
-                    render::Ghost::cuboid(Vec3::ZERO, m.comp.size, [110, 190, 120], 0.16);
+                // componente fora da caixa aparece em cinza-azulado
+                let cor = if m.in_box {
+                    [110, 190, 120]
+                } else {
+                    [140, 150, 175]
+                };
+                let mut ghost = render::Ghost::cuboid(Vec3::ZERO, m.comp.size, cor, 0.16);
                 for v in &mut ghost.verts {
                     *v = m.to_world(*v);
                 }
