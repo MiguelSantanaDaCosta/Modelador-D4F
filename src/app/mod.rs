@@ -8,12 +8,12 @@ pub(crate) use state::{App, DragPayload, Project, Tab, Tool, View2D};
 pub(crate) use views::{to_screen, to_world};
 
 use crate::circuit;
-use crate::enclosure::{self, EncParams, Feature, ScrewMode, SnapKind};
+use crate::enclosure::{self, EncParams, Feature};
 use crate::export;
 use crate::fritzing;
 use crate::interaction;
 use crate::mold::{self, Component, PlacedMold, view_point, view_rect};
-use crate::profile::{Material, NOZZLES, Printer, Profile};
+use crate::profile::Profile;
 use crate::render;
 use crate::sketch::{Corner, Geometry, Op, Shape, Sketches, ViewKind, is_convex};
 use crate::solid::{self, BuildOpts, Solid};

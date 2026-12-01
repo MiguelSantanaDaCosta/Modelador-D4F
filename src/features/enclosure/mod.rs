@@ -7,6 +7,9 @@
 //! Montagem: a caixa fica aberta em cima; a tampa fica sobre ela, com uma borda
 //! (lip) que entra na cavidade. Y é a altura.
 
+
+mod ui;
+
 use crate::mold::{PlacedMold, view_rect};
 use crate::sketch::{Corner, Geometry, Op, Shape, ViewKind};
 use glam::{Vec2, Vec3};
