@@ -1,6 +1,8 @@
 //! Rasterizador por software com z-buffer e suavização (supersampling 2x).
 //! Gera uma imagem que a interface mostra como textura.
 
+mod view3d;
+
 use crate::solid::Solid;
 use eframe::egui::ColorImage;
 use glam::{Mat4, Vec3, Vec4};

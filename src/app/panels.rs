@@ -625,5 +625,4 @@ impl App {
         ui.separator();
         ui.label(&self.status);
     }
-
 }

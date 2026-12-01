@@ -38,11 +38,7 @@ impl App {
                     };
                     self.status = format!(
                         "{} gerada: {:.1} × {:.1} × {:.1} mm{}",
-                        if part == Part::Base {
-                            "Caixa"
-                        } else {
-                            "Tampa"
-                        },
+                        if part == Part::Base { "Caixa" } else { "Tampa" },
                         d.x,
                         d.z,
                         h,

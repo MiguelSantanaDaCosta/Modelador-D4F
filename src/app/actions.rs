@@ -81,5 +81,4 @@ impl App {
             Err(e) => self.status = format!("Erro ao abrir: {e}"),
         }
     }
-
 }

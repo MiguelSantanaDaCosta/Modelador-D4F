@@ -1,0 +1,230 @@
+use super::*;
+use crate::app::*;
+use crate::egui;
+use eframe::egui::{Align2, Color32, FontId, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind};
+use std::hash::{Hash, Hasher};
+
+impl App {
+    pub(crate) fn pan3d(&mut self, d: egui::Vec2) {
+        let fwd = -self.cam_dir();
+        let right = fwd.cross(Vec3::Y).normalize();
+        let up = right.cross(fwd);
+        self.target += (-right * d.x + up * d.y) * self.dist * 0.002;
+    }
+
+    pub(crate) fn view3d(&mut self, ui: &mut egui::Ui, rect: Rect) {
+        let resp = ui.interact(rect, egui::Id::unique("view3d"), Sense::click_and_drag());
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, 0.0, Color32::from_gray(38));
+
+        let editing = self.interact_3d(ui, rect, &resp);
+        if resp.dragged_by(PointerButton::Primary) && !editing {
+            let d = resp.drag_delta();
+            if ui.input(|i| i.modifiers.shift) {
+                self.pan3d(d);
+            } else {
+                self.yaw -= d.x * 0.01;
+                self.pitch = (self.pitch + d.y * 0.01).clamp(-1.55, 1.55);
+            }
+        }
+        if resp.dragged_by(PointerButton::Middle) || resp.dragged_by(PointerButton::Secondary) {
+            self.pan3d(resp.drag_delta());
+        }
+        if resp.hovered() {
+            let s = ui.input(|i| i.smooth_scroll_delta.y);
+            self.dist = (self.dist * (1.0 - s * 0.002)).clamp(5.0, 5000.0);
+        }
+
+        let eye = self.target + self.dist * self.cam_dir();
+        let view = glam::camera::rh::view::look_at_mat4(eye, self.target, Vec3::Y);
+        let aspect = rect.width() / rect.height().max(1.0);
+        let proj =
+            glam::camera::rh::proj::opengl::perspective(45f32.to_radians(), aspect, 1.0, 20000.0);
+        let vp: Mat4 = proj * view;
+        let project = |p: Vec3| -> Option<Pos2> {
+            let c = vp * glam::Vec4::new(p.x, p.y, p.z, 1.0);
+            if c.w <= 1.0 {
+                return None;
+            }
+            let n = c.truncate() / c.w;
+            Some(Pos2::new(
+                rect.center().x + n.x * rect.width() * 0.5,
+                rect.center().y - n.y * rect.height() * 0.5,
+            ))
+        };
+
+        // Chão (10 mm por quadrado) e eixos
+        for g in -20..=20 {
+            let f = g as f32 * 10.0;
+            let c = if g == 0 {
+                Color32::from_gray(90)
+            } else {
+                Color32::from_gray(50)
+            };
+            for (a, b) in [
+                (Vec3::new(f, 0., -200.), Vec3::new(f, 0., 200.)),
+                (Vec3::new(-200., 0., f), Vec3::new(200., 0., f)),
+            ] {
+                if let (Some(p), Some(q)) = (project(a), project(b)) {
+                    painter.line_segment([p, q], Stroke::new(1.0, c));
+                }
+            }
+        }
+        for (d, col) in [
+            (Vec3::X, Color32::from_rgb(200, 70, 70)),
+            (Vec3::Y, Color32::from_rgb(70, 200, 70)),
+            (Vec3::Z, Color32::from_rgb(80, 120, 230)),
+        ] {
+            if let (Some(p), Some(q)) = (project(Vec3::ZERO), project(d * 30.0)) {
+                painter.line_segment([p, q], Stroke::new(2.0, col));
+            }
+        }
+
+        // Imagem renderizada com z-buffer (só refaz quando algo muda)
+        let ppp = ui.ctx().pixels_per_point();
+        let (pw, ph) = (
+            ((rect.width() * ppp) as usize).clamp(16, 2400),
+            ((rect.height() * ppp) as usize).clamp(16, 2400),
+        );
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for f in [
+            self.yaw,
+            self.pitch,
+            self.dist,
+            self.target.x,
+            self.target.y,
+            self.target.z,
+        ] {
+            f.to_bits().hash(&mut h);
+        }
+        (
+            pw,
+            ph,
+            self.solid_version,
+            self.mold_key(),
+            self.wireframe,
+            self.assembly,
+            self.assembly_key,
+            self.explosion.to_bits(),
+            self.show_nets,
+        )
+            .hash(&mut h);
+        serde_json::to_string(&self.nets)
+            .unwrap_or_default()
+            .hash(&mut h);
+        let key = h.finish();
+        if self.tex.is_none() || key != self.tex_key {
+            let ghosts = self.ghosts();
+            let img = super::render(
+                pw,
+                ph,
+                vp,
+                eye,
+                self.solid.as_ref(),
+                &ghosts,
+                self.wireframe,
+            );
+            match &mut self.tex {
+                Some(t) => t.set(img, egui::TextureOptions::LINEAR),
+                None => {
+                    self.tex = Some(ui.ctx().load_texture(
+                        "cena3d",
+                        img,
+                        egui::TextureOptions::LINEAR,
+                    ))
+                }
+            }
+            self.tex_key = key;
+        }
+        if let Some(t) = &self.tex {
+            painter.image(
+                t.id(),
+                rect,
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        }
+
+        painter.rect_stroke(
+            rect,
+            0.0,
+            Stroke::new(1.0, Color32::from_gray(70)),
+            StrokeKind::Inside,
+        );
+        painter.text(
+            rect.left_top() + egui::vec2(6.0, 4.0),
+            Align2::LEFT_TOP,
+            "3D",
+            FontId::proportional(14.0),
+            Color32::from_gray(210),
+        );
+        painter.text(
+            rect.right_bottom() + egui::vec2(-6.0, -4.0),
+            Align2::RIGHT_BOTTOM,
+            "arrastar orbita · Shift move · roda zoom",
+            FontId::proportional(11.0),
+            Color32::from_gray(125),
+        );
+        if self.solid.is_none() && self.molds.is_empty() && rect.width() > 170.0 {
+            let width = (rect.width() - 30.0).clamp(150.0, 360.0);
+            let title = painter.layout(
+                "Comece em 1 Componentes".into(),
+                FontId::proportional(if width < 250.0 { 15.0 } else { 18.0 }),
+                Color32::from_gray(228),
+                width - 20.0,
+            );
+            let hint = painter.layout(
+                "Importe um .fzz ou arraste uma peça para uma vista".into(),
+                FontId::proportional(12.0),
+                Color32::from_gray(170),
+                width - 20.0,
+            );
+            let height = title.size().y + hint.size().y + 30.0;
+            let card = Rect::from_center_size(rect.center(), egui::vec2(width, height));
+            painter.rect_filled(card, 8.0, Color32::from_rgba_unmultiplied(22, 24, 27, 232));
+            painter.rect_stroke(
+                card,
+                8.0,
+                Stroke::new(1.0, Color32::from_gray(80)),
+                StrokeKind::Inside,
+            );
+            let mut y = card.top() + 14.0;
+            painter.galley(
+                egui::pos2(card.center().x - title.size().x / 2.0, y),
+                title.clone(),
+                Color32::from_gray(228),
+            );
+            y += title.size().y + 7.0;
+            painter.galley(
+                egui::pos2(card.center().x - hint.size().x / 2.0, y),
+                hint.clone(),
+                Color32::from_gray(170),
+            );
+        }
+        if let Some(s) = &self.solid {
+            let (lo, hi) = s.bounds();
+            let d = hi - lo;
+            painter.text(
+                rect.left_bottom() + egui::vec2(6.0, -4.0),
+                Align2::LEFT_BOTTOM,
+                format!(
+                    "L {:.1} × P {:.1} × A {:.1} mm   {:.1} cm³",
+                    d.x,
+                    d.z,
+                    d.y,
+                    s.volume() / 1000.0
+                ),
+                FontId::monospace(12.0),
+                Color32::from_gray(170),
+            );
+        }
+    }
+
+    pub(crate) fn cam_dir(&self) -> Vec3 {
+        Vec3::new(
+            self.pitch.cos() * self.yaw.sin(),
+            self.pitch.sin(),
+            self.pitch.cos() * self.yaw.cos(),
+        )
+    }
+}
