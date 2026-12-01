@@ -557,35 +557,44 @@ impl App {
         }
     }
 
-    /// Durante o arrasto de uma vista, mostra as zonas de encaixe e aplica ao soltar.
-    pub(crate) fn dock_overlay(&mut self, ui: &mut egui::Ui, full: Rect) {
+    /// Zona de encaixe sob o ponteiro enquanto uma vista é arrastada.
+    fn dock_target(&self, ui: &egui::Ui, full: Rect) -> Option<(Pane, Rect, DockZone)> {
         if self.layout.focus.is_some() || !egui::DragAndDrop::has_payload_of_type::<Pane>(ui.ctx())
         {
-            return;
+            return None;
         }
-        let Some(pointer) = ui.input(|i| i.pointer.latest_pos()) else {
-            return;
-        };
-        let Some((target, rect)) = self
+        let pointer = ui.input(|i| i.pointer.latest_pos())?;
+        let (target, rect) = self
             .layout
             .rects(full)
             .into_iter()
-            .find(|(_, r)| r.contains(pointer))
-        else {
+            .find(|(_, r)| r.contains(pointer))?;
+        Some((target, rect, zone_at(rect, pointer)))
+    }
+
+    /// Aplica o encaixe ao soltar o botão. Precisa rodar ANTES de desenhar as
+    /// vistas: elas também recebem arrastos e descartam payloads de outro tipo.
+    pub(crate) fn dock_drop(&mut self, ui: &egui::Ui, full: Rect) {
+        let Some((target, _, zone)) = self.dock_target(ui, full) else {
             return;
         };
-        let zone = zone_at(rect, pointer);
-        ui.painter().rect(
-            zone_rect(rect, zone),
-            0.0,
-            Color32::from_rgba_unmultiplied(80, 160, 255, 70),
-            Stroke::new(2.0, Color32::from_rgb(80, 160, 255)),
-            StrokeKind::Inside,
-        );
         if ui.input(|i| i.pointer.any_released())
             && let Some(src) = egui::DragAndDrop::take_payload::<Pane>(ui.ctx())
         {
             self.layout.dock(*src, target, zone);
+        }
+    }
+
+    /// Realça a zona de encaixe durante o arrasto.
+    pub(crate) fn dock_overlay(&mut self, ui: &mut egui::Ui, full: Rect) {
+        if let Some((_, rect, zone)) = self.dock_target(ui, full) {
+            ui.painter().rect(
+                zone_rect(rect, zone),
+                0.0,
+                Color32::from_rgba_unmultiplied(80, 160, 255, 70),
+                Stroke::new(2.0, Color32::from_rgb(80, 160, 255)),
+                StrokeKind::Inside,
+            );
         }
     }
 }

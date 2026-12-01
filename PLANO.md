@@ -75,6 +75,38 @@ mantidas na refatoração, assim como os testes originais de `sketch`/`solid`.
 - [x] Refatoração em `app/`, `features/`, `scene/`, `core/` e `render/`
 - [x] Análise de espessura mínima de parede (amostragem por raios, marcação no 3D)
 
+## Próximas implementações
+Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
+
+1. **Validação em uso real**
+   - [x] Fluxo completo automatizado sobre os projetos `.fzz` reais (importar,
+     gerar caixa e tampa, marcar, cortar, acabamentos, espessura, exportar,
+     salvar/abrir e desfazer). Os testes `app/e2e_tests.rs` cobrem os primeiros 6
+     projetos que completam o fluxo; o primeiro achado foi um bug de encaixe de
+     vistas (corrigido).
+   - [x] Interações simuladas: encaixar vistas arrastando e cortar clicando na face.
+   - [x] Abrir o aplicativo e confirmar que inicia sem falhas.
+   - [ ] Uso manual pelo autor, anotando o que atrapalha (arrastar vistas,
+     clique na face do 3D, peso do painel, aparência do texto gravado).
+2. **Montagem e impressão**
+   - [ ] Parafusos da tampa em posições livres (hoje só os postes dos cantos).
+   - [ ] Análises extras: balanços sem apoio, furos pequenos para o bico e folga
+     entre caixa e tampa.
+   - [ ] Cor no 3MF.
+   - [ ] Orientação de impressão sugerida.
+3. **Edição no 3D**
+   - [ ] Rotação do contorno de corte e acabamento antes do clique; texto em ângulo.
+   - [ ] Arrastar um corte já criado pelo 3D.
+   - [ ] Chanfro/arredondamento por aresta individual.
+4. **Acabamentos**
+   - [ ] Fonte vetorial opcional (exige dependência nova; justificar antes).
+   - [ ] Logo a partir de imagem, transformado em relevo.
+   - [ ] Mais padrões de ventilação (colmeia, círculos).
+5. **Desempenho e estrutura**
+   - [ ] Trocar a serialização do painel lateral por um contador de alterações.
+   - [ ] Limpar os avisos do `clippy` num único commit.
+   - [ ] Dividir `interaction.rs` e `panels.rs` por assunto.
+
 ## Precisão e limites da importação
 - O Fritzing descreve footprints 2D. A pegada extraída pode incluir pads e
   silkscreen; não é uma medida garantida da carcaça do componente.

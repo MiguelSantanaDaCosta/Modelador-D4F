@@ -1,6 +1,6 @@
 use super::*;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Tool {
     Select,
     Rect,
@@ -78,6 +78,8 @@ pub(crate) struct App {
     pub(crate) tool: Tool,
     pub(crate) tab: Tab,
     pub(crate) layout: Layout,
+    /// Área central ocupada pelas vistas no último quadro.
+    pub(crate) layout_area: Rect,
     pub(crate) new_op: Op,
     pub(crate) snap: f32,
     pub(crate) obj_snap: bool,
@@ -207,6 +209,7 @@ impl App {
             ],
             tool: Tool::Rect,
             layout: Layout::default(),
+            layout_area: Rect::NOTHING,
             tab: Tab::Draw,
             new_op: Op::Add,
             snap: 1.0,

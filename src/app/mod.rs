@@ -1,4 +1,6 @@
 mod actions;
+#[cfg(test)]
+mod e2e_tests;
 mod interaction;
 mod layout;
 mod panels;
@@ -122,6 +124,8 @@ impl App {
         egui::CentralPanel::default().show(ui, |ui| {
             self.view_bar(ui);
             let full = ui.available_rect_before_wrap();
+            self.layout_area = full;
+            self.dock_drop(ui, full);
             let rects = self.layout.rects(full);
             // Superior acima da Frontal (eixo X alinhado); Lateral à direita da Frontal
             for (pane, rect) in rects {
