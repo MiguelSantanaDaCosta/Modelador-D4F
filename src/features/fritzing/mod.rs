@@ -1073,6 +1073,31 @@ fn import_text(text: &str, custom: &[PartInfo], index: &Index) -> Result<Importe
 mod tests {
     use super::*;
 
+    fn test_part(id: &str, title: &str) -> PartInfo {
+        let fz = FzpData {
+            id: id.into(),
+            title: title.into(),
+            tags: vec![],
+            family: "Sensor".into(),
+            package: "THT".into(),
+            pcb_image: Some("pcb/test.svg".into()),
+            schematic_image: None,
+            breadboard_image: None,
+            icon_image: None,
+            pin_names: HashMap::new(),
+            buses: vec![],
+        };
+        let mut images = HashMap::new();
+        images.insert(
+            PreviewKind::Pcb,
+            ImageSource {
+                path: None,
+                inline: Some(r#"<svg width="10mm" height="5mm"></svg>"#.into()),
+            },
+        );
+        PartInfo::build(fz, images)
+    }
+
     #[test]
     fn tamanho_do_svg_em_varias_unidades() {
         let ai = "<!-- Adobe Illustrator --><svg width=\"194.592px\" height=\"151.2px\" viewBox=\"0 0 194.592 151.2\">";
@@ -1225,6 +1250,82 @@ mod tests {
         assert!(app.molds[idx].comp.height_guessed);
         let idx = app.add_fz_part(0, Some(12.0), None).unwrap();
         assert!(!app.molds[idx].comp.height_guessed);
+    }
+
+    #[test]
+    fn adicionar_peca_fritzing_registra_um_unico_undo() {
+        let mut app = crate::App::new();
+        app.fz_rx = None;
+        app.fz_index.add(test_part("undo-teste", "Peça undo"));
+        let undo = app.undo.len();
+
+        assert!(app.add_fz_part(usize::MAX, None, None).is_none());
+        assert_eq!(
+            app.undo.len(),
+            undo,
+            "índice inválido não entra no histórico"
+        );
+        assert!(app.molds.is_empty());
+
+        let idx = app.add_fz_part(0, None, None).expect("peça adicionada");
+        assert_eq!(idx, 0);
+        assert_eq!(app.undo.len(), undo + 1);
+        assert_eq!(app.molds.len(), 1);
+
+        app.do_undo();
+        assert!(app.molds.is_empty());
+        assert_eq!(app.undo.len(), undo);
+    }
+
+    #[test]
+    fn drop_de_peca_inexistente_nao_altera_projeto_nem_undo() {
+        use glam::Vec2;
+        let mut app = crate::App::new();
+        app.fz_rx = None;
+        let undo = app.undo.len();
+        app.drop_payload(
+            crate::DragPayload::Fritzing(42),
+            crate::sketch::ViewKind::Top,
+            Vec2::ZERO,
+            0.0,
+        );
+        assert_eq!(app.undo.len(), undo);
+        assert!(app.molds.is_empty());
+    }
+
+    #[test]
+    fn reindexar_limpa_lista_selecao_e_previa_antes_de_concluir() {
+        let mut app = crate::App::new();
+        app.fz_rx = None;
+        app.fz_index.add(test_part("reindex-teste", "Peça reindex"));
+        app.fz_results = vec![0];
+        app.fz_sel = Some(0);
+        app.preview_large = Some((0, PreviewKind::Pcb));
+        app.fz_dir = std::env::temp_dir()
+            .join(format!("modelador3d-vazio-{}", std::process::id()))
+            .to_string_lossy()
+            .into_owned();
+
+        app.start_index();
+        assert!(app.fz_index.parts.is_empty());
+        assert!(app.fz_results.is_empty());
+        assert_eq!(app.fz_sel, None);
+        assert!(app.preview_large.is_none());
+        assert!(app.fz_rx.is_some());
+    }
+
+    #[test]
+    fn concluir_reindexacao_fecha_previa_antiga() {
+        let mut app = crate::App::new();
+        app.fz_rx = None;
+        app.preview_large = Some((0, PreviewKind::Pcb));
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(Index::default()).unwrap();
+        app.fz_rx = Some(rx);
+
+        app.poll_index(&crate::egui::Context::default());
+        assert!(app.fz_rx.is_none());
+        assert!(app.preview_large.is_none());
     }
 
     #[test]

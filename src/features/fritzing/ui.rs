@@ -21,6 +21,7 @@ impl App {
                 self.status = format!("Biblioteca Fritzing pronta: {} peças", idx.parts.len());
                 self.fz_index = idx;
                 self.preview_cache.clear();
+                self.preview_large = None;
                 self.fz_results = self.fz_index.search(&self.fz_query, 80);
                 self.fz_sel = None;
                 self.fz_rx = None;
@@ -28,18 +29,33 @@ impl App {
             Err(mpsc::TryRecvError::Empty) => {
                 ctx.request_repaint_after(std::time::Duration::from_millis(150))
             }
-            Err(mpsc::TryRecvError::Disconnected) => self.fz_rx = None,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.fz_rx = None;
+                self.preview_large = None;
+                self.status = "Falha ao indexar a biblioteca Fritzing.".into();
+            }
         }
     }
 
     pub(crate) fn start_index(&mut self) {
+        if self.fz_rx.is_some() {
+            self.status = "A indexação da biblioteca já está em andamento.".into();
+            return;
+        }
         let d = expand_path(&self.fz_dir);
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let _ = tx.send(fritzing::scan(&d));
         });
-        self.preview_cache.clear();
         self.fz_rx = Some(rx);
+        // A lista antiga não pode continuar aceitando drops enquanto o índice
+        // é substituído; o usuário escolheu limpar tudo ao reindexar.
+        self.fz_index = fritzing::Index::default();
+        self.fz_results.clear();
+        self.fz_sel = None;
+        self.preview_large = None;
+        self.preview_cache.clear();
+        self.status = "Indexando a biblioteca Fritzing…".into();
     }
 
     /// Adiciona uma peça do Fritzing ao projeto.
@@ -53,7 +69,10 @@ impl App {
         height: Option<f32>,
         at: Option<Vec3>,
     ) -> Option<usize> {
-        let part = &self.fz_index.parts[i];
+        let Some(part) = self.fz_index.parts.get(i) else {
+            self.status = "Peça Fritzing não encontrada na biblioteca.".into();
+            return None;
+        };
         let Some(mut c) = fritzing::to_component(part) else {
             self.status = "Peça sem footprint de PCB: não dá para medir".into();
             return None;
@@ -71,6 +90,9 @@ impl App {
                 .map(|(_, hi)| Vec3::new(hi.x + 5.0, 0.0, 0.0))
                 .unwrap_or(Vec3::ZERO)
         });
+        // Registra o undo somente depois de validar a peça. O chamador não
+        // precisa mais fazer isso, evitando entradas vazias em caso de falha.
+        self.push_undo();
         self.status = format!(
             "Adicionado: {} ({:.1} × {:.1} × {:.1} mm)",
             m.comp.name, m.comp.size.x, m.comp.size.z, m.comp.size.y

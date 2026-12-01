@@ -139,7 +139,6 @@ impl App {
                     pos.y -= c.size.y / 2.0;
                 }
             }
-            self.push_undo();
             // Se a peça arrastada é a que está selecionada no painel, respeita
             // a altura editada ali; senão usa a estimativa da própria peça.
             let height = (self.fz_sel == Some(i)).then_some(self.fz_height);
