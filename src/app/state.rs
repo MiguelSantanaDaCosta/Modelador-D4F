@@ -12,6 +12,8 @@ pub(crate) enum Tool {
     Feature,
     /// Recorte clicando numa face do sólido na vista 3D.
     Cut3d,
+    /// Texto, ventilação e textura aplicados clicando numa face do 3D.
+    Finish,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -21,6 +23,7 @@ pub(crate) enum Tab {
     Fritz,
     Enc,
     Print,
+    Finish,
 }
 
 #[derive(Clone, Copy)]
@@ -122,6 +125,7 @@ pub(crate) struct App {
     pub(crate) feat_post_h: f32,
     pub(crate) feat_base_y: f32,
     pub(crate) cut_spec: cuts::CutSpec,
+    pub(crate) finish: finish::FinishSpec,
     /// Ponto e normal da face sob o mouse na vista 3D (pré-visualização).
     pub(crate) cut_hover: Option<(Vec3, Vec3)>,
     pub(crate) flip_print: bool,
@@ -240,6 +244,7 @@ impl App {
             feat_post_h: 6.0,
             feat_base_y: 0.0,
             cut_spec: cuts::CutSpec::default(),
+            finish: finish::FinishSpec::default(),
             cut_hover: None,
             flip_print: false,
             focus: [false; 3],

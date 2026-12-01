@@ -278,7 +278,7 @@ impl App {
 
         match self.tool {
             // O corte por face acontece só na vista 3D.
-            Tool::Cut3d => {}
+            Tool::Cut3d | Tool::Finish => {}
             Tool::Feature => {
                 if resp.clicked_by(PointerButton::Primary) {
                     if let Some(p) = hover_w {

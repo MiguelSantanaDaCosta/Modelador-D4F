@@ -14,6 +14,7 @@ use crate::circuit;
 use crate::cuts;
 use crate::enclosure::{self, EncParams, Feature};
 use crate::export;
+use crate::finish;
 use crate::fritzing;
 use crate::guides::Guides;
 use crate::mold::{self, Component, MarkGroup, PlacedMold, view_point, view_rect, world_point};

@@ -77,6 +77,7 @@ impl App {
             ui.small("Ajustes:");
             ui.selectable_value(&mut self.tab, Tab::Draw, "Desenho");
             ui.selectable_value(&mut self.tab, Tab::Molds, "Moldes");
+            ui.selectable_value(&mut self.tab, Tab::Finish, "Acabamentos");
         });
         ui.horizontal(|ui| {
             if ui
@@ -116,6 +117,7 @@ impl App {
             .show(ui, |ui| match self.tab {
                 Tab::Draw => self.tab_draw(ui),
                 Tab::Molds => self.tab_molds(ui),
+                Tab::Finish => self.tab_finish(ui),
                 Tab::Fritz => self.tab_fritzing(ui),
                 Tab::Enc => self.tab_enclosure(ui),
                 Tab::Print => self.tab_print(ui),
@@ -206,6 +208,137 @@ impl App {
                 self.dist = ((hi - lo).length() * 2.0).max(30.0);
             }
         }
+        ui.separator();
+        ui.label(&self.status);
+    }
+
+    /// Acabamentos: texto, ventilação e textura aplicados numa face do 3D.
+    pub(crate) fn tab_finish(&mut self, ui: &mut egui::Ui) {
+        use finish::{FinishKind, FinishSpec};
+        ui.label("Acabamentos");
+        ui.small("Escolha o estilo, ajuste as medidas e clique numa face no 3D. Tudo vira geometria real (entra no STL) na peça ativa.");
+        ui.separator();
+        ui.label("Estilos prontos");
+        ui.horizontal_wrapped(|ui| {
+            for (name, preset) in FinishSpec::presets() {
+                if ui.button(name).clicked() {
+                    self.finish = preset;
+                    self.set_tool(Tool::Finish);
+                }
+            }
+        });
+        ui.separator();
+        let mut kind = self.finish.kind;
+        egui::ComboBox::from_id_salt("finish_kind")
+            .selected_text(kind.label())
+            .show_ui(ui, |ui| {
+                for k in FinishKind::ALL {
+                    ui.selectable_value(&mut kind, k, k.label());
+                }
+            });
+        if kind != self.finish.kind {
+            self.finish.set_kind(kind);
+        }
+        let f = &mut self.finish;
+        match f.kind {
+            FinishKind::Text => {
+                ui.text_edit_singleline(&mut f.text);
+                ui.add(
+                    egui::DragValue::new(&mut f.text_h)
+                        .speed(0.1)
+                        .range(2.0..=60.0)
+                        .prefix("Altura ")
+                        .suffix(" mm"),
+                );
+                ui.small("Letras A–Z (acentos viram a letra base), números e - _ . : + / ! ?");
+            }
+            FinishKind::Slots | FinishKind::Dots => {
+                let dots = f.kind == FinishKind::Dots;
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::DragValue::new(&mut f.cols)
+                            .range(1..=40)
+                            .prefix("Colunas "),
+                    );
+                    ui.add(
+                        egui::DragValue::new(&mut f.rows)
+                            .range(1..=40)
+                            .prefix("Linhas "),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::DragValue::new(&mut f.size_a)
+                            .speed(0.1)
+                            .range(0.3..=100.0)
+                            .prefix(if dots { "Ø " } else { "Comprimento " })
+                            .suffix(" mm"),
+                    );
+                    if !dots {
+                        ui.add(
+                            egui::DragValue::new(&mut f.size_b)
+                                .speed(0.1)
+                                .range(0.3..=30.0)
+                                .prefix("Largura ")
+                                .suffix(" mm"),
+                        );
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::DragValue::new(&mut f.pitch_x)
+                            .speed(0.1)
+                            .range(0.3..=100.0)
+                            .prefix("Passo X ")
+                            .suffix(" mm"),
+                    );
+                    ui.add(
+                        egui::DragValue::new(&mut f.pitch_y)
+                            .speed(0.1)
+                            .range(0.3..=100.0)
+                            .prefix("Passo Y ")
+                            .suffix(" mm"),
+                    );
+                });
+                if !dots {
+                    ui.checkbox(&mut f.vertical, "Fendas na vertical");
+                }
+            }
+        }
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut f.emboss, false, "Gravado (corta)");
+            ui.selectable_value(&mut f.emboss, true, "Relevo (une)");
+        });
+        ui.add(
+            egui::DragValue::new(&mut f.depth)
+                .speed(0.05)
+                .range(0.1..=20.0)
+                .prefix(if f.emboss {
+                    "Altura do relevo "
+                } else {
+                    "Profundidade "
+                })
+                .suffix(" mm"),
+        );
+        if f.kind == FinishKind::Slots && !f.emboss {
+            ui.small("Para ventilar, a profundidade deve ser maior que a espessura da parede.");
+        }
+        if ui
+            .selectable_label(self.tool == Tool::Finish, "Colocar na face (clicar no 3D)")
+            .clicked()
+        {
+            self.set_tool(Tool::Finish);
+        }
+        ui.separator();
+        ui.label("Bordas da caixa");
+        ui.add(
+            egui::DragValue::new(&mut self.enc.corner_r)
+                .speed(0.1)
+                .range(0.0..=30.0)
+                .prefix("Raio dos cantos ")
+                .suffix(" mm"),
+        );
+        ui.small("Cantos arredondados em planta; a caixa é regerada se a atualização automática estiver ligada.");
         ui.separator();
         ui.label(&self.status);
     }

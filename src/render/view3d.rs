@@ -148,20 +148,32 @@ impl App {
         }
 
         // Pré-visualização do recorte sob o mouse
-        if let (Tool::Cut3d, Some((p, n))) = (self.tool, self.cut_hover) {
+        if let (true, Some((p, n))) = (
+            matches!(self.tool, Tool::Cut3d | Tool::Finish),
+            self.cut_hover,
+        ) {
             let v = crate::picking::face_view(n);
             let depth = p[v.depth_axis()];
             let at = self.snap_pt(view_point(v, p));
-            let pts: Vec<Pos2> = Shape::new(self.cut_spec.geometry(at), Op::Cut)
-                .outline()
-                .iter()
-                .filter_map(|q| project(world_point(v, *q, depth)))
-                .collect();
-            if pts.len() >= 3 {
-                painter.add(egui::Shape::closed_line(
-                    pts,
-                    Stroke::new(2.0, Color32::from_rgb(255, 200, 40)),
-                ));
+            let geoms = if self.tool == Tool::Finish {
+                self.finish.shapes(at, n[v.depth_axis()] < 0.0)
+            } else {
+                vec![self.cut_spec.geometry(at)]
+            };
+            let (color, width) = if self.tool == Tool::Finish {
+                (Color32::from_rgb(120, 220, 255), 1.0)
+            } else {
+                (Color32::from_rgb(255, 200, 40), 2.0)
+            };
+            for g in geoms {
+                let pts: Vec<Pos2> = Shape::new(g, Op::Cut)
+                    .outline()
+                    .iter()
+                    .filter_map(|q| project(world_point(v, *q, depth)))
+                    .collect();
+                if pts.len() >= 3 {
+                    painter.add(egui::Shape::closed_line(pts, Stroke::new(width, color)));
+                }
             }
         }
 

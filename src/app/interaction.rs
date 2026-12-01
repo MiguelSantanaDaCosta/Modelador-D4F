@@ -230,6 +230,49 @@ impl App {
         }
     }
 
+    /// Aplica o acabamento (texto, ventilação, textura) na face clicada.
+    pub(crate) fn place_finish_3d(&mut self, view: ViewKind, at: Vec2, depth: f32, sign: f32) {
+        let at = self.snap_pt(at);
+        // Faces voltadas para trás/baixo/esquerda são vistas de dentro da
+        // projeção; espelha o texto para ler certo de fora.
+        let geoms = self.finish.shapes(at, sign < 0.0);
+        let span = self.finish.span(depth, sign);
+        let op = self.finish.op();
+        let shapes: Vec<Shape> = geoms
+            .into_iter()
+            .map(|g| {
+                let mut s = Shape::new(g, op);
+                s.span = Some(span);
+                s
+            })
+            .filter(Shape::is_valid)
+            .collect();
+        if shapes.is_empty() {
+            self.status = "Nada para aplicar: confira o texto e as medidas.".into();
+            return;
+        }
+        self.push_undo();
+        self.next_group += 1;
+        let n = shapes.len();
+        for mut s in shapes {
+            s.group = self.next_group;
+            self.sk.view_mut(view).push(s);
+        }
+        self.selected = Some((view, self.sk.view(view).len() - 1));
+        self.sel_guide = None;
+        self.dirty = true;
+        self.status = format!(
+            "{} aplicado na face {} ({n} formas, {}). Ctrl+Z desfaz.",
+            self.finish.kind.label(),
+            view.name(),
+            if self.finish.emboss {
+                "relevo"
+            } else {
+                "gravado"
+            }
+        );
+    }
+
     /// Recorte cego na peça ativa, na face clicada do sólido no 3D.
     pub(crate) fn place_cut_3d(&mut self, view: ViewKind, at: Vec2, depth: f32, sign: f32) {
         let at = self.snap_pt(at);
@@ -341,18 +384,22 @@ impl App {
             return true;
         }
         self.cut_hover = None;
-        if self.tool == Tool::Cut3d {
+        if matches!(self.tool, Tool::Cut3d | Tool::Finish) {
             let hit = self.solid.as_ref().and_then(|s| ray.solid(s));
             self.cut_hover = hit.filter(|_| resp.hovered());
             if resp.clicked_by(PointerButton::Primary) {
                 if let Some((p, n)) = hit {
                     let v = picking::face_view(n);
-                    self.place_cut_3d(
-                        v,
+                    let (at, depth, sign) = (
                         view_point(v, p),
                         p[v.depth_axis()],
                         n[v.depth_axis()].signum(),
                     );
+                    if self.tool == Tool::Finish {
+                        self.place_finish_3d(v, at, depth, sign);
+                    } else {
+                        self.place_cut_3d(v, at, depth, sign);
+                    }
                 } else {
                     self.status = "Clique sobre uma face do sólido para cortar.".into();
                 }
@@ -917,7 +964,14 @@ mod tests {
         a.solid = solid::build(&a.sk, BuildOpts::default());
         a.assembly = true;
         let ctx = egui::Context::default();
-        for tab in [Tab::Draw, Tab::Molds, Tab::Fritz, Tab::Enc, Tab::Print] {
+        for tab in [
+            Tab::Draw,
+            Tab::Molds,
+            Tab::Finish,
+            Tab::Fritz,
+            Tab::Enc,
+            Tab::Print,
+        ] {
             a.tab = tab;
             let mut out = ctx.run_ui(
                 egui::RawInput {
@@ -975,6 +1029,52 @@ mod tests {
     }
 
     #[test]
+    fn acabamentos_gravam_em_relevo_ventilam_e_desfazem() {
+        let mut a = app();
+        a.generate_enclosure(enclosure::Part::Base, false);
+        a.solid = solid::build(&a.sk, BuildOpts::default());
+        let vol = |a: &App| solid::build(&a.sk, BuildOpts::default()).unwrap().volume();
+        let base = vol(&a);
+        let (lo, hi) = a.solid.as_ref().unwrap().bounds();
+        let ray = Ray {
+            origin: Vec3::new((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0, hi.z + 50.0),
+            dir: -Vec3::Z,
+        };
+        let (p, n) = ray.solid(a.solid.as_ref().unwrap()).unwrap();
+        let v = picking::face_view(n);
+        let (at, depth, sign) = (
+            view_point(v, p),
+            p[v.depth_axis()],
+            n[v.depth_axis()].signum(),
+        );
+
+        // gravado: remove material
+        a.finish.text = "OK".into();
+        a.place_finish_3d(v, at, depth, sign);
+        let gravado = vol(&a);
+        assert!(gravado < base - 0.5, "{base} -> {gravado}");
+        let group = a.sk.view(v).last().unwrap().group;
+        assert!(group != 0);
+        assert!(a.sk.view(v).iter().filter(|s| s.group == group).count() > 3);
+
+        // relevo: acrescenta material
+        a.do_undo();
+        assert!((vol(&a) - base).abs() < 1e-3);
+        a.finish.emboss = true;
+        a.place_finish_3d(v, at, depth, sign);
+        assert!(vol(&a) > base + 0.5);
+
+        // ventilação atravessa a parede
+        a.do_undo();
+        a.finish.set_kind(finish::FinishKind::Slots);
+        a.finish.depth = 8.0;
+        a.place_finish_3d(v, at, depth, sign);
+        assert!(vol(&a) < base - 5.0);
+        a.do_undo();
+        assert!((vol(&a) - base).abs() < 1e-3);
+    }
+
+    #[test]
     fn interface_renderiza_com_foco_e_ordem_trocada() {
         let mut a = app();
         let ctx = egui::Context::default();
@@ -1000,6 +1100,9 @@ mod tests {
         // Painel e contorno de pré-visualização do corte 3D.
         a.generate_enclosure(enclosure::Part::Base, false);
         a.set_tool(Tool::Cut3d);
+        a.cut_hover = Some((Vec3::new(20.0, 10.0, 30.0), Vec3::Z));
+        draw(&mut a);
+        a.set_tool(Tool::Finish);
         a.cut_hover = Some((Vec3::new(20.0, 10.0, 30.0), Vec3::Z));
         draw(&mut a);
     }

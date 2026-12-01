@@ -96,6 +96,24 @@ o mouse fica em negrito, e o snap adere às bordas das guias. Formas geradas
 automaticamente pela caixa/tampa não entram. Desligue a opção para limpar as
 vistas; o snap volta a usar só pontos e a grade.
 
+## Acabamentos
+
+A aba **Acabamentos** aplica detalhes numa face da peça ativa. Escolha um
+estilo pronto (texto gravado, título em relevo, ventilação horizontal, grade
+vertical, textura de pontos) ou ajuste:
+
+- **Texto**: fonte de pixels própria (A–Z, números e `- _ . : + / ! ?`), altura
+  em mm, gravado (corta) ou em relevo (une). Em faces voltadas para trás ou para
+  baixo o texto é espelhado para ler certo vista de fora.
+- **Ventilação**: grade de fendas (colunas, linhas, comprimento, largura,
+  passo, horizontal ou vertical). Use profundidade maior que a parede.
+- **Textura de pontos**: grade de furos ou pinos pequenos.
+- **Raio dos cantos** da caixa.
+
+Depois clique em **Colocar na face (clicar no 3D)**, passe o mouse sobre a face
+para ver o contorno e clique. O acabamento vira formas comuns agrupadas (entram
+no STL; Ctrl+Z desfaz) e pode ser movido ou apagado como qualquer grupo.
+
 ## Marcar na caixa
 
 Na aba **Moldes**, escolha um componente. Em **Marcar na caixa** ligue ou
