@@ -75,6 +75,32 @@ mantidas na refatoração, assim como os testes originais de `sketch`/`solid`.
 - [x] Refatoração em `app/`, `features/`, `scene/`, `core/` e `render/`
 - [x] Análise de espessura mínima de parede (amostragem por raios, marcação no 3D)
 
+## Redesenho da interface (SolidWorks + Tinkercad)
+Meta: facilitar a adoção por quem já usa CAD tradicional. Estrutura do
+SolidWorks (barra de comandos em abas, árvore de recursos, propriedades) com a
+simplicidade do Tinkercad (formas prontas arrastáveis, ícones grandes, poucos
+termos técnicos). Português com termos do CAD; ícones desenhados em código
+(sem dependência nova). Toda a funcionalidade atual é mantida.
+
+- **R1 – Barra de comandos e barra de status** (concluído; os botões duplicados
+  do cabeçalho do painel lateral foram removidos)
+  - [x] Ícones vetoriais desenhados com o painter do egui (`app/icons.rs`).
+  - [x] Barra no topo com abas Esboço, Recursos, Caixa, Componentes, Avaliar e
+    Imprimir; botões grandes com ícone e rótulo, agrupados.
+  - [x] Acesso rápido (salvar, desfazer, refazer) e barra de status inferior
+    (mensagem, ferramenta, peça ativa, snap).
+- **R2 – Árvore de recursos e propriedades**
+  - [ ] Painel esquerdo com árvore: componentes, caixa/tampa e esboços por vista,
+    linhas-guia; clicar seleciona, olho mostra/oculta.
+  - [ ] Painel de propriedades da seleção (medidas, operação, profundidade).
+- **R3 – Biblioteca de formas (estilo Tinkercad)**
+  - [ ] Painel direito com formas prontas e componentes; arrastar para uma vista.
+  - [ ] Caixa de dimensões ao selecionar uma forma.
+- **R4 – Terminologia, tema e ajuda**
+  - [ ] Nomes do CAD: Esboço, Extrusão base/boss/corte, Plano, Recurso.
+  - [ ] Tema escuro de CAD (cores, espaçamentos, fonte) e atalhos visíveis.
+  - [ ] Dicas ao passar o mouse e tela de ajuda rápida.
+
 ## Próximas implementações
 Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
 

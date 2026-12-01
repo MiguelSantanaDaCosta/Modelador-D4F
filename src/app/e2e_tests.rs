@@ -198,6 +198,56 @@ fn projetos_reais_atravessam_o_fluxo_completo() {
     );
 }
 
+/// Todas as abas da barra de comandos desenham, em janela larga e estreita.
+#[test]
+fn barra_de_comandos_desenha_todas_as_abas_em_qualquer_largura() {
+    let ctx = egui::Context::default();
+    for largura in [1500.0, 900.0, 600.0] {
+        let mut a = app();
+        for t in RibbonTab::ALL {
+            a.select_ribbon_tab(t);
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(largura, 800.0))),
+                    ..Default::default()
+                },
+                |ui| a.draw_ui(ui),
+            );
+            assert!(!out.shapes.is_empty(), "{t:?} @ {largura}");
+            out.textures_delta.clear();
+        }
+    }
+}
+
+/// Clicar nos botões da barra aciona o comando (ferramenta, operação, desfazer).
+#[test]
+fn clicar_na_barra_de_comandos_muda_a_ferramenta() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    // O primeiro botão grande da aba Esboço é "Selecionar"; o segundo, "Retângulo".
+    // Os botões ficam logo abaixo das abas; varre uma linha de pontos e confere
+    // que algum clique troca a ferramenta.
+    a.set_tool(Tool::Select);
+    let y = 70.0;
+    let mut trocou = false;
+    for i in 0..14 {
+        let x = 20.0 + i as f32 * 68.0;
+        let p = Pos2::new(x, y);
+        frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p)]);
+        frame(&ctx, &mut a, vec![press(p, true)]);
+        frame(&ctx, &mut a, vec![press(p, false)]);
+        if a.tool != Tool::Select {
+            trocou = true;
+            break;
+        }
+    }
+    assert!(
+        trocou,
+        "algum botão de ferramenta da barra deveria responder ao clique"
+    );
+}
+
 /// Soltar uma vista sobre a borda de outra, com o mouse, encaixa de verdade.
 #[test]
 fn arrastar_vista_para_a_borda_encaixa_com_eventos_do_mouse() {
@@ -488,4 +538,163 @@ fn orbitar_a_camera_refaz_a_imagem_em_qualidade_cheia_ao_parar() {
     frame(&ctx, &mut a, vec![press(c + egui::vec2(80.0, 0.0), false)]);
     frame(&ctx, &mut a, vec![]);
     assert_ne!(a.tex_key, em_movimento, "ao parar, refaz com suavização");
+}
+
+/// Rasterizador mínimo em software do que o egui desenha (triângulos com cor de
+/// vértice e textura de fontes), só para inspecionar a interface sem janela.
+fn rasterize_ui(a: &mut App, w: usize, h: usize, path: &str) {
+    use std::collections::HashMap;
+    let ctx = egui::Context::default();
+    let mut textures: HashMap<egui::TextureId, (usize, usize, Vec<[u8; 4]>)> = HashMap::new();
+    let mut prims = vec![];
+    for _ in 0..3 {
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(w as f32, h as f32),
+                )),
+                ..Default::default()
+            },
+            |ui| a.draw_ui(ui),
+        );
+        for (id, deltas) in std::mem::take(&mut out.textures_delta.set) {
+            for delta in deltas {
+                let [tw, th] = delta.image.size();
+                let pixels: Vec<egui::Color32> = match &delta.image {
+                    egui::ImageData::Color(c) => c.pixels.clone(),
+                };
+                let entry = textures
+                    .entry(id)
+                    .or_insert_with(|| (tw, th, vec![[0; 4]; tw * th]));
+                match delta.pos {
+                    None => {
+                        *entry = (tw, th, pixels.iter().map(|p| p.to_array()).collect());
+                    }
+                    Some([px, py]) => {
+                        for y in 0..th {
+                            for x in 0..tw {
+                                let i = (py + y) * entry.0 + px + x;
+                                if i < entry.2.len() {
+                                    entry.2[i] = pixels[y * tw + x].to_array();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        out.textures_delta.clear();
+        prims = ctx.tessellate(out.shapes, 1.0);
+    }
+    let mut img = vec![[30.0f32, 30.0, 34.0]; w * h];
+    for p in &prims {
+        let egui::epaint::Primitive::Mesh(mesh) = &p.primitive else {
+            continue;
+        };
+        let clip = p.clip_rect;
+        let tex = textures.get(&mesh.texture_id);
+        for tri in mesh.indices.chunks_exact(3) {
+            let v = [
+                mesh.vertices[tri[0] as usize],
+                mesh.vertices[tri[1] as usize],
+                mesh.vertices[tri[2] as usize],
+            ];
+            let (x0, x1) = (
+                v.iter()
+                    .map(|v| v.pos.x)
+                    .fold(f32::MAX, f32::min)
+                    .floor()
+                    .max(clip.min.x.floor())
+                    .max(0.0) as usize,
+                (v.iter()
+                    .map(|v| v.pos.x)
+                    .fold(f32::MIN, f32::max)
+                    .ceil()
+                    .min(clip.max.x.ceil()) as usize)
+                    .min(w - 1),
+            );
+            let (y0, y1) = (
+                v.iter()
+                    .map(|v| v.pos.y)
+                    .fold(f32::MAX, f32::min)
+                    .floor()
+                    .max(clip.min.y.floor())
+                    .max(0.0) as usize,
+                (v.iter()
+                    .map(|v| v.pos.y)
+                    .fold(f32::MIN, f32::max)
+                    .ceil()
+                    .min(clip.max.y.ceil()) as usize)
+                    .min(h - 1),
+            );
+            let area = (v[1].pos.x - v[0].pos.x) * (v[2].pos.y - v[0].pos.y)
+                - (v[1].pos.y - v[0].pos.y) * (v[2].pos.x - v[0].pos.x);
+            if area.abs() < 1e-6 {
+                continue;
+            }
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let e = |a: egui::Pos2, b: egui::Pos2| {
+                        (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x)
+                    };
+                    let w0 = e(v[1].pos, v[2].pos) / area;
+                    let w1 = e(v[2].pos, v[0].pos) / area;
+                    let w2 = 1.0 - w0 - w1;
+                    if w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4 {
+                        continue;
+                    }
+                    let mut c = [0.0f32; 4];
+                    for k in 0..4 {
+                        c[k] = (v[0].color.to_array()[k] as f32 * w0
+                            + v[1].color.to_array()[k] as f32 * w1
+                            + v[2].color.to_array()[k] as f32 * w2)
+                            / 255.0;
+                    }
+                    if let Some((tw, th, px_data)) = tex {
+                        let u = v[0].uv.x * w0 + v[1].uv.x * w1 + v[2].uv.x * w2;
+                        let vv = v[0].uv.y * w0 + v[1].uv.y * w1 + v[2].uv.y * w2;
+                        let tx = ((u * *tw as f32) as usize).min(tw - 1);
+                        let ty = ((vv * *th as f32) as usize).min(th - 1);
+                        let t = px_data[ty * tw + tx];
+                        for k in 0..4 {
+                            c[k] *= t[k] as f32 / 255.0;
+                        }
+                    }
+                    let dst = &mut img[y * w + x];
+                    for k in 0..3 {
+                        dst[k] = c[k] * 255.0 + dst[k] * (1.0 - c[3]);
+                    }
+                }
+            }
+        }
+    }
+    let raw: Vec<u8> = img
+        .iter()
+        .flat_map(|p| p.map(|c| c.clamp(0.0, 255.0) as u8))
+        .collect();
+    std::fs::write(path, raw).unwrap();
+}
+
+/// Gera imagens da interface (RGB cru) em `INSPECAO_DIR` para revisão visual.
+#[test]
+#[ignore]
+fn inspecao_visual_da_interface() {
+    let Ok(dir) = std::env::var("INSPECAO_DIR") else {
+        return;
+    };
+    let mut a = app();
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa teste",
+        Vec3::new(60.0, 12.0, 40.0),
+    )));
+    a.generate_enclosure(enclosure::Part::Base, false);
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    a.solid_version += 1;
+    a.focus_content();
+    for t in RibbonTab::ALL {
+        a.select_ribbon_tab(t);
+        rasterize_ui(&mut a, 1500, 900, &format!("{dir}/ui_{t:?}.rgb"));
+    }
 }

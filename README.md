@@ -106,6 +106,17 @@ vermelhos na vista 3D (mais vermelho = mais fino). A marcação some quando o
 sólido muda, e é preciso analisar de novo. É uma amostragem: detalhes menores
 que o espaçamento entre pontos podem passar despercebidos.
 
+## Barra de comandos
+
+O topo da janela tem abas no estilo dos CADs tradicionais: **Esboço**,
+**Recursos**, **Caixa**, **Componentes**, **Avaliar** e **Imprimir**. Cada aba
+mostra botões grandes com ícone e rótulo, agrupados por assunto (ferramentas de
+esboço, operação das novas formas, cortes e furos, acabamentos, gerar caixa e
+tampa, exportar...). A aba escolhida também abre o painel lateral
+correspondente. No canto direito ficam salvar, desfazer e refazer; a barra
+inferior mostra a mensagem atual, a ferramenta, a peça ativa e o snap. Em janelas
+estreitas a faixa de comandos rola na horizontal.
+
 ## Painéis das vistas
 
 A barra **Vistas** controla Superior, Frontal, Lateral e 3D:

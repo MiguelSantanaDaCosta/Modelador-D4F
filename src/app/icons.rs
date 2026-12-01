@@ -1,0 +1,470 @@
+//! Ícones vetoriais simples desenhados com o painter do egui (sem arquivos de
+//! imagem nem dependências). Cada ícone usa coordenadas de 0 a 1.
+
+use eframe::egui::{self, Color32, Painter, Pos2, Rect, Response, Sense, Stroke, Ui, Vec2, vec2};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Icon {
+    Select,
+    Rect,
+    Circle,
+    Slot,
+    Polygon,
+    Polyline,
+    Guide,
+    Base,
+    Join,
+    Cut,
+    Rotate,
+    Delete,
+    Undo,
+    Redo,
+    Save,
+    Open,
+    HoleOnFace,
+    Text,
+    Vent,
+    Dots,
+    Screw,
+    Box,
+    Lid,
+    Mark,
+    Assembly,
+    Chip,
+    Library,
+    Thickness,
+    Wireframe,
+    Projection,
+    Fit,
+    Export,
+}
+
+/// Cor de destaque (selecionado) e de traço padrão.
+pub(crate) const ACCENT: Color32 = Color32::from_rgb(86, 156, 235);
+
+impl Icon {
+    /// Desenha o ícone dentro de `r`.
+    pub(crate) fn paint(self, p: &Painter, r: Rect, color: Color32) {
+        let st = Stroke::new((r.width() / 14.0).max(1.4), color);
+        let at = |u: f32, v: f32| Pos2::new(r.min.x + u * r.width(), r.min.y + v * r.height());
+        let line = |pts: &[(f32, f32)]| {
+            let v: Vec<Pos2> = pts.iter().map(|(u, w)| at(*u, *w)).collect();
+            p.add(egui::Shape::line(v, st));
+        };
+        let closed = |pts: &[(f32, f32)]| {
+            let v: Vec<Pos2> = pts.iter().map(|(u, w)| at(*u, *w)).collect();
+            p.add(egui::Shape::closed_line(v, st));
+        };
+        let rect = |u0: f32, v0: f32, u1: f32, v1: f32| {
+            p.rect_stroke(
+                Rect::from_two_pos(at(u0, v0), at(u1, v1)),
+                1.0,
+                st,
+                egui::StrokeKind::Middle,
+            );
+        };
+        let circle = |u: f32, v: f32, rad: f32| {
+            p.circle_stroke(at(u, v), rad * r.width(), st);
+        };
+        let fill = |pts: &[(f32, f32)]| {
+            let v: Vec<Pos2> = pts.iter().map(|(u, w)| at(*u, *w)).collect();
+            p.add(egui::Shape::convex_polygon(v, color, Stroke::NONE));
+        };
+        let dashed = |a: (f32, f32), b: (f32, f32)| {
+            p.extend(egui::Shape::dashed_line(
+                &[at(a.0, a.1), at(b.0, b.1)],
+                st,
+                r.width() * 0.16,
+                r.width() * 0.1,
+            ));
+        };
+        match self {
+            Icon::Select => {
+                closed(&[
+                    (0.2, 0.1),
+                    (0.2, 0.8),
+                    (0.4, 0.62),
+                    (0.55, 0.92),
+                    (0.66, 0.86),
+                    (0.52, 0.58),
+                    (0.78, 0.58),
+                ]);
+            }
+            Icon::Rect => rect(0.12, 0.24, 0.88, 0.76),
+            Icon::Circle => circle(0.5, 0.5, 0.36),
+            Icon::Slot => {
+                line(&[(0.3, 0.3), (0.7, 0.3)]);
+                line(&[(0.3, 0.7), (0.7, 0.7)]);
+                p.add(egui::Shape::line(
+                    arc(at(0.3, 0.5), r.width() * 0.2, 90.0, 270.0),
+                    st,
+                ));
+                p.add(egui::Shape::line(
+                    arc(at(0.7, 0.5), r.width() * 0.2, -90.0, 90.0),
+                    st,
+                ));
+            }
+            Icon::Polygon => closed(&[
+                (0.5, 0.1),
+                (0.86, 0.3),
+                (0.86, 0.7),
+                (0.5, 0.9),
+                (0.14, 0.7),
+                (0.14, 0.3),
+            ]),
+            Icon::Polyline => {
+                line(&[(0.12, 0.8), (0.34, 0.25), (0.6, 0.65), (0.88, 0.18)]);
+                for (u, v) in [(0.12, 0.8), (0.34, 0.25), (0.6, 0.65), (0.88, 0.18)] {
+                    p.circle_filled(at(u, v), r.width() * 0.05, color);
+                }
+            }
+            Icon::Guide => {
+                dashed((0.1, 0.85), (0.9, 0.15));
+                p.circle_filled(at(0.1, 0.85), r.width() * 0.05, color);
+                p.circle_filled(at(0.9, 0.15), r.width() * 0.05, color);
+            }
+            Icon::Base => {
+                rect(0.16, 0.16, 0.84, 0.84);
+                line(&[(0.5, 0.32), (0.5, 0.68)]);
+                line(&[(0.32, 0.5), (0.68, 0.5)]);
+            }
+            Icon::Join => {
+                rect(0.1, 0.34, 0.62, 0.9);
+                rect(0.38, 0.1, 0.9, 0.62);
+            }
+            Icon::Cut => {
+                rect(0.14, 0.14, 0.86, 0.86);
+                line(&[(0.32, 0.5), (0.68, 0.5)]);
+            }
+            Icon::Rotate => {
+                p.add(egui::Shape::line(
+                    arc(at(0.5, 0.5), r.width() * 0.34, -30.0, 250.0),
+                    st,
+                ));
+                fill(&[(0.82, 0.22), (0.9, 0.5), (0.62, 0.42)]);
+            }
+            Icon::Delete => {
+                line(&[(0.22, 0.22), (0.78, 0.78)]);
+                line(&[(0.78, 0.22), (0.22, 0.78)]);
+            }
+            Icon::Undo => {
+                line(&[(0.78, 0.76), (0.78, 0.5), (0.4, 0.5)]);
+                fill(&[(0.24, 0.5), (0.46, 0.3), (0.46, 0.7)]);
+            }
+            Icon::Redo => {
+                line(&[(0.22, 0.76), (0.22, 0.5), (0.6, 0.5)]);
+                fill(&[(0.76, 0.5), (0.54, 0.3), (0.54, 0.7)]);
+            }
+            Icon::Save => {
+                closed(&[
+                    (0.14, 0.14),
+                    (0.74, 0.14),
+                    (0.86, 0.26),
+                    (0.86, 0.86),
+                    (0.14, 0.86),
+                ]);
+                rect(0.3, 0.14, 0.64, 0.38);
+                rect(0.28, 0.56, 0.72, 0.86);
+            }
+            Icon::Open => {
+                closed(&[
+                    (0.1, 0.24),
+                    (0.38, 0.24),
+                    (0.46, 0.34),
+                    (0.9, 0.34),
+                    (0.9, 0.82),
+                    (0.1, 0.82),
+                ]);
+            }
+            Icon::HoleOnFace => {
+                closed(&[
+                    (0.12, 0.34),
+                    (0.62, 0.34),
+                    (0.88, 0.2),
+                    (0.88, 0.6),
+                    (0.62, 0.86),
+                    (0.12, 0.86),
+                ]);
+                circle(0.4, 0.6, 0.14);
+            }
+            Icon::Text => {
+                line(&[(0.2, 0.2), (0.8, 0.2)]);
+                line(&[(0.5, 0.2), (0.5, 0.84)]);
+                line(&[(0.38, 0.84), (0.62, 0.84)]);
+            }
+            Icon::Vent => {
+                for v in [0.22, 0.4, 0.58, 0.76] {
+                    line(&[(0.2, v), (0.8, v)]);
+                }
+            }
+            Icon::Dots => {
+                for u in [0.25, 0.5, 0.75] {
+                    for v in [0.25, 0.5, 0.75] {
+                        p.circle_filled(at(u, v), r.width() * 0.06, color);
+                    }
+                }
+            }
+            Icon::Screw => {
+                circle(0.5, 0.5, 0.34);
+                line(&[(0.34, 0.5), (0.66, 0.5)]);
+                line(&[(0.5, 0.34), (0.5, 0.66)]);
+            }
+            Icon::Box => {
+                closed(&[
+                    (0.5, 0.1),
+                    (0.88, 0.3),
+                    (0.88, 0.7),
+                    (0.5, 0.9),
+                    (0.12, 0.7),
+                    (0.12, 0.3),
+                ]);
+                line(&[(0.12, 0.3), (0.5, 0.5), (0.88, 0.3)]);
+                line(&[(0.5, 0.5), (0.5, 0.9)]);
+            }
+            Icon::Lid => {
+                closed(&[(0.5, 0.28), (0.88, 0.46), (0.5, 0.64), (0.12, 0.46)]);
+                line(&[
+                    (0.12, 0.46),
+                    (0.12, 0.58),
+                    (0.5, 0.76),
+                    (0.88, 0.58),
+                    (0.88, 0.46),
+                ]);
+                line(&[(0.5, 0.64), (0.5, 0.76)]);
+            }
+            Icon::Mark => {
+                closed(&[
+                    (0.5, 0.1),
+                    (0.88, 0.3),
+                    (0.88, 0.7),
+                    (0.5, 0.9),
+                    (0.12, 0.7),
+                    (0.12, 0.3),
+                ]);
+                line(&[(0.34, 0.5), (0.46, 0.64), (0.68, 0.36)]);
+            }
+            Icon::Assembly => {
+                closed(&[(0.14, 0.52), (0.5, 0.36), (0.86, 0.52), (0.5, 0.68)]);
+                line(&[
+                    (0.14, 0.52),
+                    (0.14, 0.78),
+                    (0.5, 0.94),
+                    (0.86, 0.78),
+                    (0.86, 0.52),
+                ]);
+                closed(&[(0.14, 0.22), (0.5, 0.06), (0.86, 0.22), (0.5, 0.38)]);
+            }
+            Icon::Chip => {
+                rect(0.26, 0.26, 0.74, 0.74);
+                for t in [0.38, 0.5, 0.62] {
+                    line(&[(0.1, t), (0.26, t)]);
+                    line(&[(0.74, t), (0.9, t)]);
+                    line(&[(t, 0.1), (t, 0.26)]);
+                    line(&[(t, 0.74), (t, 0.9)]);
+                }
+            }
+            Icon::Library => {
+                rect(0.14, 0.14, 0.44, 0.44);
+                circle(0.7, 0.3, 0.15);
+                closed(&[(0.14, 0.86), (0.3, 0.58), (0.46, 0.86)]);
+                rect(0.58, 0.58, 0.86, 0.86);
+            }
+            Icon::Thickness => {
+                line(&[(0.14, 0.2), (0.14, 0.8)]);
+                line(&[(0.86, 0.2), (0.86, 0.8)]);
+                line(&[(0.14, 0.5), (0.86, 0.5)]);
+                fill(&[(0.14, 0.5), (0.3, 0.4), (0.3, 0.6)]);
+                fill(&[(0.86, 0.5), (0.7, 0.4), (0.7, 0.6)]);
+            }
+            Icon::Wireframe => {
+                rect(0.12, 0.3, 0.7, 0.88);
+                rect(0.3, 0.12, 0.88, 0.7);
+                line(&[(0.12, 0.3), (0.3, 0.12)]);
+                line(&[(0.7, 0.3), (0.88, 0.12)]);
+                line(&[(0.12, 0.88), (0.3, 0.7)]);
+                line(&[(0.7, 0.88), (0.88, 0.7)]);
+            }
+            Icon::Projection => {
+                rect(0.12, 0.12, 0.5, 0.5);
+                rect(0.5, 0.5, 0.88, 0.88);
+                dashed((0.31, 0.5), (0.31, 0.88));
+                dashed((0.5, 0.31), (0.88, 0.31));
+            }
+            Icon::Fit => {
+                for (cx, cy, dx, dy) in [
+                    (0.14, 0.14, 1.0, 1.0),
+                    (0.86, 0.14, -1.0, 1.0),
+                    (0.14, 0.86, 1.0, -1.0),
+                    (0.86, 0.86, -1.0, -1.0),
+                ] {
+                    line(&[(cx + dx * 0.24, cy), (cx, cy), (cx, cy + dy * 0.24)]);
+                }
+                rect(0.34, 0.34, 0.66, 0.66);
+            }
+            Icon::Export => {
+                line(&[(0.5, 0.12), (0.5, 0.62)]);
+                fill(&[(0.5, 0.76), (0.28, 0.52), (0.72, 0.52)]);
+                line(&[(0.14, 0.72), (0.14, 0.9), (0.86, 0.9), (0.86, 0.72)]);
+            }
+        }
+    }
+}
+
+/// Pontos de um arco (graus, anti-horário em coordenadas de tela com y para baixo).
+fn arc(center: Pos2, radius: f32, from_deg: f32, to_deg: f32) -> Vec<Pos2> {
+    let n = 18;
+    (0..=n)
+        .map(|i| {
+            let a = (from_deg + (to_deg - from_deg) * i as f32 / n as f32).to_radians();
+            center + vec2(a.cos(), a.sin()) * radius
+        })
+        .collect()
+}
+
+/// Botão grande de comando: ícone sobre rótulo curto, como numa barra de
+/// ferramentas de CAD.
+pub(crate) fn command_button(
+    ui: &mut Ui,
+    icon: Icon,
+    label: &str,
+    selected: bool,
+    enabled: bool,
+) -> Response {
+    let size = vec2(66.0, 62.0);
+    let (rect, resp) = ui.allocate_exact_size(
+        size,
+        if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
+    if ui.is_rect_visible(rect) {
+        let vis = ui.visuals();
+        let bg = if selected {
+            Color32::from_rgba_unmultiplied(86, 156, 235, 60)
+        } else if resp.hovered() && enabled {
+            vis.widgets.hovered.weak_bg_fill
+        } else {
+            Color32::TRANSPARENT
+        };
+        let painter = ui.painter();
+        painter.rect(
+            rect.shrink(1.0),
+            4.0,
+            bg,
+            if selected {
+                Stroke::new(1.0, ACCENT)
+            } else {
+                Stroke::NONE
+            },
+            egui::StrokeKind::Inside,
+        );
+        let color = if !enabled {
+            vis.weak_text_color()
+        } else if selected {
+            ACCENT
+        } else {
+            vis.text_color()
+        };
+        let icon_rect = Rect::from_center_size(
+            Pos2::new(rect.center().x, rect.min.y + 21.0),
+            Vec2::splat(26.0),
+        );
+        icon.paint(painter, icon_rect, color);
+        painter.text(
+            Pos2::new(rect.center().x, rect.max.y - 10.0),
+            egui::Align2::CENTER_CENTER,
+            label,
+            egui::FontId::proportional(11.0),
+            color,
+        );
+    }
+    resp
+}
+
+/// Botão pequeno só com ícone (acesso rápido).
+pub(crate) fn icon_button(ui: &mut Ui, icon: Icon, hint: &str, enabled: bool) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(
+        Vec2::splat(26.0),
+        if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
+    if ui.is_rect_visible(rect) {
+        let vis = ui.visuals();
+        if resp.hovered() && enabled {
+            ui.painter()
+                .rect_filled(rect, 3.0, vis.widgets.hovered.weak_bg_fill);
+        }
+        let color = if enabled {
+            vis.text_color()
+        } else {
+            vis.weak_text_color()
+        };
+        icon.paint(ui.painter(), rect.shrink(5.0), color);
+    }
+    resp.on_hover_text(hint)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ALL: [Icon; 32] = [
+        Icon::Select,
+        Icon::Rect,
+        Icon::Circle,
+        Icon::Slot,
+        Icon::Polygon,
+        Icon::Polyline,
+        Icon::Guide,
+        Icon::Base,
+        Icon::Join,
+        Icon::Cut,
+        Icon::Rotate,
+        Icon::Delete,
+        Icon::Undo,
+        Icon::Redo,
+        Icon::Save,
+        Icon::Open,
+        Icon::HoleOnFace,
+        Icon::Text,
+        Icon::Vent,
+        Icon::Dots,
+        Icon::Screw,
+        Icon::Box,
+        Icon::Lid,
+        Icon::Mark,
+        Icon::Assembly,
+        Icon::Chip,
+        Icon::Library,
+        Icon::Thickness,
+        Icon::Wireframe,
+        Icon::Projection,
+        Icon::Fit,
+        Icon::Export,
+    ];
+
+    #[test]
+    fn todo_icone_desenha_algo_dentro_da_sua_area() {
+        let ctx = egui::Context::default();
+        for icon in ALL {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let r = Rect::from_min_size(Pos2::new(10.0, 10.0), Vec2::splat(40.0));
+                icon.paint(ui.painter(), r, Color32::WHITE);
+            });
+            out.textures_delta.clear();
+            assert!(!out.shapes.is_empty(), "{icon:?} não desenhou nada");
+            for s in &out.shapes {
+                let b = s.shape.visual_bounding_rect();
+                assert!(
+                    Rect::from_min_size(Pos2::new(4.0, 4.0), Vec2::splat(52.0)).contains_rect(b),
+                    "{icon:?} desenhou fora da área: {b:?}"
+                );
+            }
+        }
+    }
+}

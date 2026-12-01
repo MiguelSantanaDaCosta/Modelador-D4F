@@ -1,14 +1,17 @@
 mod actions;
 #[cfg(test)]
 mod e2e_tests;
+mod icons;
 mod interaction;
 mod layout;
 mod panels;
 mod projections;
+mod ribbon;
 mod state;
 mod views;
 
 pub(crate) use layout::{Layout, Pane};
+pub(crate) use ribbon::RibbonTab;
 pub(crate) use state::{App, DragPayload, Project, Tab, Tool, View2D};
 pub(crate) use views::{to_screen, to_world};
 
@@ -114,6 +117,9 @@ impl App {
         let screen_w = ui.available_width();
         let panel_default = (screen_w * 0.30).clamp(300.0, 370.0);
         let panel_max = (screen_w * 0.40).clamp(300.0, 440.0);
+        self.sync_ribbon();
+        egui::Panel::top("ribbon").show(ui, |ui| self.ribbon_bar(ui));
+        egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
         egui::Panel::left("painel")
             .default_size(panel_default)
             .min_size(290.0)

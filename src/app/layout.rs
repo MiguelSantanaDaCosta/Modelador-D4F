@@ -480,10 +480,13 @@ impl App {
                 }
                 if shown
                     && self.layout.panes().len() > 1
-                    && ui
-                        .small_button("✕")
-                        .on_hover_text(format!("Ocultar {}", pane.name()))
-                        .clicked()
+                    && super::icons::icon_button(
+                        ui,
+                        super::icons::Icon::Delete,
+                        &format!("Ocultar {}", pane.name()),
+                        true,
+                    )
+                    .clicked()
                 {
                     self.layout.hide(pane);
                 }

@@ -1,0 +1,527 @@
+//! Barra de comandos em abas (estilo SolidWorks) e barra de status.
+
+use super::icons::{ACCENT, Icon, command_button, icon_button};
+use super::*;
+use crate::finish::FinishKind;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub(crate) enum RibbonTab {
+    Sketch,
+    Features,
+    Enclosure,
+    Components,
+    Evaluate,
+    Print,
+}
+
+impl RibbonTab {
+    pub(crate) const ALL: [RibbonTab; 6] = [
+        RibbonTab::Sketch,
+        RibbonTab::Features,
+        RibbonTab::Enclosure,
+        RibbonTab::Components,
+        RibbonTab::Evaluate,
+        RibbonTab::Print,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            RibbonTab::Sketch => "Esboço",
+            RibbonTab::Features => "Recursos",
+            RibbonTab::Enclosure => "Caixa",
+            RibbonTab::Components => "Componentes",
+            RibbonTab::Evaluate => "Avaliar",
+            RibbonTab::Print => "Imprimir",
+        }
+    }
+
+    /// Aba do painel lateral que acompanha esta aba da barra.
+    pub(crate) fn side_tab(self) -> Tab {
+        match self {
+            RibbonTab::Sketch => Tab::Draw,
+            RibbonTab::Features => Tab::Finish,
+            RibbonTab::Enclosure => Tab::Enc,
+            RibbonTab::Components => Tab::Fritz,
+            RibbonTab::Evaluate | RibbonTab::Print => Tab::Print,
+        }
+    }
+}
+
+/// Nome da ferramenta ativa para a barra de status.
+pub(crate) fn tool_name(t: Tool) -> &'static str {
+    match t {
+        Tool::Select => "Selecionar",
+        Tool::Rect => "Retângulo",
+        Tool::Circle => "Círculo",
+        Tool::Slot => "Slot",
+        Tool::Polygon => "Polígono regular",
+        Tool::Poly => "Linha / polígono livre",
+        Tool::Guide => "Linha-guia",
+        Tool::Feature => "Recurso de parafuso",
+        Tool::Cut3d => "Corte na face",
+        Tool::Finish => "Acabamento",
+    }
+}
+
+fn group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
+    ui.vertical(|ui| {
+        let row = ui
+            .horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                add(ui);
+            })
+            .response
+            .rect;
+        // título centralizado sob os botões, sem alargar o grupo
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(row.width(), 13.0), egui::Sense::hover());
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            title,
+            egui::FontId::proportional(10.0),
+            ui.visuals().weak_text_color(),
+        );
+    });
+    ui.separator();
+}
+
+type Ui = egui::Ui;
+
+impl App {
+    fn tool_button(&mut self, ui: &mut Ui, icon: Icon, label: &str, tool: Tool, hint: &str) {
+        if command_button(ui, icon, label, self.tool == tool, true)
+            .on_hover_text(hint)
+            .clicked()
+        {
+            self.set_tool(tool);
+        }
+    }
+
+    pub(crate) fn select_ribbon_tab(&mut self, t: RibbonTab) {
+        self.ribbon = t;
+        self.tab = t.side_tab();
+    }
+
+    /// Barra superior: abas, acesso rápido e comandos da aba ativa.
+    pub(crate) fn ribbon_bar(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            for t in RibbonTab::ALL {
+                let on = self.ribbon == t;
+                let text = egui::RichText::new(t.label()).strong().size(13.0);
+                let r = ui.add(
+                    egui::Button::new(text)
+                        .selected(on)
+                        .min_size(egui::vec2(84.0, 24.0)),
+                );
+                if r.clicked() {
+                    self.select_ribbon_tab(t);
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if icon_button(ui, Icon::Save, "Salvar projeto (Ctrl+S)", true).clicked() {
+                    self.save_project();
+                }
+                if icon_button(ui, Icon::Redo, "Refazer (Ctrl+Y)", !self.redo.is_empty()).clicked()
+                {
+                    self.do_redo();
+                }
+                if icon_button(ui, Icon::Undo, "Desfazer (Ctrl+Z)", !self.undo.is_empty()).clicked()
+                {
+                    self.do_undo();
+                }
+            });
+        });
+        ui.separator();
+        // Em janelas estreitas a faixa de comandos rola em vez de cortar.
+        egui::ScrollArea::horizontal()
+            .id_salt("ribbon_scroll")
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    match self.ribbon {
+                        RibbonTab::Sketch => self.ribbon_sketch(ui),
+                        RibbonTab::Features => self.ribbon_features(ui),
+                        RibbonTab::Enclosure => self.ribbon_enclosure(ui),
+                        RibbonTab::Components => self.ribbon_components(ui),
+                        RibbonTab::Evaluate => self.ribbon_evaluate(ui),
+                        RibbonTab::Print => self.ribbon_print(ui),
+                    }
+                });
+            });
+    }
+
+    /// Mantém a aba da barra coerente quando o painel lateral muda de aba.
+    pub(crate) fn sync_ribbon(&mut self) {
+        if self.ribbon.side_tab() == self.tab {
+            return;
+        }
+        self.ribbon = match self.tab {
+            Tab::Draw => RibbonTab::Sketch,
+            Tab::Finish => RibbonTab::Features,
+            Tab::Enc => RibbonTab::Enclosure,
+            Tab::Fritz | Tab::Molds => RibbonTab::Components,
+            Tab::Print => RibbonTab::Print,
+        };
+    }
+
+    fn ribbon_sketch(&mut self, ui: &mut Ui) {
+        group(ui, "Esboço", |ui| {
+            self.tool_button(
+                ui,
+                Icon::Select,
+                "Selecionar",
+                Tool::Select,
+                "Selecionar e mover formas e componentes",
+            );
+            self.tool_button(
+                ui,
+                Icon::Rect,
+                "Retângulo",
+                Tool::Rect,
+                "Arraste na vista para desenhar um retângulo",
+            );
+            self.tool_button(
+                ui,
+                Icon::Circle,
+                "Círculo",
+                Tool::Circle,
+                "Arraste do centro até a borda",
+            );
+            self.tool_button(
+                ui,
+                Icon::Slot,
+                "Slot",
+                Tool::Slot,
+                "Arraste entre os centros das pontas; a largura fica no painel",
+            );
+            self.tool_button(
+                ui,
+                Icon::Polygon,
+                "Polígono",
+                Tool::Polygon,
+                "Arraste do centro até um vértice; os lados ficam no painel",
+            );
+            self.tool_button(
+                ui,
+                Icon::Polyline,
+                "Linha",
+                Tool::Poly,
+                "Clique nos pontos; Enter ou clicar no primeiro ponto fecha",
+            );
+            self.tool_button(
+                ui,
+                Icon::Guide,
+                "Guia",
+                Tool::Guide,
+                "Linha auxiliar tracejada com snap; não entra no sólido",
+            );
+        });
+        group(ui, "Operação das novas formas", |ui| {
+            for (op, icon, name, hint) in [
+                (Op::Add, Icon::Base, "Base", "Volume principal da peça"),
+                (
+                    Op::Join,
+                    Icon::Join,
+                    "Une",
+                    "Pino ou reforço unido ao volume",
+                ),
+                (
+                    Op::Cut,
+                    Icon::Cut,
+                    "Corta",
+                    "Furo ou recorte que remove material",
+                ),
+            ] {
+                if command_button(ui, icon, name, self.new_op == op, true)
+                    .on_hover_text(hint)
+                    .clicked()
+                {
+                    self.new_op = op;
+                }
+            }
+        });
+        group(ui, "Editar", |ui| {
+            if command_button(
+                ui,
+                Icon::Rotate,
+                "Girar 90°",
+                false,
+                self.selected.is_some(),
+            )
+            .on_hover_text("Gira a forma selecionada (tecla R)")
+            .clicked()
+            {
+                self.rotate_selected();
+            }
+            let can_delete = self.selected.is_some() || self.sel_guide.is_some();
+            if command_button(ui, Icon::Delete, "Excluir", false, can_delete)
+                .on_hover_text("Exclui a seleção (Del)")
+                .clicked()
+            {
+                self.delete_selected();
+            }
+        });
+    }
+
+    fn ribbon_features(&mut self, ui: &mut Ui) {
+        group(ui, "Cortes e furos", |ui| {
+            self.tool_button(
+                ui,
+                Icon::HoleOnFace,
+                "Corte na face",
+                Tool::Cut3d,
+                "Clique numa face do 3D para furar ou abrir uma janela",
+            );
+            self.tool_button(
+                ui,
+                Icon::Screw,
+                "Parafuso",
+                Tool::Feature,
+                "Poste, furo ou encaixe ligado à face clicada",
+            );
+        });
+        group(ui, "Acabamentos", |ui| {
+            for (icon, name, kind, hint) in [
+                (
+                    Icon::Text,
+                    "Texto",
+                    FinishKind::Text,
+                    "Texto gravado ou em relevo",
+                ),
+                (
+                    Icon::Vent,
+                    "Ventilação",
+                    FinishKind::Slots,
+                    "Grade de fendas",
+                ),
+                (Icon::Dots, "Textura", FinishKind::Dots, "Grade de pontos"),
+            ] {
+                let on = self.tool == Tool::Finish && self.finish.kind == kind;
+                if command_button(ui, icon, name, on, true)
+                    .on_hover_text(hint)
+                    .clicked()
+                {
+                    self.finish.set_kind(kind);
+                    self.set_tool(Tool::Finish);
+                    self.tab = Tab::Finish;
+                }
+            }
+        });
+    }
+
+    fn ribbon_enclosure(&mut self, ui: &mut Ui) {
+        group(ui, "Gerar", |ui| {
+            if command_button(ui, Icon::Box, "Caixa", false, true)
+                .on_hover_text("Gera a caixa ao redor dos componentes")
+                .clicked()
+            {
+                self.generate_enclosure(enclosure::Part::Base, true);
+                self.focus_content();
+            }
+            if command_button(ui, Icon::Lid, "Tampa", false, true)
+                .on_hover_text("Gera a tampa com borda de encaixe")
+                .clicked()
+            {
+                self.generate_enclosure(enclosure::Part::Lid, true);
+                self.focus_content();
+            }
+            if command_button(ui, Icon::Mark, "Marcar tudo", false, !self.molds.is_empty())
+                .on_hover_text("Gera caixa e tampa com as portas, telas e parafusos marcados")
+                .clicked()
+            {
+                self.mark_on_box();
+            }
+            if command_button(ui, Icon::Delete, "Limpar", false, true)
+                .on_hover_text("Remove as formas geradas automaticamente")
+                .clicked()
+            {
+                self.clear_generated();
+            }
+        });
+        group(ui, "Visualizar", |ui| {
+            if command_button(ui, Icon::Assembly, "Montagem", self.assembly, true)
+                .on_hover_text("Mostra caixa e tampa montadas")
+                .clicked()
+            {
+                self.assembly = !self.assembly;
+            }
+        });
+    }
+
+    fn ribbon_components(&mut self, ui: &mut Ui) {
+        group(ui, "Componentes", |ui| {
+            if command_button(
+                ui,
+                Icon::Library,
+                "Biblioteca",
+                self.tab == Tab::Fritz,
+                true,
+            )
+            .on_hover_text("Buscar peças do Fritzing ou importar um projeto .fzz")
+            .clicked()
+            {
+                self.tab = Tab::Fritz;
+            }
+            if command_button(ui, Icon::Chip, "Moldes", self.tab == Tab::Molds, true)
+                .on_hover_text("Posição, medidas e conectores dos componentes no projeto")
+                .clicked()
+            {
+                self.tab = Tab::Molds;
+            }
+        });
+    }
+
+    fn ribbon_evaluate(&mut self, ui: &mut Ui) {
+        group(ui, "Avaliar", |ui| {
+            if command_button(
+                ui,
+                Icon::Thickness,
+                "Espessura",
+                false,
+                self.solid.is_some(),
+            )
+            .on_hover_text("Mede a menor espessura de parede e marca as regiões finas")
+            .clicked()
+            {
+                self.run_thickness();
+            }
+        });
+        group(ui, "Exibição", |ui| {
+            if command_button(ui, Icon::Wireframe, "Arame", self.wireframe, true)
+                .on_hover_text("Mostra só as arestas no 3D")
+                .clicked()
+            {
+                self.wireframe = !self.wireframe;
+            }
+            if command_button(
+                ui,
+                Icon::Projection,
+                "Projeções",
+                self.show_projections,
+                true,
+            )
+            .on_hover_text("Linhas-guia das outras vistas")
+            .clicked()
+            {
+                self.show_projections = !self.show_projections;
+            }
+            if command_button(ui, Icon::Fit, "Enquadrar", false, true)
+                .on_hover_text("Ajusta todas as vistas ao conteúdo")
+                .clicked()
+            {
+                self.focus_content();
+            }
+        });
+    }
+
+    fn ribbon_print(&mut self, ui: &mut Ui) {
+        group(ui, "Exportar", |ui| {
+            if command_button(ui, Icon::Export, "STL", false, self.solid.is_some())
+                .on_hover_text("Exporta o sólido da peça ativa em STL")
+                .clicked()
+            {
+                self.export(false);
+            }
+            if command_button(ui, Icon::Export, "3MF", false, self.solid.is_some())
+                .on_hover_text("Exporta o sólido da peça ativa em 3MF")
+                .clicked()
+            {
+                self.export(true);
+            }
+        });
+        group(ui, "Projeto", |ui| {
+            if command_button(ui, Icon::Save, "Salvar", false, true)
+                .on_hover_text("Salva o projeto (Ctrl+S)")
+                .clicked()
+            {
+                self.save_project();
+            }
+            if command_button(ui, Icon::Open, "Abrir", false, true)
+                .on_hover_text("Abre o projeto do caminho definido na aba Imprimir")
+                .clicked()
+            {
+                self.load_project();
+            }
+        });
+    }
+
+    /// Barra de status inferior.
+    pub(crate) fn status_bar(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(&self.status).size(12.0));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "Ferramenta: {}   ·   Peça ativa: {}   ·   Snap: {} mm",
+                        tool_name(self.tool),
+                        if self.enc_part == enclosure::Part::Base {
+                            "Caixa"
+                        } else {
+                            "Tampa"
+                        },
+                        self.snap
+                    ))
+                    .size(12.0)
+                    .color(ACCENT),
+                );
+            });
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cada_aba_da_barra_acompanha_uma_aba_lateral() {
+        for t in RibbonTab::ALL {
+            assert!(!t.label().is_empty());
+        }
+        assert_eq!(RibbonTab::Sketch.side_tab(), Tab::Draw);
+        assert_eq!(RibbonTab::Enclosure.side_tab(), Tab::Enc);
+        assert_eq!(RibbonTab::Evaluate.side_tab(), Tab::Print);
+    }
+
+    #[test]
+    fn aba_lateral_ajusta_a_barra_e_vice_versa() {
+        let mut a = App::new();
+        a.fz_rx = None;
+        a.tab = Tab::Enc;
+        a.sync_ribbon();
+        assert_eq!(a.ribbon, RibbonTab::Enclosure);
+        a.select_ribbon_tab(RibbonTab::Components);
+        assert_eq!(a.tab, Tab::Fritz);
+        a.tab = Tab::Molds;
+        a.sync_ribbon();
+        assert_eq!(
+            a.ribbon,
+            RibbonTab::Components,
+            "moldes pertence a Componentes"
+        );
+        // Avaliar e Imprimir dividem a aba lateral e não se sobrescrevem
+        a.select_ribbon_tab(RibbonTab::Evaluate);
+        a.sync_ribbon();
+        assert_eq!(a.ribbon, RibbonTab::Evaluate);
+    }
+
+    #[test]
+    fn toda_ferramenta_tem_nome_para_a_barra_de_status() {
+        for t in [
+            Tool::Select,
+            Tool::Rect,
+            Tool::Circle,
+            Tool::Slot,
+            Tool::Polygon,
+            Tool::Poly,
+            Tool::Guide,
+            Tool::Feature,
+            Tool::Cut3d,
+            Tool::Finish,
+        ] {
+            assert!(!tool_name(t).is_empty());
+        }
+    }
+}

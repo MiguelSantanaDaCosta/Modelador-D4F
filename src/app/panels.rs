@@ -14,32 +14,6 @@ impl App {
         let before = may_edit.then(|| self.project());
         let before_bytes = before.as_ref().and_then(|b| serde_json::to_vec(b).ok());
         let epoch = self.history_epoch;
-        ui.horizontal_wrapped(|ui| {
-            ui.heading("Modelador 3D");
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add_enabled(!self.undo.is_empty(), egui::Button::new("↶"))
-                    .on_hover_text("Desfazer (Ctrl+Z)")
-                    .clicked()
-                {
-                    self.do_undo();
-                }
-                if ui
-                    .add_enabled(!self.redo.is_empty(), egui::Button::new("↷"))
-                    .on_hover_text("Refazer (Ctrl+Y)")
-                    .clicked()
-                {
-                    self.do_redo();
-                }
-                if ui
-                    .button("Salvar")
-                    .on_hover_text("Salvar projeto (Ctrl+S)")
-                    .clicked()
-                {
-                    self.save_project();
-                }
-            });
-        });
         ui.small("Do componente à caixa pronta para imprimir.");
         ui.add_space(4.0);
         ui.horizontal(|ui| {

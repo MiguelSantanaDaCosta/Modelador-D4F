@@ -78,6 +78,7 @@ pub(crate) struct App {
     pub(crate) tool: Tool,
     pub(crate) tab: Tab,
     pub(crate) layout: Layout,
+    pub(crate) ribbon: RibbonTab,
     /// Área central ocupada pelas vistas no último quadro.
     pub(crate) layout_area: Rect,
     pub(crate) new_op: Op,
@@ -209,6 +210,7 @@ impl App {
             ],
             tool: Tool::Rect,
             layout: Layout::default(),
+            ribbon: RibbonTab::Sketch,
             layout_area: Rect::NOTHING,
             tab: Tab::Draw,
             new_op: Op::Add,
