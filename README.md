@@ -96,6 +96,19 @@ o mouse fica em negrito, e o snap adere às bordas das guias. Formas geradas
 automaticamente pela caixa/tampa não entram. Desligue a opção para limpar as
 vistas; o snap volta a usar só pontos e a grade.
 
+## Painéis das vistas
+
+A barra **Vistas** controla Superior, Frontal, Lateral e 3D:
+
+- Clique no nome para ver só aquela vista (teclas 1–4); **Todas** ou a tecla 0
+  voltam ao layout.
+- Arraste o nome para cima de outra vista: soltar numa borda **encaixa** a vista
+  ali (esquerda, direita, topo ou base); soltar no centro **troca** as duas de
+  lugar. A zona de encaixe fica realçada em azul.
+- ✕ oculta uma vista (sempre sobra uma); o nome enfraquecido volta com um clique.
+- Arraste as divisórias para redimensionar; duplo clique restaura 50/50.
+- **Layout** oferece Grade 2×2, Em colunas e 3D grande.
+
 ## Acabamentos
 
 A aba **Acabamentos** aplica detalhes numa face da peça ativa. Escolha um

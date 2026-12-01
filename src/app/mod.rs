@@ -130,6 +130,7 @@ impl App {
                 }
             }
             self.layout_dividers(ui, full);
+            self.dock_overlay(ui, full);
         });
 
         self.poll_index(ui.ctx());

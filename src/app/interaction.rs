@@ -1097,6 +1097,18 @@ mod tests {
         }
         a.layout.focus = None;
         draw(&mut a);
+        a.layout.dock(
+            Pane::Iso,
+            Pane::Flat(ViewKind::Front),
+            layout::DockZone::Left,
+        );
+        draw(&mut a);
+        a.layout.hide(Pane::Flat(ViewKind::Right));
+        draw(&mut a);
+        a.layout.preset_main_3d();
+        draw(&mut a);
+        a.layout.reset();
+        draw(&mut a);
         // Painel e contorno de pré-visualização do corte 3D.
         a.generate_enclosure(enclosure::Part::Base, false);
         a.set_tool(Tool::Cut3d);
