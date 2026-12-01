@@ -1,5 +1,4 @@
 mod actions;
-mod fritzing_ui;
 mod panels;
 mod state;
 mod views;

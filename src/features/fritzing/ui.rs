@@ -1,4 +1,11 @@
-use super::*;
+use crate::app::*;
+use crate::enclosure;
+use crate::egui;
+use crate::fritzing;
+use crate::mold::PlacedMold;
+use eframe::egui::{Align2, Color32, FontId, Sense};
+use glam::Vec3;
+use std::sync::mpsc;
 
 /// As prévias são rasterizadas uma única vez por peça/tipo e escaladas na tela.
 /// Um tamanho fixo evita re-renderizar ao redimensionar o painel ou a janela.
