@@ -1,0 +1,529 @@
+use super::*;
+use picking::Ray;
+
+pub(super) enum Drag3D {
+    Mold {
+        index: usize,
+        original: Vec3,
+        start: Vec3,
+    },
+    Group {
+        shapes: Vec<(ViewKind, usize, Shape)>,
+        start: Vec3,
+        view: ViewKind,
+    },
+}
+
+fn world_point(view: ViewKind, p: Vec2, depth: f32) -> Vec3 {
+    match view {
+        ViewKind::Front => Vec3::new(p.x, p.y, depth),
+        ViewKind::Top => Vec3::new(p.x, depth, -p.y),
+        ViewKind::Right => Vec3::new(depth, p.y, -p.x),
+    }
+}
+
+impl App {
+    pub(super) fn project(&self) -> Project {
+        Project {
+            sk: self.sk.clone(),
+            molds: self.molds.clone(),
+            profile: self.profile.clone(),
+            enc: self.enc.clone(),
+            other_sk: self.other_sk.clone(),
+            enc_part: self.enc_part,
+            flip_print: self.flip_print,
+            nets: self.nets.clone(),
+        }
+    }
+
+    pub(super) fn restore_project(&mut self, p: Project) {
+        self.next_group =
+            p.sk.views
+                .iter()
+                .chain(p.other_sk.views.iter())
+                .flatten()
+                .map(|s| s.group)
+                .max()
+                .unwrap_or(0);
+        self.sk = p.sk;
+        self.other_sk = p.other_sk;
+        self.molds = p.molds;
+        self.nets = p.nets;
+        self.profile = p.profile;
+        self.enc = p.enc;
+        self.enc_part = p.enc_part;
+        self.flip_print = p.flip_print;
+        self.selected = None;
+        self.sel_mold = None;
+        self.drag = None;
+        self.drag_mold = None;
+        self.drag3d = None;
+        self.poly = None;
+        self.draft = None;
+        self.enc_key = if self.sk.views.iter().flatten().any(|s| s.auto) {
+            self.enc_state_key()
+        } else {
+            0
+        };
+        self.history_epoch += 1;
+        self.panel_edit_active = false;
+        self.sidebar_edit = false;
+        self.dirty = true;
+        self.assembly_key = 0;
+    }
+
+    pub(super) fn group_shapes(
+        &self,
+        view: ViewKind,
+        index: usize,
+    ) -> Vec<(ViewKind, usize, Shape)> {
+        let group = self.sk.view(view)[index].group;
+        ViewKind::ALL
+            .into_iter()
+            .flat_map(|v| {
+                self.sk
+                    .view(v)
+                    .iter()
+                    .enumerate()
+                    .filter(move |(i, s)| {
+                        if group == 0 {
+                            v == view && *i == index
+                        } else {
+                            s.group == group
+                        }
+                    })
+                    .map(move |(i, s)| (v, i, s.clone()))
+            })
+            .collect()
+    }
+
+    pub(super) fn move_shapes(&mut self, shapes: &[(ViewKind, usize, Shape)], delta: Vec3) {
+        for (v, index, original) in shapes {
+            if let Some(s) = self.sk.view_mut(*v).get_mut(*index) {
+                *s = original.clone();
+                s.translate(view_point(*v, delta));
+                if let Some((a, b)) = &mut s.span {
+                    *a += delta[v.depth_axis()];
+                    *b += delta[v.depth_axis()];
+                }
+            }
+        }
+        self.dirty = true;
+    }
+
+    pub(super) fn drop_payload(
+        &mut self,
+        payload: DragPayload,
+        view: ViewKind,
+        at: Vec2,
+        depth: f32,
+    ) {
+        // Peças do Fritzing entram pelo mesmo caminho do botão "Adicionar ao
+        // projeto", mas com a posição do cursor em vez de "ao lado do conteúdo".
+        if let DragPayload::Fritzing(i) = payload {
+            let Some(c) = self.fz_index.parts.get(i).and_then(fritzing::to_component) else {
+                return;
+            };
+            let mut pos = world_point(view, at, depth);
+            match view {
+                ViewKind::Top => {
+                    pos.x -= c.size.x / 2.0;
+                    pos.z -= c.size.z / 2.0;
+                }
+                ViewKind::Front => {
+                    pos.x -= c.size.x / 2.0;
+                    pos.y -= c.size.y / 2.0;
+                }
+                ViewKind::Right => {
+                    pos.z -= c.size.z / 2.0;
+                    pos.y -= c.size.y / 2.0;
+                }
+            }
+            self.push_undo();
+            // Se a peça arrastada é a que está selecionada no painel, respeita
+            // a altura editada ali; senão usa a estimativa da própria peça.
+            let height = (self.fz_sel == Some(i)).then_some(self.fz_height);
+            self.add_fz_part(i, height, Some(pos));
+            self.selected = None;
+            return;
+        }
+
+        let comp = match payload {
+            DragPayload::Library(i) => self.library.get(i).cloned(),
+            DragPayload::Feature(f) => {
+                self.feature = f;
+                self.place_surface_feature(view, at, depth, 1.0);
+                return;
+            }
+            DragPayload::Fritzing(_) => unreachable!(),
+        };
+        if let Some(c) = comp {
+            self.push_undo();
+            let mut m = PlacedMold::new(c);
+            m.pos = world_point(view, at, depth);
+            match view {
+                ViewKind::Top => {
+                    m.pos.x -= m.comp.size.x / 2.0;
+                    m.pos.z -= m.comp.size.z / 2.0;
+                }
+                ViewKind::Front => {
+                    m.pos.x -= m.comp.size.x / 2.0;
+                    m.pos.y -= m.comp.size.y / 2.0;
+                }
+                ViewKind::Right => {
+                    m.pos.z -= m.comp.size.z / 2.0;
+                    m.pos.y -= m.comp.size.y / 2.0;
+                }
+            }
+            self.molds.push(m);
+            self.sel_mold = Some(self.molds.len() - 1);
+            self.selected = None;
+            self.tool = Tool::Select;
+        }
+    }
+
+    fn place_surface_feature(&mut self, view: ViewKind, at: Vec2, depth: f32, sign: f32) {
+        let fp = enclosure::FeatureParams {
+            screw_d: self.enc.screw_d,
+            mode: self.enc.screw_mode,
+            post_wall: self.enc.post_wall,
+            post_h: self.feat_post_h,
+            pilot_depth: self.enc.pilot_depth,
+            base_y: depth,
+            near: depth,
+        };
+        self.next_group += 1;
+        match enclosure::place_feature(view, self.snap_pt(at), self.feature, &fp, self.next_group) {
+            Ok(mut shapes) => {
+                self.push_undo();
+                if sign < 0.0 {
+                    for s in &mut shapes {
+                        s.span = s.span.map(|(a, b)| (2.0 * depth - b, 2.0 * depth - a));
+                    }
+                }
+                self.sk.view_mut(view).extend(shapes);
+                self.selected = Some((view, self.sk.view(view).len() - 1));
+                self.dirty = true;
+                self.status = format!("{} ligado à face {}", self.feature.label(), view.name());
+            }
+            Err(e) => self.status = e,
+        }
+    }
+
+    /// Retorna true quando o gesto é de edição (e não de câmera).
+    pub(super) fn interact_3d(
+        &mut self,
+        ui: &mut egui::Ui,
+        rect: Rect,
+        resp: &egui::Response,
+    ) -> bool {
+        let eye = self.target + self.dist * self.cam_dir();
+        let view = glam::camera::rh::view::look_at_mat4(eye, self.target, Vec3::Y);
+        let proj = glam::camera::rh::proj::opengl::perspective(
+            45f32.to_radians(),
+            (rect.width() / rect.height().max(1.0)).max(0.01),
+            1.0,
+            20000.0,
+        );
+        let ray_at = |p: Pos2| {
+            Ray::from_ndc(
+                proj * view,
+                Vec2::new(
+                    (p.x - rect.center().x) * 2.0 / rect.width().max(1.0),
+                    (rect.center().y - p.y) * 2.0 / rect.height().max(1.0),
+                ),
+            )
+        };
+        let Some(pos) = ui.input(|i| i.pointer.latest_pos()) else {
+            return false;
+        };
+        let ray = ray_at(pos);
+        let surface = self
+            .solid
+            .as_ref()
+            .and_then(|s| ray.solid(s))
+            .or_else(|| ray.plane(1, self.feat_base_y).map(|p| (p, Vec3::Y)));
+        if let Some(payload) = resp.dnd_release_payload::<DragPayload>() {
+            if let Some((p, n)) = surface {
+                let v = picking::face_view(n);
+                match *payload {
+                    DragPayload::Feature(f) => {
+                        self.feature = f;
+                        self.place_surface_feature(
+                            v,
+                            view_point(v, p),
+                            p[v.depth_axis()],
+                            n[v.depth_axis()].signum(),
+                        );
+                    }
+                    other => {
+                        self.drop_payload(other, ViewKind::Top, view_point(ViewKind::Top, p), p.y)
+                    }
+                }
+            }
+            return true;
+        }
+        if self.tool == Tool::Feature && resp.clicked_by(PointerButton::Primary) {
+            if let Some((p, n)) = surface {
+                let v = picking::face_view(n);
+                self.place_surface_feature(
+                    v,
+                    view_point(v, p),
+                    p[v.depth_axis()],
+                    n[v.depth_axis()].signum(),
+                );
+            }
+            return true;
+        }
+        if self.tool == Tool::Select
+            && (resp.drag_started_by(PointerButton::Primary)
+                || resp.clicked_by(PointerButton::Primary))
+        {
+            let start_pos = ui.input(|i| i.pointer.press_origin()).unwrap_or(pos);
+            let start_ray = ray_at(start_pos);
+            // Nas abas de componentes a caixa funciona como referência, não bloqueia a seleção.
+            let mold_hit = self
+                .molds
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| m.visible)
+                .filter_map(|(i, m)| {
+                    let (a, b) = m.body_box();
+                    start_ray.bounds(a, b).map(|t| (i, t))
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+            let group_hit = ViewKind::ALL
+                .into_iter()
+                .flat_map(|v| {
+                    self.sk
+                        .view(v)
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, s)| s.group != 0)
+                        .filter_map(move |(i, s)| start_ray.shape(v, s).map(|t| (v, i, t)))
+                })
+                .min_by(|a, b| a.2.total_cmp(&b.2));
+            let prefer_mold = matches!(self.tab, Tab::Molds | Tab::Fritz) || group_hit.is_none();
+            if let Some((i, t)) =
+                mold_hit.filter(|(_, t)| prefer_mold || group_hit.is_none_or(|g| *t < g.2))
+            {
+                self.sel_mold = Some(i);
+                self.selected = None;
+                if resp.drag_started() {
+                    self.push_undo();
+                    let p = start_ray.origin + start_ray.dir * t;
+                    self.drag3d = Some(Drag3D::Mold {
+                        index: i,
+                        original: self.molds[i].pos,
+                        start: p,
+                    });
+                }
+            } else if let Some((v, i, t)) = group_hit {
+                self.selected = Some((v, i));
+                self.sel_mold = None;
+                if resp.drag_started() {
+                    self.push_undo();
+                    self.drag3d = Some(Drag3D::Group {
+                        shapes: self.group_shapes(v, i),
+                        start: start_ray.origin + start_ray.dir * t,
+                        view: v,
+                    });
+                }
+            }
+        }
+        let mut edited = false;
+        if let Some(drag) = self.drag3d.take() {
+            if resp.dragged_by(PointerButton::Primary) {
+                match &drag {
+                    Drag3D::Mold {
+                        index,
+                        original,
+                        start,
+                    } => {
+                        if let Some(p) = ray.plane(1, start.y) {
+                            let delta = self.snap_pt(Vec2::new(p.x - start.x, p.z - start.z));
+                            self.molds[*index].pos = *original + Vec3::new(delta.x, 0.0, delta.y);
+                        }
+                    }
+                    Drag3D::Group {
+                        shapes,
+                        start,
+                        view,
+                    } => {
+                        if let Some(p) = ray.plane(view.depth_axis(), start[view.depth_axis()]) {
+                            let d = self.snap_pt(view_point(*view, p - *start));
+                            self.move_shapes(shapes, world_point(*view, d, 0.0));
+                        }
+                    }
+                }
+                edited = true;
+            }
+            if !resp.drag_stopped() {
+                self.drag3d = Some(drag);
+            }
+        }
+        edited
+    }
+
+    pub(super) fn update_assembly(&mut self) {
+        if !self.assembly {
+            return;
+        }
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        self.enc_state_key().hash(&mut hash);
+        self.solid_version.hash(&mut hash);
+        serde_json::to_string(&self.other_sk)
+            .unwrap_or_default()
+            .hash(&mut hash);
+        let key = hash.finish();
+        if key == self.assembly_key {
+            return;
+        }
+        let other = if self.enc_part == enclosure::Part::Base {
+            enclosure::Part::Lid
+        } else {
+            enclosure::Part::Base
+        };
+        let mut sk = self.other_sk.clone();
+        if self.enc_auto || sk.views.iter().all(Vec::is_empty) {
+            if let Ok(g) = enclosure::generate(&self.molds, &self.enc, other, self.next_group) {
+                for v in &mut sk.views {
+                    v.retain(|s| !s.auto);
+                }
+                for (v, s) in g.shapes {
+                    sk.view_mut(v).push(s);
+                }
+            }
+        }
+        self.assembly_solid = solid::build(&sk, BuildOpts::default());
+        self.assembly_key = key;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> App {
+        let mut app = App::new();
+        app.fz_rx = None;
+        app.molds.push(PlacedMold::new(mold::custom_component(
+            "Placa teste",
+            Vec3::new(40.0, 12.0, 25.0),
+        )));
+        app
+    }
+
+    #[test]
+    fn historico_restaura_molde_caixa_e_orientacao_da_tampa() {
+        let mut a = app();
+        a.generate_enclosure(enclosure::Part::Base, true);
+        let original = serde_json::to_string(&a.project()).unwrap();
+        a.push_undo();
+        a.molds[0].pos.x = 70.0;
+        a.generate_enclosure(enclosure::Part::Lid, false);
+        assert!(a.flip_print);
+        a.do_undo();
+        assert_eq!(serde_json::to_string(&a.project()).unwrap(), original);
+        a.do_redo();
+        assert_eq!(a.molds[0].pos.x, 70.0);
+        assert!(a.flip_print);
+        let data = serde_json::to_string(&a.project()).unwrap();
+        let loaded: Project = serde_json::from_str(&data).unwrap();
+        let mut b = app();
+        b.restore_project(loaded);
+        assert_eq!(b.enc_part, enclosure::Part::Lid);
+        assert!(b.flip_print);
+        assert!(!b.other_sk.views[0].is_empty());
+    }
+
+    #[test]
+    fn mover_grupo_em_3d_preserva_furo_e_poste_e_desfaz() {
+        let mut a = app();
+        a.generate_enclosure(enclosure::Part::Base, false);
+        let l = enclosure::layout(&a.molds, &a.enc).unwrap();
+        a.place_surface_feature(ViewKind::Top, Vec2::new(15.0, -12.0), l.cav_min.y, 1.0);
+        let (v, i) = a.selected.unwrap();
+        let group = a.group_shapes(v, i);
+        assert_eq!(group.len(), 2);
+        let original = serde_json::to_string(&a.sk).unwrap();
+        a.push_undo();
+        a.move_shapes(&group, Vec3::new(5.0, 2.0, -4.0));
+        for (view, i, old) in group {
+            let new = &a.sk.view(view)[i];
+            assert!((new.center() - old.center() - Vec2::new(5.0, 4.0)).length() < 0.001);
+            assert!((new.span.unwrap().0 - old.span.unwrap().0 - 2.0).abs() < 0.001);
+        }
+        a.do_undo();
+        assert_eq!(serde_json::to_string(&a.sk).unwrap(), original);
+    }
+
+    #[test]
+    fn interface_com_caixa_e_tampa_em_todas_as_abas() {
+        let mut a = app();
+        a.generate_enclosure(enclosure::Part::Base, false);
+        a.solid = solid::build(&a.sk, BuildOpts::default());
+        a.assembly = true;
+        let ctx = egui::Context::default();
+        for tab in [Tab::Draw, Tab::Molds, Tab::Fritz, Tab::Enc, Tab::Print] {
+            a.tab = tab;
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1200.0, 800.0))),
+                    ..Default::default()
+                },
+                |ui| a.draw_ui(ui),
+            );
+            assert!(!out.shapes.is_empty());
+            out.textures_delta.clear();
+        }
+        assert!(a.assembly_solid.is_some());
+    }
+
+    #[test]
+    fn mouse_move_molde_mesmo_com_cavidade_por_cima_no_2d() {
+        let mut a = app();
+        a.generate_enclosure(enclosure::Part::Base, false);
+        a.tab = Tab::Molds;
+        a.tool = Tool::Select;
+        a.views[1] = View2D {
+            pan: Vec2::new(20.0, -12.5),
+            zoom: 5.0,
+        };
+        let rect = Rect::from_min_size(Pos2::new(10.0, 10.0), egui::vec2(400.0, 300.0));
+        let p = to_screen(rect, a.views[1], Vec2::new(20.0, -12.0));
+        let ctx = egui::Context::default();
+        let mut frame = |events| {
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(500.0, 400.0))),
+                    events,
+                    ..Default::default()
+                },
+                |ui| a.view2d(ui, ViewKind::Top, rect),
+            );
+            out.textures_delta.clear();
+        };
+        frame(vec![]);
+        frame(vec![
+            egui::Event::PointerMoved(p),
+            egui::Event::PointerButton {
+                pos: p,
+                button: PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]);
+        frame(vec![egui::Event::PointerMoved(p + egui::vec2(20.0, 0.0))]);
+        frame(vec![egui::Event::PointerMoved(p + egui::vec2(45.0, 0.0))]);
+        frame(vec![egui::Event::PointerButton {
+            pos: p + egui::vec2(45.0, 0.0),
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        assert!(a.molds[0].pos.x > 0.0);
+        a.do_undo();
+        assert_eq!(a.molds[0].pos, Vec3::ZERO);
+    }
+}

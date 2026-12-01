@@ -1,0 +1,1259 @@
+//! Gerador de caixa ao redor dos moldes + recursos (parafusos, suportes, encaixes).
+//!
+//! Tudo vira formas normais nas vistas (Base / Une / Corta), então pode ser movido,
+//! editado e exportado como qualquer outra forma. Formas geradas ficam marcadas como
+//! `auto` e são substituídas quando se gera de novo.
+//!
+//! Montagem: a caixa fica aberta em cima; a tampa fica sobre ela, com uma borda
+//! (lip) que entra na cavidade. Y é a altura.
+
+use crate::mold::{PlacedMold, view_rect};
+use crate::sketch::{Corner, Geometry, Op, Shape, ViewKind};
+use glam::{Vec2, Vec3};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Part {
+    #[default]
+    Base,
+    Lid,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum ScrewMode {
+    /// Furo piloto para parafuso autoatarraxante direto no plástico
+    SelfTap,
+    /// Furo com folga (parafuso passa livre)
+    Clearance,
+    /// Furo para inserto metálico de rosca (aquecido)
+    Insert,
+}
+
+impl ScrewMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            ScrewMode::SelfTap => "Autoatarraxante (piloto)",
+            ScrewMode::Clearance => "Passante (folga)",
+            ScrewMode::Insert => "Inserto de rosca",
+        }
+    }
+}
+
+/// Diâmetro do furo para um parafuso de diâmetro nominal `d` (mm).
+pub fn hole_diameter(mode: ScrewMode, d: f32) -> f32 {
+    match mode {
+        ScrewMode::SelfTap => (d * 0.8 * 10.0).round() / 10.0,
+        ScrewMode::Clearance => d + 0.4,
+        ScrewMode::Insert => d + 1.0,
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum SnapKind {
+    None,
+    /// Ressalto na borda da tampa que entra num rebaixo da parede
+    Bump,
+    /// Gancho flexível: língua cortada na borda da tampa com ressalto na ponta
+    Hook,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct EncParams {
+    pub wall: f32,
+    pub floor: f32,
+    pub lid: f32,
+    /// Folga lateral entre os componentes e a parede
+    pub gap: f32,
+    /// Folga acima do componente mais alto
+    pub gap_top: f32,
+    /// Altura dos suportes sob a placa
+    pub standoff_h: f32,
+    pub corner_r: f32,
+    pub lip_h: f32,
+    pub lip_w: f32,
+    /// Folga de encaixe da borda da tampa (por lado)
+    pub fit: f32,
+    pub corner_posts: bool,
+    pub screw_d: f32,
+    pub screw_mode: ScrewMode,
+    pub post_wall: f32,
+    pub pilot_depth: f32,
+    pub standoffs: bool,
+    pub cutouts: bool,
+    pub cutout_margin: f32,
+    pub snap: SnapKind,
+    pub snap_per_side: u32,
+    pub snap_w: f32,
+    pub snap_prot: f32,
+}
+
+impl Default for EncParams {
+    fn default() -> Self {
+        EncParams {
+            wall: 2.0,
+            floor: 2.0,
+            lid: 2.0,
+            gap: 2.0,
+            gap_top: 3.0,
+            standoff_h: 3.0,
+            corner_r: 3.0,
+            lip_h: 3.0,
+            lip_w: 1.2,
+            fit: 0.2,
+            corner_posts: true,
+            screw_d: 3.0,
+            screw_mode: ScrewMode::SelfTap,
+            post_wall: 1.6,
+            pilot_depth: 8.0,
+            standoffs: true,
+            cutouts: true,
+            cutout_margin: 0.2,
+            snap: SnapKind::None,
+            snap_per_side: 1,
+            snap_w: 8.0,
+            snap_prot: 0.5,
+        }
+    }
+}
+
+/// Medidas derivadas da caixa (úteis para mostrar na interface e nos testes).
+#[derive(Clone, Copy, Debug)]
+pub struct Layout {
+    pub cav_min: Vec3,
+    pub cav_max: Vec3,
+    pub out_min: Vec3,
+    pub out_max: Vec3,
+}
+
+pub fn layout(molds: &[PlacedMold], p: &EncParams) -> Result<Layout, String> {
+    if [p.wall, p.floor, p.lid, p.lip_w, p.lip_h, p.screw_d]
+        .iter()
+        .any(|v| !v.is_finite() || *v <= 0.0)
+        || [p.gap, p.gap_top, p.standoff_h, p.fit]
+            .iter()
+            .any(|v| !v.is_finite() || *v < 0.0)
+    {
+        return Err("Dimensões inválidas para a caixa.".into());
+    }
+    let mut lo = Vec3::splat(f32::MAX);
+    let mut hi = Vec3::splat(f32::MIN);
+    let mut any = false;
+    for m in molds.iter().filter(|m| m.visible) {
+        let (a, b) = m.body_box();
+        lo = lo.min(a);
+        hi = hi.max(b);
+        any = true;
+    }
+    if !any {
+        return Err("Adicione componentes (aba Moldes ou Fritzing) antes de gerar a caixa".into());
+    }
+    // Reservar espaço para os postes fora da projeção dos componentes.
+    let post_d = hole_diameter(p.screw_mode, p.screw_d).max(p.screw_d) + 2.0 * p.post_wall;
+    let gap_x = if p.corner_posts {
+        p.gap.max(post_d + p.fit)
+    } else {
+        p.gap
+    };
+    let cav_min = Vec3::new(lo.x - gap_x, lo.y - p.standoff_h, lo.z - p.gap);
+    let cav_max = Vec3::new(hi.x + gap_x, hi.y + p.gap_top, hi.z + p.gap);
+    let out_min = Vec3::new(cav_min.x - p.wall, cav_min.y - p.floor, cav_min.z - p.wall);
+    let out_max = Vec3::new(cav_max.x + p.wall, cav_max.y, cav_max.z + p.wall);
+    if (cav_max.x - cav_min.x).min(cav_max.z - cav_min.z) <= 2.0 * (p.fit + p.lip_w) {
+        return Err("A borda da tampa é grande demais para a cavidade.".into());
+    }
+    Ok(Layout {
+        cav_min,
+        cav_max,
+        out_min,
+        out_max,
+    })
+}
+
+pub struct Gen {
+    pub shapes: Vec<(ViewKind, Shape)>,
+    pub next_group: u32,
+}
+
+impl Gen {
+    fn group(&mut self) -> u32 {
+        self.next_group += 1;
+        self.next_group
+    }
+
+    fn push(
+        &mut self,
+        view: ViewKind,
+        geom: Geometry,
+        op: Op,
+        span: Option<(f32, f32)>,
+        group: u32,
+    ) {
+        let mut s = Shape::new(geom, op);
+        s.span = span;
+        s.group = group;
+        s.auto = true;
+        // Folgas de montagem já estão expressas nos parâmetros do gerador.
+        s.fit = false;
+        self.shapes.push((view, s));
+    }
+
+    /// Caixa 3D alinhada aos eixos. Escolhe a vista em que a menor dimensão vira a profundidade.
+    fn box3(&mut self, op: Op, lo: Vec3, hi: Vec3, group: u32) {
+        let d = hi - lo;
+        let axis = if d.x <= d.y && d.x <= d.z {
+            0
+        } else if d.y <= d.z {
+            1
+        } else {
+            2
+        };
+        let view = match axis {
+            0 => ViewKind::Right,
+            1 => ViewKind::Top,
+            _ => ViewKind::Front,
+        };
+        let (a, b) = view_rect(view, lo, hi);
+        self.push(
+            view,
+            Geometry::Rect {
+                min: a,
+                max: b,
+                corner: Corner::default(),
+            },
+            op,
+            Some((lo[axis], hi[axis])),
+            group,
+        );
+    }
+
+    /// Cilindro vertical (eixo Y) desenhado na vista superior.
+    fn cyl_y(&mut self, op: Op, x: f32, z: f32, d: f32, y0: f32, y1: f32, group: u32) {
+        self.push(
+            ViewKind::Top,
+            Geometry::Circle {
+                center: Vec2::new(x, -z),
+                radius: d / 2.0,
+            },
+            op,
+            Some((y0, y1)),
+            group,
+        );
+    }
+}
+
+fn rect_top(lo: Vec3, hi: Vec3, r: f32) -> Geometry {
+    let (a, b) = view_rect(ViewKind::Top, lo, hi);
+    Geometry::Rect {
+        min: a,
+        max: b,
+        corner: Corner {
+            size: r.max(0.0),
+            chamfer: false,
+        },
+    }
+}
+
+/// Posições dos postes de canto (centro, em X e Z).
+fn corner_post_centers(l: &Layout, post_d: f32) -> [(f32, f32); 4] {
+    let r = post_d / 2.0;
+    [
+        (l.cav_min.x + r, l.cav_min.z + r),
+        (l.cav_max.x - r, l.cav_min.z + r),
+        (l.cav_min.x + r, l.cav_max.z - r),
+        (l.cav_max.x - r, l.cav_max.z - r),
+    ]
+}
+
+pub fn generate(
+    molds: &[PlacedMold],
+    p: &EncParams,
+    part: Part,
+    next_group: u32,
+) -> Result<Gen, String> {
+    let l = layout(molds, p)?;
+    let mut g = Gen {
+        shapes: vec![],
+        next_group,
+    };
+    let inner_r = (p.corner_r - p.wall).max(0.0);
+    let pilot = hole_diameter(p.screw_mode, p.screw_d);
+    let clear = hole_diameter(ScrewMode::Clearance, p.screw_d);
+    let post_d = pilot.max(p.screw_d) + 2.0 * p.post_wall;
+    let (cav_bot, cav_top) = (l.cav_min.y, l.cav_max.y);
+
+    match part {
+        Part::Base => {
+            // Casca externa e cavidade (aberta em cima)
+            g.push(
+                ViewKind::Front,
+                Geometry::Rect {
+                    min: Vec2::new(l.out_min.x, l.out_min.y),
+                    max: Vec2::new(l.out_max.x, l.out_max.y),
+                    corner: Corner::default(),
+                },
+                Op::Add,
+                None,
+                0,
+            );
+            g.push(
+                ViewKind::Top,
+                rect_top(l.out_min, l.out_max, p.corner_r),
+                Op::Add,
+                None,
+                0,
+            );
+            g.push(
+                ViewKind::Top,
+                rect_top(l.cav_min, l.cav_max, inner_r),
+                Op::Cut,
+                Some((cav_bot, cav_top + 1.0)),
+                0,
+            );
+            g.shapes.last_mut().unwrap().1.pre = true; // a cavidade é cavada antes de entrarem postes e suportes
+
+            // Postes de parafuso nos cantos
+            if p.corner_posts {
+                for (x, z) in corner_post_centers(&l, post_d) {
+                    let gr = g.group();
+                    g.cyl_y(Op::Join, x, z, post_d, cav_bot - 0.01, cav_top, gr);
+                    g.cyl_y(
+                        Op::Cut,
+                        x,
+                        z,
+                        pilot,
+                        (cav_top - p.pilot_depth).max(cav_bot),
+                        cav_top + 1.0,
+                        gr,
+                    );
+                }
+            }
+
+            // Suportes sob a placa (furos de fixação) ou bordas de apoio
+            if p.standoffs {
+                for (mi, m) in molds.iter().enumerate().filter(|(_, m)| m.visible) {
+                    let (blo, bhi) = m.body_box();
+                    if blo.y - cav_bot < 0.6 {
+                        continue; // já encostado no fundo
+                    }
+                    if !m.comp.holes.is_empty() {
+                        for h in &m.comp.holes {
+                            let w = m.to_world(Vec3::new(h.x, 0.0, h.z));
+                            let nominal = (h.diameter - 0.2).max(1.5);
+                            let pil = hole_diameter(p.screw_mode, nominal);
+                            let d = (pil + 2.0 * p.post_wall).max(5.0);
+                            let gr = g.group();
+                            g.cyl_y(Op::Join, w.x, w.z, d, cav_bot - 0.01, blo.y, gr);
+                            g.cyl_y(
+                                Op::Cut,
+                                w.x,
+                                w.z,
+                                pil,
+                                blo.y - p.pilot_depth.min(blo.y - cav_bot),
+                                blo.y + 0.5,
+                                gr,
+                            );
+                        }
+                    } else if !covered_below(molds, mi) {
+                        // Duas nervuras de apoio nas bordas mais longas
+                        let (w, dpt) = (bhi.x - blo.x, bhi.z - blo.z);
+                        let t = 2.0;
+                        let gr = g.group();
+                        if w >= dpt {
+                            g.box3(
+                                Op::Join,
+                                Vec3::new(blo.x, cav_bot - 0.01, blo.z),
+                                Vec3::new(bhi.x, blo.y, blo.z + t),
+                                gr,
+                            );
+                            g.box3(
+                                Op::Join,
+                                Vec3::new(blo.x, cav_bot - 0.01, bhi.z - t),
+                                Vec3::new(bhi.x, blo.y, bhi.z),
+                                gr,
+                            );
+                        } else {
+                            g.box3(
+                                Op::Join,
+                                Vec3::new(blo.x, cav_bot - 0.01, blo.z),
+                                Vec3::new(blo.x + t, blo.y, bhi.z),
+                                gr,
+                            );
+                            g.box3(
+                                Op::Join,
+                                Vec3::new(bhi.x - t, cav_bot - 0.01, blo.z),
+                                Vec3::new(bhi.x, blo.y, bhi.z),
+                                gr,
+                            );
+                        }
+                    }
+                }
+            }
+
+            // Recortes de conectores nas paredes laterais e no fundo
+            if p.cutouts {
+                for c in cutouts(molds, &l, p) {
+                    match c.wall {
+                        Wall::Side(axis, neg) => {
+                            let (a, b) = if neg {
+                                (l.out_min[axis] - 1.0, l.cav_min[axis] + 0.5)
+                            } else {
+                                (l.cav_max[axis] - 0.5, l.out_max[axis] + 1.0)
+                            };
+                            let (mut lo, mut hi) = (c.lo, c.hi);
+                            lo[axis] = a;
+                            hi[axis] = b;
+                            let gr = g.group();
+                            g.box3(Op::Cut, lo, hi, gr);
+                        }
+                        Wall::Bottom => {
+                            let (mut lo, mut hi) = (c.lo, c.hi);
+                            lo.y = l.out_min.y - 1.0;
+                            hi.y = l.cav_min.y + 0.5;
+                            let gr = g.group();
+                            g.box3(Op::Cut, lo, hi, gr);
+                        }
+                        Wall::Top => {}
+                    }
+                }
+            }
+
+            // Rebaixos para os ressaltos/ganchos da tampa
+            if p.snap != SnapKind::None {
+                let depth = p.snap_prot + 0.4;
+                for (axis, neg, along, c) in snap_positions(&l, p) {
+                    let yc = snap_y(&l, p);
+                    let (lo, hi) = snap_box(
+                        axis,
+                        neg,
+                        along,
+                        c,
+                        yc,
+                        p.snap_w + 0.6,
+                        1.4 + 0.8,
+                        l_wall_face(&l, axis, neg),
+                        -depth,
+                        0.2,
+                    );
+                    let gr = g.group();
+                    g.box3(Op::Cut, lo, hi, gr);
+                }
+            }
+        }
+        Part::Lid => {
+            let top = cav_top;
+            // Placa da tampa
+            g.push(
+                ViewKind::Front,
+                Geometry::Rect {
+                    min: Vec2::new(l.out_min.x, top),
+                    max: Vec2::new(l.out_max.x, top + p.lid),
+                    corner: Corner::default(),
+                },
+                Op::Add,
+                None,
+                0,
+            );
+            g.push(
+                ViewKind::Top,
+                rect_top(l.out_min, l.out_max, p.corner_r),
+                Op::Add,
+                None,
+                0,
+            );
+
+            // Borda (lip): anel que entra na cavidade
+            let lip_lo = Vec3::new(l.cav_min.x + p.fit, top, l.cav_min.z + p.fit);
+            let lip_hi = Vec3::new(l.cav_max.x - p.fit, top, l.cav_max.z - p.fit);
+            let lip_r = (inner_r - p.fit).max(0.0);
+            g.push(
+                ViewKind::Top,
+                rect_top(lip_lo, lip_hi, lip_r),
+                Op::Join,
+                Some((top - p.lip_h, top + 0.01)),
+                0,
+            );
+            let in_lo = lip_lo + Vec3::new(p.lip_w, 0.0, p.lip_w);
+            let in_hi = lip_hi - Vec3::new(p.lip_w, 0.0, p.lip_w);
+            g.push(
+                ViewKind::Top,
+                rect_top(in_lo, in_hi, (lip_r - p.lip_w).max(0.0)),
+                Op::Cut,
+                Some((top - p.lip_h - 1.0, top)),
+                0,
+            );
+
+            // Furos dos parafusos e folga da borda nos postes
+            if p.corner_posts {
+                for (x, z) in corner_post_centers(&l, post_d) {
+                    let gr = g.group();
+                    g.cyl_y(Op::Cut, x, z, post_d + 0.8, top - p.lip_h - 1.0, top, gr);
+                    g.cyl_y(Op::Cut, x, z, clear, top - 0.5, top + p.lid + 1.0, gr);
+                    let head_d = p.screw_d * 1.9;
+                    let head_h = p.screw_d * 0.6;
+                    if p.lid >= head_h + 0.8 {
+                        g.cyl_y(
+                            Op::Cut,
+                            x,
+                            z,
+                            head_d,
+                            top + p.lid - head_h,
+                            top + p.lid + 1.0,
+                            gr,
+                        );
+                    }
+                }
+            }
+
+            // Recortes na tampa (conectores voltados para cima, ex.: janela do display)
+            if p.cutouts {
+                for c in cutouts(molds, &l, p) {
+                    if c.wall == Wall::Top {
+                        let (mut lo, mut hi) = (c.lo, c.hi);
+                        lo.y = top - 0.5;
+                        hi.y = top + p.lid + 1.0;
+                        let gr = g.group();
+                        g.box3(Op::Cut, lo, hi, gr);
+                    }
+                }
+            }
+
+            // Ressaltos / ganchos
+            if p.snap != SnapKind::None {
+                for (axis, neg, along, c) in snap_positions(&l, p) {
+                    let yc = snap_y(&l, p);
+                    let outer = if neg { lip_lo[axis] } else { lip_hi[axis] };
+                    let barb_h = 1.4;
+                    let gr = g.group();
+                    let (lo, hi) = snap_box(
+                        axis,
+                        neg,
+                        along,
+                        c,
+                        yc,
+                        p.snap_w,
+                        barb_h,
+                        outer,
+                        p.snap_prot,
+                        0.3,
+                    );
+                    g.box3(Op::Join, lo, hi, gr);
+                    if p.snap == SnapKind::Hook {
+                        // fendas dos dois lados do ressalto soltam uma língua flexível
+                        let sw = 0.8;
+                        for side in [-1.0f32, 1.0] {
+                            let off = p.snap_w / 2.0 + 0.5 + sw / 2.0;
+                            let (a0, a1) = (c + side * off - sw / 2.0, c + side * off + sw / 2.0);
+                            // a borda ocupa [outer, outer+lip_w] no lado negativo e [outer-lip_w, outer] no positivo
+                            let (w0, w1) = if neg {
+                                (outer - 0.3, outer + p.lip_w + 0.3)
+                            } else {
+                                (outer - p.lip_w - 0.3, outer + 0.3)
+                            };
+                            let (mut slo, mut shi) = (Vec3::ZERO, Vec3::ZERO);
+                            slo[axis] = w0;
+                            shi[axis] = w1;
+                            slo[along] = a0;
+                            shi[along] = a1;
+                            slo.y = top - p.lip_h - 1.0;
+                            shi.y = top - 1.2;
+                            let gr = g.group();
+                            g.box3(Op::Cut, slo, shi, gr);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(g)
+}
+
+#[derive(PartialEq, Clone, Copy, Debug)]
+enum Wall {
+    /// (eixo 0=x ou 2=z, lado negativo?)
+    Side(usize, bool),
+    Bottom,
+    Top,
+}
+
+struct Cutout {
+    wall: Wall,
+    lo: Vec3,
+    hi: Vec3,
+}
+
+/// Peça embaixo cobrindo a maior parte da pegada (ex.: componente sobre a PCB).
+fn covered_below(molds: &[PlacedMold], i: usize) -> bool {
+    let (alo, ahi) = molds[i].body_box();
+    let area = ((ahi.x - alo.x) * (ahi.z - alo.z)).max(1e-3);
+    molds.iter().enumerate().any(|(j, m)| {
+        if j == i || !m.visible {
+            return false;
+        }
+        let (blo, bhi) = m.body_box();
+        if (bhi.y - alo.y).abs() > 0.6 {
+            return false;
+        }
+        let ox = (ahi.x.min(bhi.x) - alo.x.max(blo.x)).max(0.0);
+        let oz = (ahi.z.min(bhi.z) - alo.z.max(blo.z)).max(0.0);
+        ox * oz > 0.5 * area
+    })
+}
+
+fn cutouts(molds: &[PlacedMold], l: &Layout, p: &EncParams) -> Vec<Cutout> {
+    let mg = Vec3::splat(p.cutout_margin);
+    let mut out = vec![];
+    for m in molds.iter().filter(|m| m.visible) {
+        for c in &m.comp.connectors {
+            let (lo, hi) = m.world_box(c.min, c.max);
+            let d = m.world_dir(c.face.dir());
+            let wall = if d.x.abs() > 0.5 {
+                Wall::Side(0, d.x < 0.0)
+            } else if d.z.abs() > 0.5 {
+                Wall::Side(2, d.z < 0.0)
+            } else if d.y > 0.0 {
+                Wall::Top
+            } else {
+                Wall::Bottom
+            };
+            out.push(Cutout {
+                wall,
+                lo: lo - mg,
+                hi: hi + mg,
+            });
+        }
+        // Peças de parede (USB, jack...) sem conectores: abertura na parede mais próxima
+        if m.comp.port && m.comp.connectors.is_empty() {
+            let (lo, hi) = m.body_box();
+            let c = (lo + hi) / 2.0;
+            let dists = [
+                (c.x - l.cav_min.x, Wall::Side(0, true)),
+                (l.cav_max.x - c.x, Wall::Side(0, false)),
+                (c.z - l.cav_min.z, Wall::Side(2, true)),
+                (l.cav_max.z - c.z, Wall::Side(2, false)),
+            ];
+            let wall = dists.iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap().1;
+            out.push(Cutout {
+                wall,
+                lo: lo - mg,
+                hi: hi + mg,
+            });
+        }
+    }
+    out
+}
+
+/// (eixo da parede, lado negativo?, eixo ao longo da parede, centro ao longo)
+fn snap_positions(l: &Layout, p: &EncParams) -> Vec<(usize, bool, usize, f32)> {
+    let (lx, lz) = (l.cav_max.x - l.cav_min.x, l.cav_max.z - l.cav_min.z);
+    // paredes paralelas ao lado mais longo
+    let (axis, along, len, start) = if lx >= lz {
+        (2, 0, lx, l.cav_min.x)
+    } else {
+        (0, 2, lz, l.cav_min.z)
+    };
+    let n = p.snap_per_side.max(1);
+    let mut out = vec![];
+    for neg in [true, false] {
+        for i in 0..n {
+            let c = start + len * (i as f32 + 1.0) / (n as f32 + 1.0);
+            out.push((axis, neg, along, c));
+        }
+    }
+    out
+}
+
+fn snap_y(l: &Layout, p: &EncParams) -> f32 {
+    match p.snap {
+        SnapKind::Hook => l.cav_max.y - p.lip_h + 0.9,
+        _ => l.cav_max.y - p.lip_h * 0.5,
+    }
+}
+
+fn l_wall_face(l: &Layout, axis: usize, neg: bool) -> f32 {
+    if neg {
+        l.cav_min[axis]
+    } else {
+        l.cav_max[axis]
+    }
+}
+
+/// Caixa junto a uma parede: `base` é a face, `dir_mm` o quanto avança para fora
+/// (positivo = para fora da cavidade, negativo = para dentro da parede) e `back` o recuo para o lado oposto.
+fn snap_box(
+    axis: usize,
+    neg: bool,
+    along: usize,
+    c: f32,
+    yc: f32,
+    w: f32,
+    h: f32,
+    base: f32,
+    dir_mm: f32,
+    back: f32,
+) -> (Vec3, Vec3) {
+    let (mut lo, mut hi) = (Vec3::ZERO, Vec3::ZERO);
+    // para fora da cavidade em direção à parede: sinal -1 no lado negativo, +1 no positivo
+    let sgn = if neg { -1.0 } else { 1.0 };
+    let (a, b) = if dir_mm >= 0.0 {
+        // ressalto na borda da tampa: sai da borda para fora
+        (base - sgn * back, base + sgn * dir_mm)
+    } else {
+        // rebaixo na parede: afunda na parede
+        (base + sgn * dir_mm.abs(), base - sgn * back)
+    };
+    lo[axis] = a.min(b);
+    hi[axis] = a.max(b);
+    lo[along] = c - w / 2.0;
+    hi[along] = c + w / 2.0;
+    lo.y = yc - h / 2.0;
+    hi.y = yc + h / 2.0;
+    (lo, hi)
+}
+
+// ------------------------------------------------------------------ recursos avulsos
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Feature {
+    /// Poste (une) com furo piloto: vista superior
+    ScrewPost,
+    /// Furo passante para parafuso: qualquer vista
+    ScrewHole,
+    /// Furo passante com rebaixo para a cabeça
+    ScrewHoleCounterbore,
+    Support,
+    Hook,
+    FitPin,
+    FitSocket,
+}
+
+impl Feature {
+    pub const ALL: [Feature; 7] = [
+        Feature::ScrewPost,
+        Feature::ScrewHole,
+        Feature::ScrewHoleCounterbore,
+        Feature::Support,
+        Feature::Hook,
+        Feature::FitPin,
+        Feature::FitSocket,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Feature::ScrewPost => "Poste de parafuso",
+            Feature::ScrewHole => "Furo de parafuso",
+            Feature::ScrewHoleCounterbore => "Furo com rebaixo (cabeça)",
+            Feature::Support => "Suporte / nervura",
+            Feature::Hook => "Gancho em L",
+            Feature::FitPin => "Pino de encaixe",
+            Feature::FitSocket => "Alojamento de encaixe",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct FeatureParams {
+    pub screw_d: f32,
+    pub mode: ScrewMode,
+    pub post_wall: f32,
+    pub post_h: f32,
+    pub pilot_depth: f32,
+    /// Y da base do poste
+    pub base_y: f32,
+    /// Face próxima na profundidade da vista (rebaixo parte dela)
+    pub near: f32,
+}
+
+/// Cria as formas do recurso no ponto (u, v) da vista.
+pub fn place_feature(
+    _view: ViewKind,
+    at: Vec2,
+    f: Feature,
+    fp: &FeatureParams,
+    group: u32,
+) -> Result<Vec<Shape>, String> {
+    let mk = |geom, op, span| {
+        let mut s = Shape::new(geom, op);
+        s.span = span;
+        s.group = group;
+        s
+    };
+    let circle = |d: f32| Geometry::Circle {
+        center: at,
+        radius: d / 2.0,
+    };
+    match f {
+        Feature::Support | Feature::Hook => {
+            let w = fp.screw_d + fp.post_wall * 2.0;
+            let t = fp.post_wall;
+            let rect = |a, b| Geometry::Rect {
+                min: at + a,
+                max: at + b,
+                corner: Corner::default(),
+            };
+            let span = Some((fp.base_y - 0.05, fp.base_y + fp.post_h));
+            let mut parts = vec![mk(
+                rect(Vec2::new(-w / 2.0, -t / 2.0), Vec2::new(w / 2.0, t / 2.0)),
+                Op::Join,
+                span,
+            )];
+            if f == Feature::Hook {
+                parts.push(mk(
+                    rect(Vec2::new(-w / 2.0, -t / 2.0), Vec2::new(w / 2.0, w / 2.0)),
+                    Op::Join,
+                    Some((fp.base_y + fp.post_h - t, fp.base_y + fp.post_h)),
+                ));
+            }
+            Ok(parts)
+        }
+        Feature::FitPin => Ok(vec![mk(
+            circle(fp.screw_d),
+            Op::Join,
+            Some((fp.base_y - 0.05, fp.base_y + fp.post_h)),
+        )]),
+        Feature::FitSocket => {
+            let mut s = mk(
+                circle(fp.screw_d + 0.4),
+                Op::Cut,
+                Some((fp.near - fp.post_h, fp.near + 0.05)),
+            );
+            s.fit = false;
+            Ok(vec![s])
+        }
+        Feature::ScrewPost => {
+            let pil = hole_diameter(fp.mode, fp.screw_d);
+            let d = pil.max(fp.screw_d) + 2.0 * fp.post_wall;
+            let top = fp.base_y + fp.post_h;
+            Ok(vec![
+                mk(circle(d), Op::Join, Some((fp.base_y - 0.05, top))),
+                mk(
+                    circle(pil),
+                    Op::Cut,
+                    Some((top - fp.pilot_depth.min(fp.post_h), top + 0.5)),
+                ),
+            ])
+        }
+        Feature::ScrewHole => Ok(vec![mk(
+            circle(hole_diameter(ScrewMode::Clearance, fp.screw_d)),
+            Op::Cut,
+            None,
+        )]),
+        Feature::ScrewHoleCounterbore => {
+            let head_h = fp.screw_d * 0.6;
+            let sign = 1.0; // face próxima é o máximo da profundidade
+            Ok(vec![
+                mk(
+                    circle(hole_diameter(ScrewMode::Clearance, fp.screw_d)),
+                    Op::Cut,
+                    None,
+                ),
+                mk(
+                    circle(fp.screw_d * 1.9),
+                    Op::Cut,
+                    Some((fp.near - sign * head_h, fp.near + 1.0)),
+                ),
+            ])
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mold::{MountHole, custom_component};
+    use crate::sketch::Sketches;
+    use crate::solid::{BuildOpts, build};
+
+    fn molds() -> Vec<PlacedMold> {
+        // placa 50×1.6×30 com 4 furos, a 10 mm do canto, e um conector USB voltado para -X
+        let mut c = custom_component("Placa", Vec3::new(50.0, 1.6, 30.0));
+        c.holes = vec![
+            MountHole {
+                x: 3.0,
+                z: 3.0,
+                diameter: 3.2,
+            },
+            MountHole {
+                x: 47.0,
+                z: 3.0,
+                diameter: 3.2,
+            },
+            MountHole {
+                x: 3.0,
+                z: 27.0,
+                diameter: 3.2,
+            },
+            MountHole {
+                x: 47.0,
+                z: 27.0,
+                diameter: 3.2,
+            },
+        ];
+        c.connectors.push(crate::mold::Connector {
+            name: "USB".into(),
+            face: crate::mold::Face::NegX,
+            min: Vec3::new(-1.0, 1.6, 10.0),
+            max: Vec3::new(5.0, 4.6, 18.0),
+        });
+        let mut m = PlacedMold::new(c);
+        m.pos = Vec3::new(10.0, 5.0, 10.0);
+        vec![m]
+    }
+
+    fn apply(g: Gen) -> Sketches {
+        let mut sk = Sketches::default();
+        for (v, s) in g.shapes {
+            sk.view_mut(v).push(s);
+        }
+        sk
+    }
+
+    #[test]
+    fn caixa_envolve_os_componentes() {
+        let ms = molds();
+        let p = EncParams::default();
+        let l = layout(&ms, &p).unwrap();
+        let sk = apply(generate(&ms, &p, Part::Base, 0).unwrap());
+        let s = build(&sk, BuildOpts::default()).expect("sólido");
+        let (lo, hi) = s.bounds();
+        assert!(
+            (lo.x - l.out_min.x).abs() < 0.01 && (hi.x - l.out_max.x).abs() < 0.01,
+            "{lo:?} {hi:?}"
+        );
+        assert!(
+            (lo.y - l.out_min.y).abs() < 0.01 && (hi.y - l.out_max.y).abs() < 0.01,
+            "{lo:?} {hi:?}"
+        );
+        assert!((lo.z - l.out_min.z).abs() < 0.01 && (hi.z - l.out_max.z).abs() < 0.01);
+        // oco: bem menos volume que o bloco cheio
+        let cheio = (hi.x - lo.x) * (hi.y - lo.y) * (hi.z - lo.z);
+        assert!(s.volume() < 0.45 * cheio, "{} vs {cheio}", s.volume());
+        // a placa (molde) cabe dentro da cavidade
+        let (blo, bhi) = ms[0].body_box();
+        assert!(
+            blo.x > l.cav_min.x
+                && bhi.x < l.cav_max.x
+                && blo.y > l.cav_min.y
+                && bhi.y < l.cav_max.y
+        );
+    }
+
+    #[test]
+    fn parede_tem_o_recorte_do_conector() {
+        let ms = molds();
+        let mut p = EncParams::default();
+        let com = build(
+            &apply(generate(&ms, &p, Part::Base, 0).unwrap()),
+            BuildOpts::default(),
+        )
+        .unwrap()
+        .volume();
+        p.cutouts = false;
+        let sem = build(
+            &apply(generate(&ms, &p, Part::Base, 0).unwrap()),
+            BuildOpts::default(),
+        )
+        .unwrap()
+        .volume();
+        // o recorte remove material da parede de -X (≈ 8,4 × 3,4 × 2 mm)
+        assert!(
+            sem - com > 30.0 && sem - com < 80.0,
+            "diferença {}",
+            sem - com
+        );
+    }
+
+    #[test]
+    fn suportes_e_postes_aparecem_como_uniao() {
+        let ms = molds();
+        let p = EncParams::default();
+        let g = generate(&ms, &p, Part::Base, 0).unwrap();
+        let joins = g.shapes.iter().filter(|(_, s)| s.op == Op::Join).count();
+        assert_eq!(joins, 4 + 4, "4 postes de canto + 4 suportes da placa");
+        assert!(g.shapes.iter().all(|(_, s)| s.auto));
+    }
+
+    #[test]
+    fn tampa_tem_borda_e_furos() {
+        let ms = molds();
+        let p = EncParams::default();
+        let l = layout(&ms, &p).unwrap();
+        let sk = apply(generate(&ms, &p, Part::Lid, 0).unwrap());
+        let s = build(&sk, BuildOpts::default()).expect("sólido da tampa");
+        let (lo, hi) = s.bounds();
+        assert!((hi.y - (l.cav_max.y + p.lid)).abs() < 0.01, "topo {}", hi.y);
+        assert!(
+            (lo.y - (l.cav_max.y - p.lip_h)).abs() < 0.01,
+            "base da borda {}",
+            lo.y
+        );
+        assert!(s.volume() > 0.0);
+    }
+
+    #[test]
+    fn encaixes_geram_formas_nas_duas_pecas() {
+        let ms = molds();
+        for kind in [SnapKind::Bump, SnapKind::Hook] {
+            let p = EncParams {
+                snap: kind,
+                snap_per_side: 2,
+                ..EncParams::default()
+            };
+            let base = generate(&ms, &p, Part::Base, 0).unwrap();
+            let lid = generate(&ms, &p, Part::Lid, 0).unwrap();
+            let sem = EncParams::default();
+            let base0 = generate(&ms, &sem, Part::Base, 0).unwrap();
+            let lid0 = generate(&ms, &sem, Part::Lid, 0).unwrap();
+            assert_eq!(base.shapes.len() - base0.shapes.len(), 4, "rebaixos");
+            let extra = lid.shapes.len() - lid0.shapes.len();
+            assert_eq!(extra, if kind == SnapKind::Hook { 4 * 3 } else { 4 });
+            assert!(build(&apply(lid), BuildOpts::default()).is_some());
+            assert!(build(&apply(base), BuildOpts::default()).is_some());
+        }
+    }
+
+    #[test]
+    fn ressalto_adiciona_na_tampa_e_rebaixo_remove_na_caixa() {
+        let ms = molds();
+        let sem = EncParams::default();
+        let com = EncParams {
+            snap: SnapKind::Bump,
+            ..EncParams::default()
+        };
+        let vol = |p: &EncParams, part| {
+            build(
+                &apply(generate(&ms, p, part, 0).unwrap()),
+                BuildOpts::default(),
+            )
+            .unwrap()
+            .volume()
+        };
+        // 2 ressaltos de 8 × 1,4 mm saindo 0,5 mm da borda (0,3 mm embutido na borda)
+        let d_lid = vol(&com, Part::Lid) - vol(&sem, Part::Lid);
+        assert!(
+            (d_lid - 2.0 * 8.0 * 1.4 * 0.5).abs() < 0.8,
+            "tampa +{d_lid}"
+        );
+        // 2 rebaixos de 8,6 × 2,2 mm, 0,9 mm fundo na parede
+        let d_base = vol(&sem, Part::Base) - vol(&com, Part::Base);
+        assert!(
+            (d_base - 2.0 * 8.6 * 2.2 * 0.9).abs() < 2.0,
+            "caixa -{d_base}"
+        );
+    }
+
+    #[test]
+    fn gancho_corta_fendas_que_removem_material_da_borda() {
+        let ms = molds();
+        let bump = EncParams {
+            snap: SnapKind::Bump,
+            ..EncParams::default()
+        };
+        let hook = EncParams {
+            snap: SnapKind::Hook,
+            ..EncParams::default()
+        };
+        let vol = |p: &EncParams| {
+            build(
+                &apply(generate(&ms, p, Part::Lid, 0).unwrap()),
+                BuildOpts::default(),
+            )
+            .unwrap()
+            .volume()
+        };
+        // as fendas (2 por gancho, 0,8 mm de largura) tiram material da borda
+        assert!(
+            vol(&hook) < vol(&bump) - 3.0,
+            "gancho {} vs ressalto {}",
+            vol(&hook),
+            vol(&bump)
+        );
+    }
+
+    #[test]
+    fn sem_componentes_da_erro() {
+        assert!(generate(&[], &EncParams::default(), Part::Base, 0).is_err());
+    }
+
+    #[test]
+    fn diametros_de_furo_por_modo() {
+        assert_eq!(hole_diameter(ScrewMode::SelfTap, 3.0), 2.4);
+        assert_eq!(hole_diameter(ScrewMode::Clearance, 3.0), 3.4);
+        assert_eq!(hole_diameter(ScrewMode::Insert, 3.0), 4.0);
+    }
+
+    #[test]
+    fn recursos_avulsos() {
+        let fp = FeatureParams {
+            screw_d: 3.0,
+            mode: ScrewMode::SelfTap,
+            post_wall: 1.6,
+            post_h: 6.0,
+            pilot_depth: 5.0,
+            base_y: 0.0,
+            near: 10.0,
+        };
+        let post = place_feature(
+            ViewKind::Top,
+            Vec2::new(5.0, -5.0),
+            Feature::ScrewPost,
+            &fp,
+            7,
+        )
+        .unwrap();
+        assert_eq!(post.len(), 2);
+        assert!(post.iter().all(|s| s.group == 7));
+        assert!(place_feature(ViewKind::Front, Vec2::ZERO, Feature::ScrewPost, &fp, 1).is_ok());
+        let cb = place_feature(
+            ViewKind::Front,
+            Vec2::ZERO,
+            Feature::ScrewHoleCounterbore,
+            &fp,
+            1,
+        )
+        .unwrap();
+        assert_eq!(cb.len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod tests_postes {
+    use super::*;
+    use crate::sketch::Sketches;
+    use crate::solid::{BuildOpts, build};
+
+    #[test]
+    fn postes_de_canto_acrescentam_volume() {
+        let mut c = crate::mold::custom_component("Placa", Vec3::new(50.0, 1.6, 30.0));
+        c.holes = vec![];
+        let mut m = PlacedMold::new(c);
+        m.pos = Vec3::new(0.0, 5.0, 0.0);
+        let ms = vec![m];
+        let vol = |p: &EncParams| {
+            let g = generate(&ms, p, Part::Base, 0).unwrap();
+            let mut sk = Sketches::default();
+            for (v, s) in g.shapes {
+                sk.view_mut(v).push(s);
+            }
+            build(&sk, BuildOpts::default()).unwrap().volume()
+        };
+        let sem = vol(&EncParams {
+            corner_posts: false,
+            standoffs: false,
+            ..EncParams::default()
+        });
+        let com = vol(&EncParams {
+            corner_posts: true,
+            standoffs: false,
+            ..EncParams::default()
+        });
+        let p = EncParams::default();
+        let l = layout(&ms, &p).unwrap();
+        let pilot = hole_diameter(p.screw_mode, p.screw_d);
+        let post_d = pilot.max(p.screw_d) + 2.0 * p.post_wall;
+        let h = l.cav_max.y - l.cav_min.y;
+        // 4 postes cheios menos o furo piloto, descontando o que já é parede/canto arredondado
+        let esperado = 4.0
+            * (std::f32::consts::PI * (post_d / 2.0).powi(2) * h
+                - std::f32::consts::PI * (pilot / 2.0).powi(2) * p.pilot_depth);
+        eprintln!("sem {sem} com {com} esperado≈{esperado} (post_d {post_d}, h {h})");
+        assert!(
+            com - sem > 0.5 * esperado,
+            "postes não aparecem: +{}",
+            com - sem
+        );
+    }
+
+    #[test]
+    fn suportes_da_placa_acrescentam_volume() {
+        use crate::mold::MountHole;
+        let mut c = crate::mold::custom_component("Placa", Vec3::new(50.0, 1.6, 30.0));
+        c.holes = vec![
+            MountHole {
+                x: 3.0,
+                z: 3.0,
+                diameter: 3.2,
+            },
+            MountHole {
+                x: 47.0,
+                z: 3.0,
+                diameter: 3.2,
+            },
+            MountHole {
+                x: 3.0,
+                z: 27.0,
+                diameter: 3.2,
+            },
+            MountHole {
+                x: 47.0,
+                z: 27.0,
+                diameter: 3.2,
+            },
+        ];
+        let mut m = PlacedMold::new(c);
+        m.pos = Vec3::new(0.0, 5.0, 0.0);
+        let ms = vec![m];
+        let vol = |standoffs| {
+            let p = EncParams {
+                corner_posts: false,
+                standoffs,
+                ..EncParams::default()
+            };
+            let g = generate(&ms, &p, Part::Base, 0).unwrap();
+            let mut sk = Sketches::default();
+            for (v, s) in g.shapes {
+                sk.view_mut(v).push(s);
+            }
+            build(&sk, BuildOpts::default()).unwrap().volume()
+        };
+        let (sem, com) = (vol(false), vol(true));
+        // 4 suportes: Ø = 2,4 piloto + 2×1,6 = 5,6 (mín. 5), altura 3 mm até a placa, furo piloto de 3 mm
+        let esperado = 4.0
+            * (std::f32::consts::PI * (5.6f32 / 2.0).powi(2) * 3.0
+                - std::f32::consts::PI * (2.4f32 / 2.0).powi(2) * 3.0);
+        assert!(
+            (com - sem - esperado).abs() < 0.25 * esperado,
+            "+{} esperado≈{esperado}",
+            com - sem
+        );
+    }
+
+    #[test]
+    fn montagem_sem_interferencia_e_malhas_fechadas() {
+        use manifold3d::Manifold;
+        let c = crate::mold::custom_component("Placa", Vec3::new(50.0, 12.0, 30.0));
+        let molds = vec![PlacedMold::new(c)];
+        for snap in [SnapKind::None, SnapKind::Bump, SnapKind::Hook] {
+            let p = EncParams {
+                snap,
+                ..Default::default()
+            };
+            let make = |part| {
+                let generated = generate(&molds, &p, part, 0).unwrap();
+                let mut sk = Sketches::default();
+                for (v, s) in generated.shapes {
+                    sk.view_mut(v).push(s);
+                }
+                let solid = build(&sk, BuildOpts::default()).unwrap();
+                let vertices: Vec<f32> = solid.verts.iter().flat_map(|v| v.to_array()).collect();
+                let indices: Vec<u32> = solid.tris.iter().flatten().copied().collect();
+                // O importador Manifold rejeita malhas abertas e orientações inconsistentes.
+                Manifold::from_mesh_f32(&vertices, 3, &indices).unwrap()
+            };
+            let base = make(Part::Base);
+            let lid = make(Part::Lid);
+            assert!(
+                base.intersection(&lid).volume().abs() < 0.01,
+                "Interferência na tampa: {snap:?}"
+            );
+            let board = Manifold::cube(50.0, 12.0, 30.0, false);
+            assert!(
+                base.intersection(&board).volume().abs() < 0.01,
+                "Postes invadem a placa: {snap:?}"
+            );
+            assert!(
+                lid.intersection(&board).volume().abs() < 0.01,
+                "Tampa invade a placa: {snap:?}"
+            );
+        }
+    }
+}

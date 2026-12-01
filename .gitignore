@@ -1,0 +1,15 @@
+/target
+
+# Saídas do concatena.sh
+combinado.txt
+combinado.*
+combinado_*
+combinado-*
+estrutura.txt
+estrutura_dirs.txt
+estrutura.json
+estrutura*.pdf
+estrutura*.png
+estrutura*.jpg
+estrutura*.zip
+estrutura*.xz

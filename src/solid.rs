@@ -1,0 +1,458 @@
+//! Monta o sólido 3D a partir das vistas.
+//!
+//! 1. Base  = interseção das extrusões das formas "Base" de cada vista.
+//! 2. Cavidades prévias são removidas antes das uniões.
+//! 3. Une   = formas "Une" (cada uma num trecho de profundidade) somadas ao sólido.
+//! 4. Corta = demais formas subtraídas (atravessando tudo, ou só no trecho dado).
+//!
+//! Eixos que nenhuma vista com "Base" restringe ficam com espessura padrão.
+
+use crate::sketch::{Op, Shape, Sketches, ViewKind};
+use glam::Vec3;
+use manifold3d::{CrossSection, JoinType, Manifold};
+use std::collections::HashMap;
+
+const BIG: f64 = 5000.0;
+/// Espessura padrão (mm) para eixos que nenhuma vista restringe.
+pub const DEFAULT_SPAN: f64 = 20.0;
+
+#[derive(Clone, Copy)]
+pub struct BuildOpts {
+    /// Folga por lado aplicada às formas "Corta" com `fit` (mm). 0 = nominal.
+    pub clearance: f32,
+    /// Fator de escala (compensação de encolhimento). 1 = nominal.
+    pub scale: f32,
+    /// Vira a peça 180° (em torno de X) e a apoia no plano Y=0: para imprimir tampas
+    /// modeladas na posição de montagem com o lado plano para baixo.
+    pub flip: bool,
+}
+
+impl Default for BuildOpts {
+    fn default() -> Self {
+        BuildOpts {
+            clearance: 0.0,
+            scale: 1.0,
+            flip: false,
+        }
+    }
+}
+
+pub struct Solid {
+    pub verts: Vec<Vec3>,
+    pub tris: Vec<[u32; 3]>,
+    /// Arestas de vinco (ângulo entre faces > 30°), para realçar no desenho
+    pub edges: Vec<[u32; 2]>,
+}
+
+fn shape_section(s: &Shape, grow: f32) -> CrossSection {
+    let pts: Vec<[f64; 2]> = s
+        .outline()
+        .iter()
+        .map(|p| [p.x as f64, p.y as f64])
+        .collect();
+    let cs = CrossSection::from_polygons(&[pts]);
+    if grow > 0.0 {
+        cs.offset(grow as f64, JoinType::Round, 2.0, 24)
+    } else {
+        cs
+    }
+}
+
+fn union_all(list: impl Iterator<Item = CrossSection>) -> Option<CrossSection> {
+    list.reduce(|a, b| a.union(&b))
+}
+
+/// Extrusão entre `lo` e `hi` no eixo de profundidade da vista, já no espaço do modelo.
+fn prism(cs: &CrossSection, view: ViewKind, lo: f64, hi: f64) -> Manifold {
+    let m = cs.extrude(hi - lo);
+    match view {
+        // (u,v,w) -> (x,y,z)
+        ViewKind::Front => m.translate(0.0, 0.0, lo),
+        // v = -z ; rotação -90° em X leva (u,v,w) -> (u, w, -v)
+        ViewKind::Top => m.rotate(-90.0, 0.0, 0.0).translate(0.0, lo, 0.0),
+        // u = -z ; rotação 90° em Y leva (u,v,w) -> (w, v, -u)
+        ViewKind::Right => m.rotate(0.0, 90.0, 0.0).translate(lo, 0.0, 0.0),
+    }
+}
+
+fn apply_cuts(mut solid: Manifold, sk: &Sketches, opts: BuildOpts, pre: bool) -> Manifold {
+    for k in ViewKind::ALL {
+        let grow = |s: &Shape| if s.fit { opts.clearance } else { 0.0 };
+        let is_cut = |s: &&Shape| s.op == Op::Cut && s.pre == pre && s.is_valid();
+        // Atravessando tudo: junta numa extrusão só
+        let through = sk
+            .view(k)
+            .iter()
+            .filter(is_cut)
+            .filter(|s| s.span.is_none());
+        if let Some(cs) = union_all(through.map(|s| shape_section(s, grow(s)))) {
+            solid = solid.difference(&prism(&cs, k, -BIG, BIG));
+        }
+        for s in sk
+            .view(k)
+            .iter()
+            .filter(is_cut)
+            .filter(|s| s.span.is_some())
+        {
+            let (lo, hi) = span_of(s);
+            if hi - lo > 1e-4 {
+                solid = solid.difference(&prism(&shape_section(s, grow(s)), k, lo, hi));
+            }
+        }
+    }
+    solid
+}
+
+fn span_of(s: &Shape) -> (f64, f64) {
+    let (a, b) = s.span.unwrap_or((0.0, 10.0));
+    (a.min(b) as f64, a.max(b) as f64)
+}
+
+pub fn build(sk: &Sketches, opts: BuildOpts) -> Option<Solid> {
+    let mut solid: Option<Manifold> = None;
+    let mut constrained = [false; 3]; // x, y, z
+
+    for k in ViewKind::ALL {
+        let adds = sk
+            .view(k)
+            .iter()
+            .filter(|s| s.op == Op::Add && s.is_valid());
+        let Some(cs) = union_all(adds.map(|s| shape_section(s, 0.0))) else {
+            continue;
+        };
+        let p = prism(&cs, k, -BIG, BIG);
+        solid = Some(match solid {
+            None => p,
+            Some(s) => s.intersection(&p),
+        });
+        let axes = match k {
+            ViewKind::Front => [0, 1],
+            ViewKind::Top => [0, 2],
+            ViewKind::Right => [2, 1],
+        };
+        for a in axes {
+            constrained[a] = true;
+        }
+    }
+
+    let mut solid = solid?;
+
+    for (a, c) in constrained.iter().enumerate() {
+        if !*c {
+            let mut d = [2.0 * BIG; 3];
+            let mut o = [-BIG; 3];
+            d[a] = DEFAULT_SPAN;
+            o[a] = 0.0;
+            let slab = Manifold::cube(d[0], d[1], d[2], false).translate(o[0], o[1], o[2]);
+            solid = solid.intersection(&slab);
+        }
+    }
+
+    // Cortes "prévios" (cavidade), depois uniões (postes, suportes), depois os demais cortes
+    solid = apply_cuts(solid, sk, opts, true);
+
+    for k in ViewKind::ALL {
+        for s in sk
+            .view(k)
+            .iter()
+            .filter(|s| s.op == Op::Join && s.is_valid())
+        {
+            let (lo, hi) = span_of(s);
+            if hi - lo > 1e-4 {
+                solid = solid.union(&prism(&shape_section(s, 0.0), k, lo, hi));
+            }
+        }
+    }
+
+    solid = apply_cuts(solid, sk, opts, false);
+
+    if (opts.scale - 1.0).abs() > 1e-6 {
+        let f = opts.scale as f64;
+        solid = solid.scale(f, f, f);
+    }
+
+    if opts.flip {
+        solid = solid.rotate(180.0, 0.0, 0.0);
+        if let Some(bb) = solid.bounding_box() {
+            solid = solid.translate(0.0, -bb.min()[1], 0.0);
+        }
+    }
+
+    if solid.is_empty() {
+        return None;
+    }
+    let (props, n_props, idx) = solid.to_mesh_f32();
+    let verts: Vec<Vec3> = props
+        .chunks(n_props)
+        .map(|c| Vec3::new(c[0], c[1], c[2]))
+        .collect();
+    let tris: Vec<[u32; 3]> = idx.chunks(3).map(|t| [t[0], t[1], t[2]]).collect();
+    let edges = crease_edges(&verts, &tris);
+    Some(Solid { verts, tris, edges })
+}
+
+fn crease_edges(verts: &[Vec3], tris: &[[u32; 3]]) -> Vec<[u32; 2]> {
+    let mut map: HashMap<(u32, u32), Vec<Vec3>> = HashMap::new();
+    for t in tris {
+        let [a, b, c] = t.map(|i| verts[i as usize]);
+        let n = (b - a).cross(c - a).normalize_or_zero();
+        for (i, j) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            map.entry((i.min(j), i.max(j))).or_default().push(n);
+        }
+    }
+    let cos = 30f32.to_radians().cos();
+    map.into_iter()
+        .filter(|(_, ns)| ns.len() == 2 && ns[0].dot(ns[1]) < cos)
+        .map(|((a, b), _)| [a, b])
+        .collect()
+}
+
+impl Solid {
+    pub fn bounds(&self) -> (Vec3, Vec3) {
+        let mut lo = Vec3::splat(f32::MAX);
+        let mut hi = Vec3::splat(f32::MIN);
+        for v in &self.verts {
+            lo = lo.min(*v);
+            hi = hi.max(*v);
+        }
+        (lo, hi)
+    }
+
+    pub fn volume(&self) -> f32 {
+        self.tris
+            .iter()
+            .map(|t| {
+                let [a, b, c] = t.map(|i| self.verts[i as usize]);
+                a.dot(b.cross(c)) / 6.0
+            })
+            .sum()
+    }
+
+    /// Modelo (Y para cima) -> Bambu/STL (Z para cima): (x, y, z) -> (x, -z, y).
+    pub fn stl_vertices(&self) -> Vec<Vec3> {
+        self.verts
+            .iter()
+            .map(|v| Vec3::new(v.x, -v.z, v.y))
+            .collect()
+    }
+
+    /// STL binário em mm.
+    pub fn to_stl(&self) -> Vec<u8> {
+        let vs = self.stl_vertices();
+        let mut out = vec![0u8; 80];
+        out.extend_from_slice(&(self.tris.len() as u32).to_le_bytes());
+        for t in &self.tris {
+            let [a, b, c] = t.map(|i| vs[i as usize]);
+            let n = (b - a).cross(c - a).normalize_or_zero();
+            for v in [n, a, b, c] {
+                for f in v.to_array() {
+                    out.extend_from_slice(&f.to_le_bytes());
+                }
+            }
+            out.extend_from_slice(&[0, 0]);
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sketch::{Corner, Geometry};
+    use glam::Vec2;
+
+    fn rect(x0: f32, y0: f32, x1: f32, y1: f32, op: Op) -> Shape {
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(x0, y0),
+                max: Vec2::new(x1, y1),
+                corner: Corner::default(),
+            },
+            op,
+        )
+    }
+
+    fn assert_bounds(s: &Solid, lo: [f32; 3], hi: [f32; 3]) {
+        let (l, h) = s.bounds();
+        for i in 0..3 {
+            assert!(
+                (l[i] - lo[i]).abs() < 1e-3 && (h[i] - hi[i]).abs() < 1e-3,
+                "{l:?} {h:?} esperado {lo:?} {hi:?}"
+            );
+        }
+    }
+
+    fn caixa() -> Sketches {
+        let mut sk = Sketches::default();
+        sk.view_mut(ViewKind::Front)
+            .push(rect(0., 0., 40., 20., Op::Add));
+        sk.view_mut(ViewKind::Top)
+            .push(rect(0., -30., 40., 0., Op::Add));
+        sk
+    }
+
+    #[test]
+    fn tres_vistas_formam_caixa() {
+        let mut sk = Sketches::default();
+        sk.view_mut(ViewKind::Front)
+            .push(rect(0., 0., 40., 20., Op::Add));
+        sk.view_mut(ViewKind::Top)
+            .push(rect(0., -30., 40., 0., Op::Add));
+        sk.view_mut(ViewKind::Right)
+            .push(rect(-30., 0., 0., 20., Op::Add));
+        let s = build(&sk, BuildOpts::default()).unwrap();
+        assert_bounds(&s, [0., 0., 0.], [40., 20., 30.]);
+    }
+
+    #[test]
+    fn so_frontal_usa_espessura_padrao() {
+        let mut sk = Sketches::default();
+        sk.view_mut(ViewKind::Front)
+            .push(rect(0., 0., 10., 10., Op::Add));
+        let s = build(&sk, BuildOpts::default()).unwrap();
+        assert_bounds(&s, [0., 0., 0.], [10., 10., DEFAULT_SPAN as f32]);
+    }
+
+    #[test]
+    fn furo_atravessa() {
+        let mut sk = caixa();
+        sk.view_mut(ViewKind::Front)
+            .push(rect(15., 5., 25., 15., Op::Cut));
+        let s = build(&sk, BuildOpts::default()).unwrap();
+        assert!(
+            (s.volume() - (40. * 20. * 30. - 10. * 10. * 30.)).abs() < 1.0,
+            "volume {}",
+            s.volume()
+        );
+    }
+
+    #[test]
+    fn furo_cego_so_remove_o_trecho() {
+        let mut sk = caixa();
+        let mut c = rect(15., 5., 25., 15., Op::Cut);
+        c.span = Some((25.0, 30.0)); // z 25..30 (face frontal)
+        sk.view_mut(ViewKind::Front).push(c);
+        let s = build(&sk, BuildOpts::default()).unwrap();
+        assert!(
+            (s.volume() - (40. * 20. * 30. - 10. * 10. * 5.)).abs() < 1.0,
+            "volume {}",
+            s.volume()
+        );
+    }
+
+    #[test]
+    fn une_adiciona_pino_fora_da_base() {
+        let mut sk = caixa();
+        let mut j = rect(0., 20., 5., 25., Op::Join); // vista frontal: acima da caixa
+        j.span = Some((0.0, 5.0));
+        sk.view_mut(ViewKind::Front).push(j);
+        let s = build(&sk, BuildOpts::default()).unwrap();
+        assert!(
+            (s.volume() - (40. * 20. * 30. + 5. * 5. * 5.)).abs() < 1.0,
+            "volume {}",
+            s.volume()
+        );
+    }
+
+    #[test]
+    fn folga_aumenta_o_furo_e_escala_aumenta_a_peca() {
+        let mut sk = caixa();
+        sk.view_mut(ViewKind::Front)
+            .push(rect(15., 5., 25., 15., Op::Cut));
+        let nominal = build(&sk, BuildOpts::default()).unwrap().volume();
+        let folga = build(
+            &sk,
+            BuildOpts {
+                clearance: 0.2,
+                scale: 1.0,
+                flip: false,
+            },
+        )
+        .unwrap()
+        .volume();
+        assert!(folga < nominal - 1.0);
+        let grande = build(
+            &sk,
+            BuildOpts {
+                clearance: 0.0,
+                scale: 1.01,
+                flip: false,
+            },
+        )
+        .unwrap();
+        let (_, h) = grande.bounds();
+        assert!((h.x - 40.4).abs() < 1e-2, "{}", h.x);
+    }
+
+    #[test]
+    fn virar_apoia_a_peca_no_plano_zero_com_o_mesmo_volume() {
+        let mut sk = caixa();
+        let mut j = rect(0., 20., 5., 25., Op::Join);
+        j.span = Some((0.0, 5.0));
+        sk.view_mut(ViewKind::Front).push(j); // saliência no topo
+        let normal = build(&sk, BuildOpts::default()).unwrap();
+        let virada = build(
+            &sk,
+            BuildOpts {
+                flip: true,
+                ..BuildOpts::default()
+            },
+        )
+        .unwrap();
+        let (lo, hi) = virada.bounds();
+        assert!(lo.y.abs() < 1e-3, "base em y={}", lo.y);
+        let (nlo, nhi) = normal.bounds();
+        assert!(((hi.y - lo.y) - (nhi.y - nlo.y)).abs() < 1e-3);
+        assert!((virada.volume() - normal.volume()).abs() < 0.5);
+        // a saliência (5×5×5) que estava em cima agora está embaixo-esquerda: o centro de massa desce
+        let cy = |s: &Solid| s.verts.iter().map(|v| v.y).sum::<f32>() / s.verts.len() as f32;
+        assert!(cy(&virada) != cy(&normal));
+    }
+
+    #[test]
+    fn arestas_de_vinco_da_caixa() {
+        let s = build(&caixa(), BuildOpts::default()).unwrap();
+        assert_eq!(s.edges.len(), 12);
+    }
+}
+
+#[cfg(test)]
+mod tests_join_top {
+    use super::*;
+    use crate::sketch::{Corner, Geometry};
+    use glam::Vec2;
+
+    #[test]
+    fn une_na_vista_superior_aparece_nos_limites() {
+        let mut sk = Sketches::default();
+        sk.view_mut(ViewKind::Front).push(Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(0., 0.),
+                max: Vec2::new(60., 30.),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        ));
+        sk.view_mut(ViewKind::Top).push(Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(0., -40.),
+                max: Vec2::new(60., 0.),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        ));
+        let mut pino = Shape::new(
+            Geometry::Circle {
+                center: Vec2::new(-20., -20.),
+                radius: 4.0,
+            },
+            Op::Join,
+        );
+        pino.span = Some((0.0, 12.0));
+        sk.view_mut(ViewKind::Top).push(pino);
+        let s = build(&sk, BuildOpts::default()).unwrap();
+        let (lo, hi) = s.bounds();
+        eprintln!("bounds {lo:?} {hi:?} vol {}", s.volume());
+        assert!(lo.x < -23.0, "pino ausente: {lo:?}");
+    }
+}

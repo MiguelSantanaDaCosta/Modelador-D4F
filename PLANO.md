@@ -1,0 +1,74 @@
+# Modelador 3D para caixas e suportes IoT (impressão Bambu)
+
+## Objetivo
+Uso pessoal. Desenhar peças em 2D (como CAD) e ver o 3D se montar sozinho. Exportar para o Bambu Studio.
+
+## Interface
+- 4 painéis: Frontal, Superior, Lateral (2D) + 3D.
+- Interface mista: formas prontas (Tinkercad) + desenho linha a linha com cotas digitadas (AutoCAD).
+- Unidade: mm. Snap em grade e em pontos.
+
+## Modelo de dados
+- Cada forma 2D (retângulo, círculo, polígono/linha) pertence a uma vista e tem modo **soma** ou **corta**.
+- 3D = interseção das extrusões das vistas, com soma/corta aplicados por booleana em malha (não voxels).
+- Edição estilo CAD: furos, ângulos, circunferências, chanfro/raio ("dobras"), mover/copiar/espelhar.
+
+## Componentes-molde (referência)
+- Importar placas (ESP32, Arduino, sensores, displays) como **moldes**: aparecem translúcidos nas vistas e no 3D.
+- Servem só para dimensionar; não entram no export.
+- Biblioteca de moldes em arquivos simples (nome, dimensões, furos, conectores) + import STL/STEP depois.
+
+## Tolerâncias por impressora/material
+- Perfil: modelo Bambu (A1, P1S, X1C...), bico (0.2/0.4/0.6), material (PLA, PETG, ABS, ASA...).
+- Perfil define folga para encaixes/furos, espessura mínima de parede, compensação de furo.
+- Aplicado na exportação, sem alterar o desenho nominal.
+
+## Exportação
+- STL e 3MF em mm, malha fechada (watertight).
+
+## Etapas
+1. Base: 3 vistas 2D + 3D, formas básicas, snap, interseção, export STL.
+2. Soma/corta, edição CAD (cotas, raio, chanfro, mover/copiar).
+3. Moldes de componentes (biblioteca + import).
+4. Perfis de impressora/material e tolerâncias.
+5. Gerador de caixa com tampa, furos de parafuso e recortes de conector.
+6. Export 3MF, desfazer/refazer, salvar projeto.
+
+## Status
+- [x] Etapa 1: 3 vistas 2D + 3D, snap, interseção, export STL
+- [x] Etapa 2: Base/Une/Corta, furo cego, raio/chanfro, copiar (matriz), espelhar, desfazer/refazer
+- [x] Etapa 3: moldes (biblioteca interna, componente em branco, import STL, recorte a partir de conector)
+- [x] Etapa 4: perfis Bambu (impressora/bico/material), folga nos cortes, compensação de encolhimento, checagem de mesa
+- [x] Export 3MF, salvar/abrir projeto (.json), renderizador 3D com z-buffer
+- [x] Gerador de caixa e tampa separadas, postes, recortes e borda de encaixe
+- [x] Furos de montagem dos moldes -> postes/furos automáticos
+- [x] Biblioteca Fritzing pesquisável, pacotes .fzpz persistentes e projetos .fzz
+- [x] Redes elétricas de referência nas vistas 2D e 3D
+- [x] Arrastar componentes/recursos da biblioteca e colocar em faces 3D
+- [x] Grupos de recursos: mover, copiar, espelhar, excluir e desfazer/refazer
+- [x] Montagem com tampa translúcida e separação ajustável
+- [x] Prévia de aparência, esquema elétrico, ícone e pegada PCB na escolha
+- [x] Janela ampliada de prévia com navegação entre as vistas da peça
+- [x] Painel em três passos (Componentes → Caixa → Imprimir) e estado vazio no 3D
+- [ ] Análise de espessura mínima de parede
+
+## Precisão e limites da importação
+- O Fritzing descreve footprints 2D. A pegada extraída pode incluir pads e
+  silkscreen; não é uma medida garantida da carcaça do componente.
+- Alturas são estimadas por categoria e ficam identificadas na interface.
+- As prévias vêm dos SVGs do Fritzing. Quando a fonte original não está
+  instalada, a interface usa uma fonte substituta; detalhes tipográficos podem
+  variar em relação ao Fritzing.
+- Protoboards aparecem na biblioteca e nas prévias, mas não viram moldes
+  físicos ao importar um `.fzz`; suas ligações continuam no grafo elétrico.
+- Referências 3D do Fritzing são volumes simplificados. STL permite usar
+  geometria detalhada como molde.
+- A montagem usa o posicionamento da vista PCB; a placa gerada usa o retângulo
+  de dimensões informado no projeto. Contornos arbitrários de PCB ainda não
+  são reproduzidos.
+- Redes elétricas preservam terminais conectados e barramentos declarados.
+  Linhas indicam conectividade lógica, não o trajeto físico de fios.
+- Ao regenerar, formas automáticas da peça ativa são substituídas.
+  Formas manuais e a outra peça são armazenadas separadamente.
+- A montagem e os encaixes são verificados geometricamente; resistência e
+  flexibilidade dependem do material e das medidas escolhidas.

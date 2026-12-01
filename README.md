@@ -1,0 +1,122 @@
+# Modelador 3D para IoT
+
+Aplicativo Rust local para desenhar caixas e suportes em mm, usando três vistas
+2D e uma vista 3D sincronizada.
+
+## Executar
+
+```sh
+cd ~/Projetos/rust/modelador3d
+cargo run --release
+```
+
+Se a compilação do Manifold tentar baixar o GitHub por SSH devido à configuração
+local do Git, use `GIT_CONFIG_GLOBAL=/dev/null cargo run --release` nessa execução.
+A dependência nativa requer CMake e compilador C++.
+
+## Fluxo rápido: projeto Fritzing → caixa
+
+O painel segue três passos: **1 Componentes → 2 Caixa → 3 Imprimir**.
+
+1. Abra **1 Componentes**, aguarde a indexação e informe o caminho de um `.fzz`
+   (ou arraste o arquivo para a janela). Marque **Gerar a caixa ao redor
+   automaticamente** e importe.
+3. Pesquise peças para ver **Aparência** e **Esquema elétrico** antes de
+   adicionar. Clique numa prévia para ampliar e navegar entre as vistas da peça.
+4. Em **Moldes**, confira as dimensões e alturas dos componentes.
+5. Em **2 Caixa**, ajuste paredes, folgas, suportes, parafusos e encaixes.
+6. Ative **Ver caixa e tampa montadas** para conferir a montagem. A separação
+   pode ficar em zero ou abrir a tampa para inspeção.
+7. **Gerar caixa** / **Gerar tampa** escolhem a peça ativa. Em **3 Imprimir**,
+   exporte cada peça para STL ou 3MF com nomes diferentes. A tampa é virada para
+   imprimir com o lado plano na mesa.
+
+A biblioteca preparada neste computador fica em
+`~/.local/share/modelador3d/fritzing-parts`.
+Exemplos ficam em `~/.local/share/modelador3d/exemplos/sketches/core/`.
+É possível indexar outra pasta do `fritzing-parts` pela interface. Pacotes
+`.fzpz` importados são guardados em `packages/` dessa pasta.
+
+As prévias usam os SVGs `breadboard/`, `schematic/`, `icon/` e `pcb/` da
+biblioteca. Se a pasta tiver só os SVGs de PCB, a interface mostra a pegada como
+alternativa e avisa que não há imagem de aparência ou esquema.
+
+## Escolher componentes
+
+- A busca aceita nome, tag, família e pacote. O primeiro resultado já aparece
+  com prévia; clique em outro para comparar.
+- **Adicionar ao projeto** usa a altura informada no campo **Altura**. O valor
+  começa estimado e fica marcado como tal até você conferir a peça física.
+- Arraste a linha do resultado ou o texto “Arraste para uma vista” para qualquer
+  vista 2D ou para uma face 3D. A peça entra centrada no ponto onde foi solta.
+- Também é possível arrastar um `.fzz` para a janela para importar o projeto e
+  um `.fzpz` para acrescentar a peça à biblioteca.
+- **Moldes** oferece componentes prontos, um componente em branco e importação
+  de STL. O texto “Arraste o componente” coloca o item escolhido na biblioteca.
+- Selecione **Selecionar / mover** para reposicionar.
+- Nas abas **Moldes** e **Fritzing**, a seleção prioriza componentes mesmo dentro
+  da caixa. No 3D, eles se movem no plano horizontal; as alturas são editáveis
+  pelo painel e nas vistas frontal/lateral.
+
+## Recursos mecânicos
+
+Na aba **Caixa**, escolha parafuso em mm (M2, M2.5, M3, M4 ou diâmetro livre),
+tipo de furo e dimensões. Há postes, furos passantes, rebaixos de cabeça,
+nervuras, ganchos em L, pinos e alojamentos de encaixe.
+
+Arraste o recurso para uma vista ou ative **Colocar com o mouse**. No 3D,
+a face clicada define a orientação/profundidade. No 2D, use as cotas do painel.
+Um poste e seu furo formam um grupo: mover, copiar, espelhar e excluir preservam
+o conjunto. A opção “Gancho flexível” do gerador cria fendas na borda da tampa
+e rebaixos correspondentes na caixa.
+
+Ao **regenerar**, as formas automáticas são recalculadas. Para ajustes manuais
+dessas formas, desative a atualização automática; cópias são formas manuais.
+
+## Controles
+
+- 2D: arrastar desenha/move; botão direito ou meio desloca; roda faz zoom.
+- 3D: arrastar em espaço livre orbita; Shift+arrastar ou botão direito desloca.
+  Com **Selecionar**, arrastar um componente ou grupo o move.
+- Prévia de componente: clique na imagem para abrir a janela ampliada; use as
+  abas **Aparência**, **Esquema elétrico**, **Ícone** e **Pegada PCB**.
+- Polígono: cliques adicionam pontos; Enter ou clique no primeiro fecha.
+- Ctrl+Z / Ctrl+Y: desfazer/refazer. Del: excluir grupo selecionado.
+- Ctrl+S: salvar projeto. Caminhos de salvar/abrir ficam em **Impressão**.
+- **Enquadrar** ajusta todas as vistas ao conteúdo.
+
+Os projetos JSON armazenam componentes, conexões, parâmetros, desenho da
+caixa/tampa e orientação de exportação. Moldes STL externos são referenciados
+pelo caminho e precisam continuar disponíveis.
+
+## O que as medidas significam
+
+O Fritzing fornece **footprints 2D**, que podem incluir pads e silkscreen.
+O aplicativo não deduz medidas exatas do corpo nem altura real a partir deles:
+as alturas estimadas ficam marcadas e todas as dimensões são editáveis.
+Componentes desconhecidos usam um bloco provisório de 8×8 mm e aparecem no
+relatório de importação. A vista 3D é uma aproximação volumétrica dos componentes.
+
+As linhas amarelas representam **redes elétricas**, não cabos roteados. Quando
+um terminal não tem coordenadas disponíveis, usa-se o centro do componente.
+Conexões e moldes não entram nos arquivos de impressão.
+
+O importador usa o layout PCB e um contorno retangular para a placa. Ainda não
+reconstrói contornos arbitrários, modelos STEP ou trajetórias físicas de cabos.
+
+As folgas dos recursos automáticos já estão nas dimensões geradas. Para formas
+manuais de corte, a compensação do perfil pode ser ligada individualmente.
+Valores de perfil são pontos de partida editáveis, não calibração automática.
+
+## Verificar
+
+```sh
+cargo test
+cargo fmt --check
+```
+
+Os testes cobrem medidas/transformações SVG, rasterização das prévias, redes
+elétricas, importação, geometria de caixa/tampa, interferência na montagem,
+malhas fechadas, histórico, persistência, exportação e interação da interface
+sem janela. Testes com a biblioteca/exemplos locais são adicionais aos casos
+autocontidos.
