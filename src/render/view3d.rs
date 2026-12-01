@@ -88,10 +88,11 @@ impl App {
             ((rect.width() * ppp) as usize).clamp(16, 2400),
             ((rect.height() * ppp) as usize).clamp(16, 2400),
         );
-        // Com a câmera em movimento usa resolução simples (4x mais rápido) e,
-        // ao parar, refaz com suavização.
-        let moving =
-            resp.dragged() || (resp.hovered() && ui.input(|i| i.smooth_scroll_delta.y.abs() > 0.5));
+        // Qualquer arrasto (câmera, componente em outra vista, valor no painel)
+        // usa resolução simples; ao soltar o botão a imagem é refeita em 2x.
+        let moving = resp.dragged()
+            || ui.input(|i| i.pointer.any_down())
+            || (resp.hovered() && ui.input(|i| i.smooth_scroll_delta.y.abs() > 0.5));
         let mut h = std::collections::hash_map::DefaultHasher::new();
         moving.hash(&mut h);
         for f in [

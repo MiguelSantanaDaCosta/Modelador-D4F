@@ -162,7 +162,13 @@ impl App {
         self.dimension_box(ui.ctx());
         self.help_window(ui.ctx());
         self.poll_index(ui.ctx());
+        // Com o botão do mouse pressionado (arrastar componente, forma ou valor)
+        // a caixa não é regerada a cada movimento: regerar e reconstruir o
+        // sólido custa dezenas de milissegundos e travava o arrasto. Ela é
+        // atualizada uma vez, quando o botão é solto.
+        let holding = ui.input(|i| i.pointer.any_down());
         if self.enc_auto
+            && !holding
             && self.enc_key != 0
             && !self.molds.is_empty()
             && self.enc_state_key() != self.enc_key

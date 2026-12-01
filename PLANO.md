@@ -153,6 +153,10 @@ Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
    - [ ] Logo a partir de imagem, transformado em relevo.
    - [ ] Mais padrões de ventilação (colmeia, círculos).
 5. **Desempenho e estrutura**
+   - [x] Arrastar componentes: a caixa deixa de ser regerada a cada movimento do
+     mouse (só ao soltar o botão) e o 3D usa resolução simples durante qualquer
+     arrasto. Medido com 5 componentes: 14,8 ms → 0,8 ms por quadro numa vista;
+     10,8 ms → 5,0 ms com as quatro vistas.
    - [ ] Trocar a serialização do painel lateral por um contador de alterações.
    - [ ] Limpar os avisos do `clippy` num único commit.
    - [ ] Dividir `interaction.rs` e `panels.rs` por assunto.

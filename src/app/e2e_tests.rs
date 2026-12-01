@@ -1078,3 +1078,135 @@ fn todos_os_projetos_reais_sem_invasao_de_componentes() {
         ruins.join("\n")
     );
 }
+
+/// Mede o custo por quadro ao arrastar um componente na vista Superior, com a
+/// caixa em atualização automática (o caso que travava).
+#[test]
+#[ignore]
+fn medicao_do_arrasto_de_componente() {
+    let Some((mut index, files)) = examples() else {
+        return;
+    };
+    let mut a = app();
+    for file in files {
+        a.fz_index = std::mem::take(&mut index);
+        a.fz_proj = file.to_string_lossy().into();
+        a.fz_replace = true;
+        a.import_fz_project();
+        index = std::mem::take(&mut a.fz_index);
+        if a.molds.len() >= 5 {
+            break;
+        }
+    }
+    a.enc_auto = std::env::var("SEM_AUTO").is_err();
+    a.mark_on_box();
+    a.enc_auto = std::env::var("SEM_AUTO").is_err();
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    a.solid_version += 1;
+    let ctx = egui::Context::default();
+    if std::env::var("GRADE").is_err() {
+        a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    }
+    a.focus_content();
+    a.set_tool(Tool::Select);
+    a.tab = Tab::Molds;
+    for _ in 0..4 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let area = a.layout_area;
+    let vw = a.views[ViewKind::Top.index()];
+    let area = if std::env::var("GRADE").is_ok() {
+        a.layout.rects(a.layout_area)[0].1
+    } else {
+        area
+    };
+    // pega o centro do componente maior
+    let (lo, hi) = a
+        .molds
+        .iter()
+        .map(|m| m.body_box())
+        .max_by(|x, y| ((x.1 - x.0).length()).total_cmp(&(y.1 - y.0).length()))
+        .unwrap();
+    let c = (lo + hi) / 2.0;
+    let start = to_screen(area, vw, Vec2::new(c.x, -c.z));
+    println!(
+        "projeto: {} componentes, {} formas na caixa",
+        a.molds.len(),
+        a.sk.views.iter().map(Vec::len).sum::<usize>()
+    );
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(start)]);
+    frame(&ctx, &mut a, vec![press(start, true)]);
+    let mut tempos = vec![];
+    for i in 1..=24 {
+        let p = start + egui::vec2(i as f32 * 3.0, i as f32 * 1.5);
+        let t = std::time::Instant::now();
+        frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p)]);
+        tempos.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    let fim = start + egui::vec2(72.0, 36.0);
+    let t = std::time::Instant::now();
+    frame(&ctx, &mut a, vec![press(fim, false)]);
+    let solta = t.elapsed().as_secs_f64() * 1000.0;
+    let t = std::time::Instant::now();
+    frame(&ctx, &mut a, vec![]);
+    let depois = t.elapsed().as_secs_f64() * 1000.0;
+    let media = tempos.iter().sum::<f64>() / tempos.len() as f64;
+    let pior = tempos.iter().cloned().fold(0.0, f64::max);
+    println!(
+        "arrasto: média {media:.1} ms, pior {pior:.1} ms; ao soltar {solta:.1} ms; quadro seguinte {depois:.1} ms"
+    );
+}
+
+/// Durante o arrasto de um componente a caixa não é regerada a cada quadro;
+/// ao soltar, ela acompanha a nova posição.
+#[test]
+fn caixa_so_e_regerada_ao_soltar_o_componente() {
+    let mut a = app();
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa teste",
+        Vec3::new(40.0, 12.0, 25.0),
+    )));
+    a.enc_auto = true;
+    a.generate_enclosure(enclosure::Part::Base, false);
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    a.tab = Tab::Molds;
+    a.set_tool(Tool::Select);
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let area = a.layout_area;
+    let vw = a.views[ViewKind::Top.index()];
+    let (lo, hi) = a.molds[0].body_box();
+    let c = (lo + hi) / 2.0;
+    let start = to_screen(area, vw, Vec2::new(c.x, -c.z));
+    let antes = serde_json::to_string(&a.sk).unwrap();
+    let key0 = a.enc_key;
+
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(start)]);
+    frame(&ctx, &mut a, vec![press(start, true)]);
+    let mut p = start;
+    for _ in 0..6 {
+        p += egui::vec2(12.0, 0.0);
+        frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p)]);
+    }
+    assert!(
+        a.molds[0].pos.x > 1.0,
+        "o componente acompanha o mouse: {}",
+        a.molds[0].pos.x
+    );
+    assert_eq!(
+        serde_json::to_string(&a.sk).unwrap(),
+        antes,
+        "caixa intacta durante o arrasto"
+    );
+    assert_eq!(a.enc_key, key0);
+
+    frame(&ctx, &mut a, vec![press(p, false)]);
+    frame(&ctx, &mut a, vec![]);
+    assert_ne!(a.enc_key, key0, "regerada ao soltar");
+    assert_ne!(
+        serde_json::to_string(&a.sk).unwrap(),
+        antes,
+        "caixa acompanha o componente"
+    );
+}
