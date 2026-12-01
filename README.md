@@ -106,6 +106,16 @@ vermelhos na vista 3D (mais vermelho = mais fino). A marcação some quando o
 sólido muda, e é preciso analisar de novo. É uma amostragem: detalhes menores
 que o espaçamento entre pontos podem passar despercebidos.
 
+## Parafusos livres da tampa
+
+Além dos postes dos 4 cantos, a tampa pode ser parafusada em qualquer posição:
+na aba **Caixa**, escolha **Livre** (grupo Parafusos da tampa) e clique na vista
+Superior (ou numa face do 3D). Cada clique cria um poste com furo piloto na
+caixa e o furo passante com rebaixo na tampa. As posições aparecem como círculos
+na vista Superior, podem ser editadas ou removidas na lista da seção Parafusos
+do painel e são trazidas para dentro da cavidade se ficarem fora. **Limpar**
+remove os parafusos livres. Dá para desligar os postes de canto e usar só os seus.
+
 ## Ajuda rápida
 
 Pressione **F1** (ou o botão **Ajuda** no topo) para abrir a ajuda: roteiro de

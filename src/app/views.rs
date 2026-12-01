@@ -262,6 +262,24 @@ impl App {
             }
         }
 
+        // Parafusos livres da tampa (marcadores na vista Superior)
+        if kind == ViewKind::Top {
+            let r = enclosure::post_diameter(&self.enc) / 2.0 * vw.zoom;
+            for [x, z] in &self.enc.lid_screws {
+                let c = to_screen(rect, vw, Vec2::new(*x, -*z));
+                let col = Color32::from_rgb(120, 200, 255);
+                painter.circle_stroke(c, r, Stroke::new(1.5, col));
+                painter.line_segment(
+                    [c - egui::vec2(4.0, 0.0), c + egui::vec2(4.0, 0.0)],
+                    Stroke::new(1.0, col),
+                );
+                painter.line_segment(
+                    [c - egui::vec2(0.0, 4.0), c + egui::vec2(0.0, 4.0)],
+                    Stroke::new(1.0, col),
+                );
+            }
+        }
+
         // Entrada do mouse
         let hover_w = resp.hover_pos().map(|h| self.snap_world(kind, rect, vw, h));
         let press_w = resp
@@ -279,6 +297,19 @@ impl App {
         match self.tool {
             // O corte por face acontece só na vista 3D.
             Tool::Cut3d | Tool::Finish => {}
+            Tool::LidScrew => {
+                if let Some(p) = hover_w {
+                    if kind == ViewKind::Top {
+                        let r = enclosure::post_diameter(&self.enc) / 2.0 * vw.zoom;
+                        painter.circle_stroke(to_screen(rect, vw, p), r, preview);
+                        if resp.clicked_by(PointerButton::Primary) {
+                            self.add_lid_screw(p.x, -p.y);
+                        }
+                    } else if resp.clicked_by(PointerButton::Primary) {
+                        self.status = "Posicione parafusos livres na vista Superior.".into();
+                    }
+                }
+            }
             Tool::Place => {
                 if let Some(p) = hover_w {
                     let pts: Vec<Pos2> = Shape::new(self.prim.geometry(p), self.new_op)

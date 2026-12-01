@@ -16,6 +16,8 @@ pub(crate) enum Tool {
     Finish,
     /// Coloca a forma pronta escolhida onde o usuário clicar.
     Place,
+    /// Posiciona um parafuso livre da tampa (poste na caixa, furo na tampa).
+    LidScrew,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

@@ -880,3 +880,60 @@ fn inspecao_visual_da_ajuda() {
     a.show_help = true;
     rasterize_ui(&mut a, 1300, 800, &format!("{dir}/ui_ajuda.rgb"));
 }
+
+/// Clicar na vista Superior com a ferramenta Livre acrescenta o parafuso,
+/// regera a caixa e a tampa, e desfazer remove.
+#[test]
+fn parafuso_livre_por_clique_na_vista_superior() {
+    let mut a = app();
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa teste",
+        Vec3::new(40.0, 12.0, 25.0),
+    )));
+    a.enc.gap = 9.0;
+    a.enc.corner_posts = false;
+    a.generate_enclosure(enclosure::Part::Base, false);
+    a.enc_auto = true;
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    let antes = volume(&a);
+    let l = enclosure::layout(&a.molds, &a.enc).unwrap();
+
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.views[ViewKind::Top.index()] = View2D {
+        pan: Vec2::new(
+            (l.cav_min.x + l.cav_max.x) / 2.0,
+            -(l.cav_min.z + l.cav_max.z) / 2.0,
+        ),
+        zoom: 5.0,
+    };
+    frame(&ctx, &mut a, vec![]);
+    let area = a.layout_area;
+    let vw = a.views[ViewKind::Top.index()];
+    let alvo = Vec2::new((l.cav_min.x + l.cav_max.x) / 2.0, -(l.cav_min.z + 3.0));
+    let tela = to_screen(area, vw, alvo);
+
+    a.set_tool(Tool::LidScrew);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(tela)]);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(tela)]);
+    frame(&ctx, &mut a, vec![press(tela, true)]);
+    frame(&ctx, &mut a, vec![press(tela, false)]);
+    assert_eq!(a.enc.lid_screws.len(), 1, "{}", a.status);
+    let [x, z] = a.enc.lid_screws[0];
+    assert!(
+        (x - alvo.x).abs() < 1.1 && (z + alvo.y).abs() < 1.1,
+        "{x},{z}"
+    );
+
+    // a atualização automática regera a caixa com o poste
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![]);
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    assert!(volume(&a) > antes + 10.0, "poste novo na caixa");
+    // marcador e lista desenham
+    a.tab = Tab::Enc;
+    frame(&ctx, &mut a, vec![]);
+
+    a.do_undo();
+    assert!(a.enc.lid_screws.is_empty());
+}

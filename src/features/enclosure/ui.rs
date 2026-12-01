@@ -107,6 +107,21 @@ impl App {
         );
     }
 
+    /// Acrescenta um parafuso livre da tampa na posição (x, z) do mundo.
+    pub(crate) fn add_lid_screw(&mut self, x: f32, z: f32) {
+        if layout(&self.molds, &self.enc).is_err() {
+            self.status = "Adicione componentes antes de posicionar parafusos da tampa.".into();
+            return;
+        }
+        let p = self.snap_pt(Vec2::new(x, z));
+        self.push_undo();
+        self.enc.lid_screws.push([p.x, p.y]);
+        self.status = format!(
+            "Parafuso livre em X {:.1}, Z {:.1}. A caixa e a tampa são regeradas se a atualização automática estiver ligada.",
+            p.x, p.y
+        );
+    }
+
     /// Gera caixa e tampa de uma vez com os itens marcados nos componentes
     /// (portas, telas e parafusos), mantendo a peça ativa.
     pub(crate) fn mark_on_box(&mut self) {
@@ -339,6 +354,24 @@ impl App {
                     &mut self.enc.corner_posts,
                     "Postes de parafuso nos 4 cantos (tampa parafusada)",
                 );
+                ui.label(format!(
+                    "Parafusos livres da tampa ({})",
+                    self.enc.lid_screws.len()
+                ));
+                ui.small("Use a ferramenta Livre (aba Caixa) e clique na vista Superior. Os valores abaixo podem ser editados.");
+                let mut remove = None;
+                for (i, s) in self.enc.lid_screws.iter_mut().enumerate() {
+                    ui.horizontal(|ui| {
+                        ui.add(egui::DragValue::new(&mut s[0]).speed(0.1).prefix("X "));
+                        ui.add(egui::DragValue::new(&mut s[1]).speed(0.1).prefix("Z "));
+                        if ui.small_button("Remover").clicked() {
+                            remove = Some(i);
+                        }
+                    });
+                }
+                if let Some(i) = remove {
+                    self.enc.lid_screws.remove(i);
+                }
                 ui.checkbox(
                     &mut self.enc.standoffs,
                     "Suportes sob a placa (nos furos de fixação, ou nervuras)",

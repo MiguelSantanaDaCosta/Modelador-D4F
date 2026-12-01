@@ -437,6 +437,12 @@ impl App {
             return true;
         }
         self.cut_hover = None;
+        if self.tool == Tool::LidScrew && resp.clicked_by(PointerButton::Primary) {
+            if let Some((p, _)) = surface {
+                self.add_lid_screw(p.x, p.z);
+            }
+            return true;
+        }
         if matches!(self.tool, Tool::Cut3d | Tool::Finish | Tool::Place) {
             let hit = self.solid.as_ref().and_then(|s| ray.solid(s));
             self.cut_hover = hit.filter(|_| resp.hovered());

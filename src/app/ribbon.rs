@@ -61,6 +61,7 @@ pub(crate) fn tool_name(t: Tool) -> &'static str {
         Tool::Cut3d => "Furo / corte na face",
         Tool::Finish => "Acabamento",
         Tool::Place => "Colocar forma",
+        Tool::LidScrew => "Parafuso livre da tampa",
     }
 }
 
@@ -346,6 +347,28 @@ impl App {
                 self.clear_generated();
             }
         });
+        group(ui, "Parafusos da tampa", |ui| {
+            self.tool_button(
+                ui,
+                Icon::Screw,
+                "Livre",
+                Tool::LidScrew,
+                "Parafuso livre: clique na vista Superior (ou numa face do 3D) para pôr um poste na caixa e o furo na tampa",
+            );
+            if command_button(
+                ui,
+                Icon::Delete,
+                "Limpar",
+                false,
+                !self.enc.lid_screws.is_empty(),
+            )
+            .on_hover_text("Remove os parafusos livres (os dos cantos continuam)")
+            .clicked()
+            {
+                self.push_undo();
+                self.enc.lid_screws.clear();
+            }
+        });
         group(ui, "Peça ativa", |ui| {
             for (part, icon, name) in [
                 (enclosure::Part::Base, Icon::Box, "Caixa"),
@@ -540,6 +563,7 @@ mod tests {
             Tool::Cut3d,
             Tool::Finish,
             Tool::Place,
+            Tool::LidScrew,
         ] {
             assert!(!tool_name(t).is_empty());
         }

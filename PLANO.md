@@ -132,7 +132,11 @@ Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
      ambiente e redução feitas na resolução final, e resolução simples enquanto
      a câmera se move, com quadro final suavizado ao parar.
 2. **Montagem e impressão**
-   - [ ] Parafusos da tampa em posições livres (hoje só os postes dos cantos).
+   - [x] Parafusos da tampa em posições livres (ferramenta Livre na aba Caixa;
+     clique na vista Superior ou numa face do 3D; lista editável no painel).
+   - [ ] Orelhas de fixação para parafusar a caixa numa superfície.
+   - [ ] Dobradiças de pino (caixa e tampa presas por um eixo).
+   - [ ] Reforços de canto (cotovelos em L ou gussets dentro da caixa).
    - [ ] Análises extras: balanços sem apoio, furos pequenos para o bico e folga
      entre caixa e tampa.
    - [ ] Cor no 3MF.
