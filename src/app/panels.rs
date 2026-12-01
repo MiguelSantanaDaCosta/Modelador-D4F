@@ -168,6 +168,8 @@ impl App {
         ui.small("Ctrl+Z desfaz, Ctrl+Y refaz, Del exclui, Ctrl+S salva.");
         ui.separator();
         ui.checkbox(&mut self.wireframe, "Wireframe no 3D");
+        ui.checkbox(&mut self.show_projections, "Linhas-guia das outras vistas");
+        ui.small("Projeções em linha fina; a selecionada ou sob o mouse fica em negrito. O snap usa as bordas.");
         if ui.button("Centralizar câmera 3D").clicked() {
             if let Some(s) = &self.solid {
                 let (lo, hi) = s.bounds();

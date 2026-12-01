@@ -110,6 +110,8 @@ pub(crate) struct App {
     pub(crate) feat_base_y: f32,
     pub(crate) flip_print: bool,
     pub(crate) focus: [bool; 3],
+    /// Linhas-guia das formas manuais das outras vistas.
+    pub(crate) show_projections: bool,
     // Fritzing
     pub(crate) fz_index: fritzing::Index,
     pub(crate) fz_rx: Option<mpsc::Receiver<fritzing::Index>>,
@@ -217,6 +219,7 @@ impl App {
             feat_base_y: 0.0,
             flip_print: false,
             focus: [false; 3],
+            show_projections: true,
             fz_index: fritzing::Index::default(),
             fz_rx,
             fz_dir: fz_dir.to_string_lossy().to_string(),
@@ -311,6 +314,10 @@ impl App {
                     consider(view_point(kind, m.to_world(Vec3::new(h.x, 0.0, h.z))));
                 }
             }
+        }
+        // Linhas-guia das outras vistas: qualquer ponto da borda serve de snap.
+        for (_, _, (a, b)) in self.projections(kind) {
+            consider(projections::nearest_edge_point(a, b, w));
         }
         best.map(|b| b.1).unwrap_or_else(|| self.snap_pt(w))
     }
@@ -495,6 +502,44 @@ impl App {
             any = true;
         }
         any.then_some((lo, hi))
+    }
+
+    /// Trecho de profundidade usado por formas que atravessam tudo (Base ou
+    /// corte passante) ao serem projetadas em outra vista.
+    pub(crate) fn projection_depth(&self, view: ViewKind) -> (f32, f32) {
+        let axis = view.depth_axis();
+        if let Some(s) = &self.solid {
+            let (lo, hi) = s.bounds();
+            (lo[axis], hi[axis])
+        } else if let Some((lo, hi)) = self.content_box() {
+            (lo[axis], hi[axis])
+        } else {
+            (0.0, 0.0)
+        }
+    }
+
+    /// Retângulos das formas manuais das outras vistas, em coordenadas de
+    /// `target`. Formas automáticas do gerador ficam de fora.
+    pub(crate) fn projections(&self, target: ViewKind) -> Vec<(ViewKind, usize, (Vec2, Vec2))> {
+        let mut out = vec![];
+        if !self.show_projections {
+            return out;
+        }
+        for source in ViewKind::ALL {
+            if source == target {
+                continue;
+            }
+            let depth = self.projection_depth(source);
+            for (i, s) in self.sk.view(source).iter().enumerate() {
+                if s.auto {
+                    continue;
+                }
+                if let Some(r) = projections::rect(source, s, target, depth) {
+                    out.push((source, i, r));
+                }
+            }
+        }
+        out
     }
 
     pub(crate) fn focus_content(&mut self) {

@@ -466,6 +466,108 @@ mod tests {
     }
 
     #[test]
+    fn projecoes_mostram_so_formas_manuais_das_outras_vistas() {
+        let mut a = app();
+        let mut s = Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(10.0, 0.0),
+                max: Vec2::new(20.0, 10.0),
+                corner: Corner::default(),
+            },
+            Op::Join,
+        );
+        s.span = Some((0.0, 10.0));
+        a.sk.view_mut(ViewKind::Front).push(s);
+
+        let projs = a.projections(ViewKind::Top);
+        assert_eq!(projs.len(), 1);
+        assert_eq!(projs[0].0, ViewKind::Front);
+        assert_eq!(projs[0].1, 0);
+
+        let mut auto = Shape::new(
+            Geometry::Circle {
+                center: Vec2::ZERO,
+                radius: 2.0,
+            },
+            Op::Cut,
+        );
+        auto.auto = true;
+        a.sk.view_mut(ViewKind::Right).push(auto);
+        assert_eq!(
+            a.projections(ViewKind::Top).len(),
+            1,
+            "formas automáticas não geram guias"
+        );
+
+        a.show_projections = false;
+        assert!(a.projections(ViewKind::Top).is_empty());
+    }
+
+    #[test]
+    fn interface_desenha_projecoes_com_selecao_e_hover() {
+        let mut a = app();
+        let mut s = Shape::new(
+            Geometry::Circle {
+                center: Vec2::new(10.0, 5.0),
+                radius: 3.0,
+            },
+            Op::Join,
+        );
+        s.span = Some((0.0, 10.0));
+        a.sk.view_mut(ViewKind::Front).push(s);
+        a.selected = Some((ViewKind::Front, 0));
+        a.views[1] = View2D {
+            pan: Vec2::new(10.0, -5.0),
+            zoom: 10.0,
+        };
+        let rect = Rect::from_min_size(Pos2::new(0.0, 0.0), egui::vec2(400.0, 300.0));
+        let hover = to_screen(rect, a.views[1], Vec2::new(10.0, -0.2));
+        let ctx = egui::Context::default();
+        let mut frame = |events| {
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(500.0, 400.0))),
+                    events,
+                    ..Default::default()
+                },
+                |ui| a.view2d(ui, ViewKind::Top, rect),
+            );
+            out.textures_delta.clear();
+        };
+        frame(vec![]);
+        frame(vec![egui::Event::PointerMoved(hover)]);
+    }
+
+    #[test]
+    fn snap_usa_as_bordas_das_projecoes() {
+        let mut a = app();
+        let mut s = Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(10.0, 0.0),
+                max: Vec2::new(20.0, 10.0),
+                corner: Corner::default(),
+            },
+            Op::Join,
+        );
+        s.span = Some((0.0, 10.0));
+        a.sk.view_mut(ViewKind::Front).push(s);
+        a.snap = 1.0;
+        a.obj_snap = true;
+        let vw = View2D {
+            pan: Vec2::new(15.0, -5.0),
+            zoom: 10.0,
+        };
+        let rect = Rect::from_min_size(Pos2::new(0.0, 0.0), egui::vec2(400.0, 300.0));
+        // 0,6 mm à esquerda da borda x = 10 da projeção (6 px)
+        let screen = to_screen(rect, vw, Vec2::new(10.6, -5.0));
+        let snapped = a.snap_world(ViewKind::Top, rect, vw, screen);
+        assert!(
+            (snapped.x - 10.0).abs() < 1e-4 && (snapped.y + 5.0).abs() < 1e-4,
+            "sem a guia seria (11, -5): {snapped:?}"
+        );
+    }
+
+    #[test]
     fn paleta_de_saida_corta_a_peca_ativa_com_medida_nominal_e_desfaz() {
         let mut a = app();
         let before = serde_json::to_string(&a.project()).unwrap();

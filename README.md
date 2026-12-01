@@ -88,6 +88,14 @@ medida real do conector, com a margem configurada. Um conector de display
 voltado para cima abre a janela na tampa; a paleta também permite desenhá-la
 manualmente.
 
+## Projeções entre vistas
+
+Na aba **Desenho**, a opção **Linhas-guia das outras vistas** mostra as formas
+manuais das demais vistas em linha fina. A projeção da forma selecionada ou sob
+o mouse fica em negrito, e o snap adere às bordas das guias. Formas geradas
+automaticamente pela caixa/tampa não entram. Desligue a opção para limpar as
+vistas; o snap volta a usar só pontos e a grade.
+
 ## Controles
 
 - 2D: arrastar desenha/move; botão direito ou meio desloca; roda faz zoom.

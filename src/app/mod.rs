@@ -1,6 +1,7 @@
 mod actions;
 mod interaction;
 mod panels;
+mod projections;
 mod state;
 mod views;
 

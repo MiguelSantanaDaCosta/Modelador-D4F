@@ -64,6 +64,7 @@ mantidas na refatoração, assim como os testes originais de `sketch`/`solid`.
 - [x] Painel em três passos (Componentes → Caixa → Imprimir) e estado vazio no 3D
 - [x] Perfis de saída (HDMI, USB, mini/micro USB, RJ45, jack, sensores e tela)
 - [x] Paleta arrastável de saídas, peça ativa explícita e janela de tela na tampa
+- [x] Projeções entre vistas, destaque da selecionada/sob o mouse e snap nas linhas
 - [x] Refatoração em `app/`, `features/`, `scene/`, `core/` e `render/`
 - [ ] Análise de espessura mínima de parede
 

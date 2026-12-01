@@ -173,6 +173,22 @@ impl App {
             }
         }
 
+        // Projeções das formas manuais das outras vistas (linhas-guia)
+        let hover_world = resp.hover_pos().map(|h| to_world(rect, vw, h));
+        for (source, si, (a, b)) in self.projections(kind) {
+            let r = Rect::from_two_pos(to_screen(rect, vw, a), to_screen(rect, vw, b));
+            let selected = self.selected == Some((source, si));
+            let hovered = hover_world.is_some_and(|h| {
+                projections::nearest_edge_point(a, b, h).distance(h) * vw.zoom <= 6.0
+            });
+            let stroke = if selected || hovered {
+                Stroke::new(2.0, Color32::from_rgb(255, 220, 0))
+            } else {
+                Stroke::new(1.0, Color32::from_rgb(92, 118, 170))
+            };
+            painter.rect_stroke(r, 0.0, stroke, StrokeKind::Middle);
+        }
+
         // Formas
         for (si, s) in self.sk.view(kind).iter().enumerate() {
             let world = s.outline();
