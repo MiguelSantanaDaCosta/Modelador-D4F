@@ -34,9 +34,17 @@ impl Face {
     }
 }
 
+/// Valor padrão de `mark`: itens existentes continuam marcando a caixa.
+fn yes() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Connector {
     pub name: String,
+    /// Gera recorte na caixa/tampa.
+    #[serde(default = "yes")]
+    pub mark: bool,
     /// Perfil da abertura; `Auto` descobre pelo nome.
     #[serde(default)]
     pub kind: ports::PortKind,
@@ -45,8 +53,31 @@ pub struct Connector {
     pub max: Vec3,
 }
 
+/// Grupo de itens que o componente pode marcar na caixa.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MarkGroup {
+    Ports,
+    Screens,
+    Screws,
+}
+
+impl MarkGroup {
+    pub const ALL: [MarkGroup; 3] = [MarkGroup::Ports, MarkGroup::Screens, MarkGroup::Screws];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            MarkGroup::Ports => "Portas",
+            MarkGroup::Screens => "Telas",
+            MarkGroup::Screws => "Parafusos",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MountHole {
+    /// Gera suporte/furo piloto na caixa.
+    #[serde(default = "yes")]
+    pub mark: bool,
     /// Posição no plano da placa (coordenadas locais X e Z)
     pub x: f32,
     pub z: f32,
@@ -99,6 +130,49 @@ pub struct Component {
     pub port_kind: ports::PortKind,
     #[serde(skip)]
     pub mesh: Option<std::rc::Rc<MeshData>>,
+}
+
+impl Component {
+    fn connector_group(c: &Connector) -> MarkGroup {
+        if ports::resolve_connector(c.kind, &c.name) == ports::PortKind::Screen {
+            MarkGroup::Screens
+        } else {
+            MarkGroup::Ports
+        }
+    }
+
+    /// (marcados, total) de um grupo.
+    pub fn mark_count(&self, g: MarkGroup) -> (usize, usize) {
+        match g {
+            MarkGroup::Screws => (
+                self.holes.iter().filter(|h| h.mark).count(),
+                self.holes.len(),
+            ),
+            _ => {
+                let it = self
+                    .connectors
+                    .iter()
+                    .filter(|c| Self::connector_group(c) == g);
+                (it.clone().filter(|c| c.mark).count(), it.count())
+            }
+        }
+    }
+
+    /// Liga ou desliga todos os itens de um grupo.
+    pub fn set_marks(&mut self, g: MarkGroup, on: bool) {
+        match g {
+            MarkGroup::Screws => self.holes.iter_mut().for_each(|h| h.mark = on),
+            _ => {
+                for c in self
+                    .connectors
+                    .iter_mut()
+                    .filter(|c| Self::connector_group(c) == g)
+                {
+                    c.mark = on;
+                }
+            }
+        }
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -229,6 +303,7 @@ pub fn world_point(kind: ViewKind, p: Vec2, depth: f32) -> Vec3 {
 
 fn conn(name: &str, face: Face, min: [f32; 3], max: [f32; 3]) -> Connector {
     Connector {
+        mark: true,
         name: name.into(),
         kind: ports::PortKind::Auto,
         face,
@@ -260,7 +335,12 @@ fn comp(
 }
 
 fn hole(x: f32, z: f32, d: f32) -> MountHole {
-    MountHole { x, z, diameter: d }
+    MountHole {
+        mark: true,
+        x,
+        z,
+        diameter: d,
+    }
 }
 
 /// Biblioteca interna (medidas aproximadas — confira antes de imprimir).

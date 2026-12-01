@@ -68,6 +68,7 @@ mantidas na refatoração, assim como os testes originais de `sketch`/`solid`.
 - [x] Projeções entre vistas, destaque da selecionada/sob o mouse e snap nas linhas
 - [x] Slot/oblongo, polígono regular, girar 90° e linha-guia avulsa
 - [x] Foco/ordem das vistas e corte por clique na face do 3D
+- [x] Marcar na caixa: portas, telas e parafusos por componente
 - [x] Refatoração em `app/`, `features/`, `scene/`, `core/` e `render/`
 - [ ] Análise de espessura mínima de parede
 

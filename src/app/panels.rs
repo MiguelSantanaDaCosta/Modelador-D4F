@@ -679,6 +679,7 @@ impl App {
         };
         ui.separator();
         let mut remove = false;
+        let mark_box;
         let mut cut_requests: Vec<(ViewKind, Geometry, (f32, f32))> = vec![];
         {
             let wall = self.cut_depth;
@@ -697,6 +698,10 @@ impl App {
                 ui.checkbox(&mut m.visible, "Visível");
                 remove = ui.button("Remover").clicked();
             });
+            mark_box = ui
+                .button("Marcar na caixa e na tampa")
+                .on_hover_text("Gera caixa e tampa com os itens marcados abaixo")
+                .clicked();
             if m.comp.mesh.is_none() {
                 ui.label(if m.comp.source.is_some() {
                     "Pegada PCB e altura (editáveis)"
@@ -732,6 +737,27 @@ impl App {
                 let s = m.comp.size;
                 ui.label(format!("STL: {:.1} × {:.1} × {:.1} mm", s.x, s.z, s.y));
             }
+            ui.separator();
+            ui.label("Marcar na caixa");
+            ui.small("Portas e telas viram recortes; parafusos viram suporte com furo piloto (ou furo no piso se a placa já encosta).");
+            for g in MarkGroup::ALL {
+                let (on, total) = m.comp.mark_count(g);
+                if total == 0 {
+                    continue;
+                }
+                ui.horizontal(|ui| {
+                    let mut all = on == total;
+                    if ui
+                        .checkbox(&mut all, format!("{} ({on}/{total})", g.label()))
+                        .changed()
+                    {
+                        m.comp.set_marks(g, all);
+                    }
+                });
+            }
+            if m.comp.connectors.is_empty() && m.comp.holes.is_empty() {
+                ui.small("Este componente não tem portas, telas ou parafusos cadastrados.");
+            }
             if !m.comp.connectors.is_empty() {
                 ui.separator();
                 ui.label("Conectores → criar recorte");
@@ -758,6 +784,8 @@ impl App {
                     let cname = m.comp.connectors[ci].name.clone();
                     let current = m.comp.connectors[ci].kind;
                     ui.horizontal(|ui| {
+                        ui.checkbox(&mut m.comp.connectors[ci].mark, "")
+                            .on_hover_text("Marcar este item na caixa");
                         ui.label(&cname);
                         egui::ComboBox::from_id_salt(("connkind", mi, ci))
                             .width(150.0)
@@ -821,6 +849,9 @@ impl App {
             let mut s = Shape::new(geom, Op::Cut);
             s.span = Some(span);
             self.add_shape(view, s);
+        }
+        if mark_box {
+            self.mark_on_box();
         }
         if remove {
             self.molds.remove(mi);

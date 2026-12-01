@@ -79,6 +79,21 @@ impl App {
         );
     }
 
+    /// Gera caixa e tampa de uma vez com os itens marcados nos componentes
+    /// (portas, telas e parafusos), mantendo a peça ativa.
+    pub(crate) fn mark_on_box(&mut self) {
+        let active = self.enc_part;
+        let other = if active == Part::Base {
+            Part::Lid
+        } else {
+            Part::Base
+        };
+        self.generate_enclosure(other, true);
+        self.generate_enclosure(active, false);
+        self.focus_content();
+        self.status = "Itens marcados aplicados à caixa e à tampa.".into();
+    }
+
     pub(crate) fn generate_enclosure(&mut self, part: Part, record_undo: bool) {
         match generate(&self.molds, &self.enc, part, self.next_group) {
             Err(e) => self.status = e,

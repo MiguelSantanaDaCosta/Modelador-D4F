@@ -336,10 +336,29 @@ pub fn generate(
                 for (mi, m) in molds.iter().enumerate().filter(|(_, m)| m.visible) {
                     let (blo, bhi) = m.body_box();
                     if blo.y - cav_bot < 0.6 {
-                        continue; // já encostado no fundo
+                        // Encostado no fundo não precisa de suporte, mas cada
+                        // furo marcado ganha um furo piloto cego no piso.
+                        let depth = (l.cav_min.y - l.out_min.y - 0.6).min(p.pilot_depth);
+                        if depth > 0.4 {
+                            for h in m.comp.holes.iter().filter(|h| h.mark) {
+                                let w = m.to_world(Vec3::new(h.x, 0.0, h.z));
+                                let nominal = (h.diameter - 0.2).max(1.5);
+                                let gr = g.group();
+                                g.cyl_y(
+                                    Op::Cut,
+                                    w.x,
+                                    w.z,
+                                    hole_diameter(p.screw_mode, nominal),
+                                    cav_bot - depth,
+                                    cav_bot + 0.5,
+                                    gr,
+                                );
+                            }
+                        }
+                        continue;
                     }
-                    if !m.comp.holes.is_empty() {
-                        for h in &m.comp.holes {
+                    if m.comp.holes.iter().any(|h| h.mark) {
+                        for h in m.comp.holes.iter().filter(|h| h.mark) {
                             let w = m.to_world(Vec3::new(h.x, 0.0, h.z));
                             let nominal = (h.diameter - 0.2).max(1.5);
                             let pil = hole_diameter(p.screw_mode, nominal);
@@ -608,7 +627,7 @@ fn cutouts(molds: &[PlacedMold], l: &Layout, p: &EncParams) -> Vec<Cutout> {
     let mg = p.cutout_margin;
     let mut out = vec![];
     for m in molds.iter().filter(|m| m.visible) {
-        for c in &m.comp.connectors {
+        for c in m.comp.connectors.iter().filter(|c| c.mark) {
             let (lo, hi) = m.world_box(c.min, c.max);
             let d = m.world_dir(c.face.dir());
             let wall = if d.x.abs() > 0.5 {
@@ -889,27 +908,32 @@ mod tests {
         let mut c = custom_component("Placa", Vec3::new(50.0, 1.6, 30.0));
         c.holes = vec![
             MountHole {
+                mark: true,
                 x: 3.0,
                 z: 3.0,
                 diameter: 3.2,
             },
             MountHole {
+                mark: true,
                 x: 47.0,
                 z: 3.0,
                 diameter: 3.2,
             },
             MountHole {
+                mark: true,
                 x: 3.0,
                 z: 27.0,
                 diameter: 3.2,
             },
             MountHole {
+                mark: true,
                 x: 47.0,
                 z: 27.0,
                 diameter: 3.2,
             },
         ];
         c.connectors.push(crate::mold::Connector {
+            mark: true,
             name: "USB".into(),
             kind: crate::ports::PortKind::Auto,
             face: crate::mold::Face::NegX,
@@ -984,6 +1008,62 @@ mod tests {
         );
     }
 
+    fn volume_base(ms: &[PlacedMold], p: &EncParams) -> f32 {
+        build(
+            &apply(generate(ms, p, Part::Base, 0).unwrap()),
+            BuildOpts::default(),
+        )
+        .unwrap()
+        .volume()
+    }
+
+    #[test]
+    fn conector_desmarcado_nao_gera_recorte() {
+        let mut ms = molds();
+        let p = EncParams::default();
+        let marcado = volume_base(&ms, &p);
+        ms[0].comp.set_marks(crate::mold::MarkGroup::Ports, false);
+        assert_eq!(ms[0].comp.mark_count(crate::mold::MarkGroup::Ports), (0, 1));
+        let desmarcado = volume_base(&ms, &p);
+        assert!(
+            desmarcado - marcado > 30.0,
+            "sem a marca a parede fica inteira: {marcado} vs {desmarcado}"
+        );
+        ms[0].comp.set_marks(crate::mold::MarkGroup::Ports, true);
+        assert!((volume_base(&ms, &p) - marcado).abs() < 1e-3);
+    }
+
+    #[test]
+    fn parafusos_desmarcados_trocam_suportes_por_nervuras() {
+        let mut ms = molds();
+        let p = EncParams::default();
+        let marcado = volume_base(&ms, &p);
+        ms[0].comp.set_marks(crate::mold::MarkGroup::Screws, false);
+        let desmarcado = volume_base(&ms, &p);
+        assert!(
+            (marcado - desmarcado).abs() > 1.0,
+            "mudou de suportes para nervuras: {marcado} vs {desmarcado}"
+        );
+    }
+
+    #[test]
+    fn placa_no_fundo_ganha_furos_piloto_no_piso() {
+        let mut ms = molds();
+        let p = EncParams {
+            standoff_h: 0.0, // placa encostada no fundo
+            ..EncParams::default()
+        };
+        let l = layout(&ms, &p).unwrap();
+        assert!(ms[0].body_box().0.y - l.cav_min.y < 0.6);
+        let marcado = volume_base(&ms, &p);
+        ms[0].comp.set_marks(crate::mold::MarkGroup::Screws, false);
+        let desmarcado = volume_base(&ms, &p);
+        assert!(
+            desmarcado - marcado > 1.0,
+            "quatro furos piloto removem material: {marcado} vs {desmarcado}"
+        );
+    }
+
     #[test]
     fn recorte_automatico_usa_a_medida_real_e_o_perfil_do_conector() {
         let mut ms = molds();
@@ -1016,6 +1096,7 @@ mod tests {
     fn tela_voltada_para_cima_abre_janela_na_tampa() {
         let mut c = custom_component("OLED", Vec3::new(30.0, 8.0, 20.0));
         c.connectors.push(crate::mold::Connector {
+            mark: true,
             name: "Janela do display".into(),
             kind: crate::ports::PortKind::Auto,
             face: crate::mold::Face::PosY,
@@ -1272,21 +1353,25 @@ mod tests_postes {
         let mut c = crate::mold::custom_component("Placa", Vec3::new(50.0, 1.6, 30.0));
         c.holes = vec![
             MountHole {
+                mark: true,
                 x: 3.0,
                 z: 3.0,
                 diameter: 3.2,
             },
             MountHole {
+                mark: true,
                 x: 47.0,
                 z: 3.0,
                 diameter: 3.2,
             },
             MountHole {
+                mark: true,
                 x: 3.0,
                 z: 27.0,
                 diameter: 3.2,
             },
             MountHole {
+                mark: true,
                 x: 47.0,
                 z: 27.0,
                 diameter: 3.2,

@@ -1000,6 +1000,7 @@ fn import_text(text: &str, custom: &[PartInfo], index: &Index) -> Result<Importe
         c.holes = holes_abs
             .iter()
             .map(|(x, z, d)| crate::mold::MountHole {
+                mark: true,
                 x: x - ox,
                 z: z - oz,
                 diameter: *d,

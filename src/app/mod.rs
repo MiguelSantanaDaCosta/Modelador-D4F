@@ -16,7 +16,7 @@ use crate::enclosure::{self, EncParams, Feature};
 use crate::export;
 use crate::fritzing;
 use crate::guides::Guides;
-use crate::mold::{self, Component, PlacedMold, view_point, view_rect, world_point};
+use crate::mold::{self, Component, MarkGroup, PlacedMold, view_point, view_rect, world_point};
 use crate::picking;
 use crate::ports::{self, PortKind};
 use crate::profile::Profile;

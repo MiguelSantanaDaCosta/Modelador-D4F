@@ -96,6 +96,16 @@ o mouse fica em negrito, e o snap adere às bordas das guias. Formas geradas
 automaticamente pela caixa/tampa não entram. Desligue a opção para limpar as
 vistas; o snap volta a usar só pontos e a grade.
 
+## Marcar na caixa
+
+Na aba **Moldes**, escolha um componente. Em **Marcar na caixa** ligue ou
+desligue por grupo: **Portas**, **Telas** e **Parafusos** (cada conector também
+tem sua caixa de seleção). Portas e telas viram recortes na parede ou na tampa;
+parafusos viram suporte com furo piloto, ou um furo cego no piso quando a
+placa já encosta no fundo. **Marcar na caixa e na tampa** gera as duas peças
+com o que está marcado; com a atualização automática ligada, mudar uma marca já
+refaz a caixa.
+
 ## Ferramentas de desenho
 
 Na aba **Desenho**, além de retângulo, círculo e polígono livre:
