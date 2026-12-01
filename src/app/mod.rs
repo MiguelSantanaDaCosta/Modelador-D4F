@@ -6,11 +6,12 @@ mod projections;
 mod state;
 mod views;
 
-pub(crate) use layout::{Layout, PANES, Pane};
+pub(crate) use layout::{Layout, Pane};
 pub(crate) use state::{App, DragPayload, Project, Tab, Tool, View2D};
 pub(crate) use views::{to_screen, to_world};
 
 use crate::circuit;
+use crate::cuts;
 use crate::enclosure::{self, EncParams, Feature};
 use crate::export;
 use crate::fritzing;

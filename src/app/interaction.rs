@@ -230,6 +230,25 @@ impl App {
         }
     }
 
+    /// Recorte cego na peça ativa, na face clicada do sólido no 3D.
+    pub(crate) fn place_cut_3d(&mut self, view: ViewKind, at: Vec2, depth: f32, sign: f32) {
+        let at = self.snap_pt(at);
+        let mut s = Shape::new(self.cut_spec.geometry(at), Op::Cut);
+        let span = self.blind_span(view, Some(depth), sign);
+        s.span = Some(span);
+        if !s.is_valid() {
+            return;
+        }
+        self.add_shape(view, s);
+        self.status = format!(
+            "{} na face {}: cego {:.0}→{:.0} mm. Ctrl+Z desfaz.",
+            self.cut_spec.kind.label(),
+            view.name(),
+            span.0,
+            span.1
+        );
+    }
+
     fn place_surface_feature(&mut self, view: ViewKind, at: Vec2, depth: f32, sign: f32) {
         let fp = enclosure::FeatureParams {
             screw_d: self.enc.screw_d,
@@ -320,6 +339,25 @@ impl App {
                 }
             }
             return true;
+        }
+        self.cut_hover = None;
+        if self.tool == Tool::Cut3d {
+            let hit = self.solid.as_ref().and_then(|s| ray.solid(s));
+            self.cut_hover = hit.filter(|_| resp.hovered());
+            if resp.clicked_by(PointerButton::Primary) {
+                if let Some((p, n)) = hit {
+                    let v = picking::face_view(n);
+                    self.place_cut_3d(
+                        v,
+                        view_point(v, p),
+                        p[v.depth_axis()],
+                        n[v.depth_axis()].signum(),
+                    );
+                } else {
+                    self.status = "Clique sobre uma face do sólido para cortar.".into();
+                }
+                return true;
+            }
         }
         if self.tool == Tool::Feature && resp.clicked_by(PointerButton::Primary) {
             if let Some((p, n)) = surface {
@@ -895,6 +933,48 @@ mod tests {
     }
 
     #[test]
+    fn corte_na_face_do_3d_remove_material_e_desfaz() {
+        let mut a = app();
+        a.generate_enclosure(enclosure::Part::Base, false);
+        a.solid = solid::build(&a.sk, BuildOpts::default());
+        let before = a.solid.as_ref().unwrap().volume();
+        let (lo, hi) = a.solid.as_ref().unwrap().bounds();
+        let face = Vec3::new((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0, hi.z);
+        let ray = Ray {
+            origin: face + Vec3::new(0.0, 0.0, 50.0),
+            dir: -Vec3::Z,
+        };
+        let (p, n) = ray.solid(a.solid.as_ref().unwrap()).expect("acerta a face");
+        let v = picking::face_view(n);
+        assert_eq!(v, ViewKind::Front);
+
+        a.cut_spec.kind = cuts::CutKind::Round;
+        a.cut_spec.diameter = 6.0;
+        let count = a.sk.view(v).len();
+        a.place_cut_3d(
+            v,
+            view_point(v, p),
+            p[v.depth_axis()],
+            n[v.depth_axis()].signum(),
+        );
+        assert_eq!(a.sk.view(v).len(), count + 1);
+        let s = a.sk.view(v).last().unwrap();
+        assert_eq!(s.op, Op::Cut);
+        let (s0, s1) = s.span.expect("recorte cego");
+        assert!(
+            s0 < p.z && s1 > p.z,
+            "{s0}..{s1} deve cruzar a face {}",
+            p.z
+        );
+        a.dirty = true;
+        a.solid = solid::build(&a.sk, BuildOpts::default());
+        assert!(a.solid.as_ref().unwrap().volume() < before - 1.0);
+
+        a.do_undo();
+        assert_eq!(a.sk.view(v).len(), count);
+    }
+
+    #[test]
     fn interface_renderiza_com_foco_e_ordem_trocada() {
         let mut a = app();
         let ctx = egui::Context::default();
@@ -911,11 +991,16 @@ mod tests {
         };
         a.layout.swap(Pane::Iso, Pane::Flat(ViewKind::Front));
         draw(&mut a);
-        for pane in PANES {
+        for pane in layout::PANES {
             a.layout.focus = Some(pane);
             draw(&mut a);
         }
         a.layout.focus = None;
+        draw(&mut a);
+        // Painel e contorno de pré-visualização do corte 3D.
+        a.generate_enclosure(enclosure::Part::Base, false);
+        a.set_tool(Tool::Cut3d);
+        a.cut_hover = Some((Vec3::new(20.0, 10.0, 30.0), Vec3::Z));
         draw(&mut a);
     }
 

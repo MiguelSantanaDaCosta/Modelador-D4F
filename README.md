@@ -108,6 +108,11 @@ Na aba **Desenho**, além de retângulo, círculo e polígono livre:
 - **Linha-guia avulsa**: arraste para criar uma anotação tracejada. Ela não
   entra no sólido nem na exportação, mas serve de snap; selecione e use Del para
   apagar. Ctrl+Z desfaz.
+- **Corte na face (clicar no 3D)**: escolha furo redondo, janela, slot ou uma
+  saída (USB, HDMI, RJ45...) e as medidas; passe o mouse sobre uma face no 3D
+  para ver o contorno e clique para cortar. O recorte é cego (usa a
+  profundidade do painel), vai para a peça ativa e aparece nas vistas 2D, onde
+  pode ser editado. Ctrl+Z desfaz.
 - **Girar 90°**: com uma forma selecionada, use o botão do painel ou a tecla R.
   Cada forma do grupo gira em torno do próprio centro.
 

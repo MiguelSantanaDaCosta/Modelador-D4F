@@ -10,6 +10,8 @@ pub(crate) enum Tool {
     Poly,
     Guide,
     Feature,
+    /// Recorte clicando numa face do sólido na vista 3D.
+    Cut3d,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -119,6 +121,9 @@ pub(crate) struct App {
     pub(crate) feature: Feature,
     pub(crate) feat_post_h: f32,
     pub(crate) feat_base_y: f32,
+    pub(crate) cut_spec: cuts::CutSpec,
+    /// Ponto e normal da face sob o mouse na vista 3D (pré-visualização).
+    pub(crate) cut_hover: Option<(Vec3, Vec3)>,
     pub(crate) flip_print: bool,
     pub(crate) focus: [bool; 3],
     /// Linhas-guia das formas manuais das outras vistas.
@@ -234,6 +239,8 @@ impl App {
             feature: Feature::ScrewPost,
             feat_post_h: 6.0,
             feat_base_y: 0.0,
+            cut_spec: cuts::CutSpec::default(),
+            cut_hover: None,
             flip_print: false,
             focus: [false; 3],
             show_projections: true,
@@ -413,6 +420,7 @@ impl App {
         self.draft = None;
         self.poly = None;
         self.drag_guide = None;
+        self.cut_hover = None;
     }
 
     pub(crate) fn add_shape(&mut self, k: ViewKind, mut shape: Shape) {

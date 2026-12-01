@@ -150,10 +150,14 @@ impl App {
             (Tool::Polygon, "Polígono regular"),
             (Tool::Poly, "Linha / polígono livre"),
             (Tool::Guide, "Linha-guia avulsa"),
+            (Tool::Cut3d, "Corte na face (clicar no 3D)"),
         ] {
             if ui.selectable_label(self.tool == t, n).clicked() {
                 self.set_tool(t);
             }
+        }
+        if self.tool == Tool::Cut3d {
+            self.cut3d_controls(ui);
         }
         ui.add_space(4.0);
         ui.label("Novas formas");
@@ -204,6 +208,67 @@ impl App {
         }
         ui.separator();
         ui.label(&self.status);
+    }
+
+    /// Tipo e medidas do recorte feito clicando numa face no 3D.
+    fn cut3d_controls(&mut self, ui: &mut egui::Ui) {
+        use cuts::CutKind;
+        ui.group(|ui| {
+            ui.label("Corte na face");
+            let mut kinds = vec![CutKind::Round, CutKind::Rect, CutKind::Slot];
+            kinds.extend(
+                ports::PortKind::ALL
+                    .iter()
+                    .filter(|k| !matches!(k, PortKind::Auto | PortKind::Generic))
+                    .map(|k| CutKind::Port(*k)),
+            );
+            let mut chosen = self.cut_spec.kind;
+            egui::ComboBox::from_id_salt("cut3d_kind")
+                .selected_text(chosen.label())
+                .show_ui(ui, |ui| {
+                    for k in kinds {
+                        ui.selectable_value(&mut chosen, k, k.label());
+                    }
+                });
+            if chosen != self.cut_spec.kind {
+                self.cut_spec.set_kind(chosen);
+            }
+            ui.horizontal(|ui| {
+                let spec = &mut self.cut_spec;
+                if spec.kind == CutKind::Round {
+                    ui.add(
+                        egui::DragValue::new(&mut spec.diameter)
+                            .speed(0.1)
+                            .range(0.5..=200.0)
+                            .prefix("Ø ")
+                            .suffix(" mm"),
+                    );
+                } else {
+                    ui.add(
+                        egui::DragValue::new(&mut spec.width)
+                            .speed(0.1)
+                            .range(0.5..=300.0)
+                            .prefix("L ")
+                            .suffix(" mm"),
+                    );
+                    ui.add(
+                        egui::DragValue::new(&mut spec.height)
+                            .speed(0.1)
+                            .range(0.5..=300.0)
+                            .prefix("A ")
+                            .suffix(" mm"),
+                    );
+                }
+            });
+            ui.add(
+                egui::DragValue::new(&mut self.cut_depth)
+                    .speed(0.1)
+                    .range(1.0..=50.0)
+                    .prefix("Profundidade ")
+                    .suffix(" mm"),
+            );
+            ui.small("Passe o mouse sobre uma face do 3D para ver o contorno e clique para cortar. O recorte vai para a peça ativa (Caixa/Tampa) e aparece nas vistas 2D, onde pode ser editado.");
+        });
     }
 
     pub(crate) fn shape_props(&mut self, ui: &mut egui::Ui) {

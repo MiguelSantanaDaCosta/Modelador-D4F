@@ -1,6 +1,8 @@
 use super::*;
 use crate::app::*;
 use crate::egui;
+use crate::mold::{view_point, world_point};
+use crate::sketch::{Op, Shape};
 use eframe::egui::{Align2, Color32, FontId, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind};
 use std::hash::{Hash, Hasher};
 
@@ -143,6 +145,24 @@ impl App {
                 Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
                 Color32::WHITE,
             );
+        }
+
+        // Pré-visualização do recorte sob o mouse
+        if let (Tool::Cut3d, Some((p, n))) = (self.tool, self.cut_hover) {
+            let v = crate::picking::face_view(n);
+            let depth = p[v.depth_axis()];
+            let at = self.snap_pt(view_point(v, p));
+            let pts: Vec<Pos2> = Shape::new(self.cut_spec.geometry(at), Op::Cut)
+                .outline()
+                .iter()
+                .filter_map(|q| project(world_point(v, *q, depth)))
+                .collect();
+            if pts.len() >= 3 {
+                painter.add(egui::Shape::closed_line(
+                    pts,
+                    Stroke::new(2.0, Color32::from_rgb(255, 200, 40)),
+                ));
+            }
         }
 
         painter.rect_stroke(
