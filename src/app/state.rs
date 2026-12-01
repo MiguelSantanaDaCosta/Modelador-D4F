@@ -112,6 +112,10 @@ pub(crate) struct App {
     pub(crate) target: Vec3,
     pub(crate) wireframe: bool,
     pub(crate) material: render::Material,
+    /// Última análise de espessura e a versão do sólido em que foi feita.
+    pub(crate) thick: Option<(u64, thickness::Report)>,
+    pub(crate) thick_limit: f32,
+    pub(crate) show_thin: bool,
     pub(crate) tex: Option<egui::TextureHandle>,
     pub(crate) tex_key: u64,
     // arquivos
@@ -234,6 +238,9 @@ impl App {
             target: Vec3::new(30.0, 10.0, -15.0),
             wireframe: false,
             material: render::Material::default(),
+            thick: None,
+            thick_limit: 1.2,
+            show_thin: true,
             tex: None,
             tex_key: 0,
             file: "peca".into(),

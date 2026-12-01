@@ -96,6 +96,16 @@ o mouse fica em negrito, e o snap adere às bordas das guias. Formas geradas
 automaticamente pela caixa/tampa não entram. Desligue a opção para limpar as
 vistas; o snap volta a usar só pontos e a grade.
 
+## Espessura de parede
+
+Na aba **Imprimir**, defina a espessura **Mínimo** e clique em **Analisar**. O
+programa lança um raio para dentro do material em até 3000 pontos da superfície
+e mede a distância até a face oposta. O resultado mostra a menor espessura e
+quantas regiões ficam abaixo do mínimo; elas aparecem como pontos laranja e
+vermelhos na vista 3D (mais vermelho = mais fino). A marcação some quando o
+sólido muda, e é preciso analisar de novo. É uma amostragem: detalhes menores
+que o espaçamento entre pontos podem passar despercebidos.
+
 ## Painéis das vistas
 
 A barra **Vistas** controla Superior, Frontal, Lateral e 3D:

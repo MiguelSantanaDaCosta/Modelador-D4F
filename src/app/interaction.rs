@@ -1031,6 +1031,38 @@ mod tests {
     }
 
     #[test]
+    fn analise_de_espessura_mede_marca_e_fica_obsoleta_ao_mudar() {
+        let mut a = app();
+        a.run_thickness();
+        assert!(a.thick.is_none(), "sem sólido não há análise");
+        a.generate_enclosure(enclosure::Part::Base, false);
+        a.solid = solid::build(&a.sk, BuildOpts::default());
+        a.solid_version += 1;
+        a.thick_limit = 50.0; // tudo é "fino": garante marcas para desenhar
+        a.run_thickness();
+        let (v, r) = a.thick.as_ref().unwrap();
+        assert_eq!(*v, a.solid_version);
+        assert!(r.samples > 50 && !r.thin.is_empty());
+        let min = r.min.unwrap();
+        assert!(min > 0.3 && min <= 2.1, "parede/poste de ~1,6–2 mm: {min}");
+        // desenha com as marcas e com a aba Imprimir
+        let ctx = egui::Context::default();
+        a.tab = Tab::Print;
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1200.0, 800.0))),
+                ..Default::default()
+            },
+            |ui| a.draw_ui(ui),
+        );
+        assert!(!out.shapes.is_empty());
+        out.textures_delta.clear();
+        // mudar o sólido invalida a marcação
+        a.solid_version += 1;
+        assert_ne!(a.thick.as_ref().unwrap().0, a.solid_version);
+    }
+
+    #[test]
     fn material_vai_para_o_projeto_salvo_e_projetos_antigos_abrem() {
         let mut a = app();
         a.material.pattern = render::Pattern::Brushed;

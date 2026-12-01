@@ -181,6 +181,20 @@ impl App {
             }
         }
 
+        // Regiões de parede fina da última análise (só se o sólido não mudou)
+        if let (true, Some((v, r))) = (self.show_thin, &self.thick)
+            && *v == self.solid_version
+        {
+            for s in &r.thin {
+                if let Some(p) = project(s.pos) {
+                    let k = (s.thickness / r.limit.max(0.1)).clamp(0.0, 1.0);
+                    let col = Color32::from_rgb(255, (60.0 + 160.0 * k) as u8, 40);
+                    painter.circle_filled(p, 4.0, col);
+                    painter.circle_stroke(p, 5.5, Stroke::new(1.0, Color32::BLACK));
+                }
+            }
+        }
+
         painter.rect_stroke(
             rect,
             0.0,

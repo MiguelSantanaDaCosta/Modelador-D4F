@@ -1,9 +1,85 @@
 use crate::app::App;
 use crate::egui;
 use crate::profile::{Material, NOZZLES, Printer};
+use crate::thickness;
 use eframe::egui::Color32;
 
 impl App {
+    /// Análise de espessura mínima de parede.
+    fn thickness_controls(&mut self, ui: &mut egui::Ui) {
+        ui.label("Espessura de parede");
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::DragValue::new(&mut self.thick_limit)
+                    .speed(0.05)
+                    .range(0.2..=10.0)
+                    .prefix("Mínimo ")
+                    .suffix(" mm"),
+            );
+            if ui
+                .button("Analisar")
+                .on_hover_text("Mede a parede em pontos da superfície do sólido atual")
+                .clicked()
+            {
+                self.run_thickness();
+            }
+        });
+        ui.small("Use pelo menos 2 bicos de largura de linha (cerca de 0,8–1,2 mm) para paredes que precisam de resistência.");
+        match &self.thick {
+            None => {}
+            Some((v, _)) if *v != self.solid_version => {
+                ui.colored_label(
+                    Color32::from_rgb(230, 190, 80),
+                    "O sólido mudou desde a última análise. Analise de novo.",
+                );
+            }
+            Some((_, r)) => {
+                match r.min {
+                    None => {
+                        ui.label("Não foi possível medir (sólido vazio).");
+                    }
+                    Some(m) => {
+                        let ok = r.thin.is_empty();
+                        let text = format!(
+                            "Menor espessura: {m:.2} mm em {} pontos medidos. {}",
+                            r.samples,
+                            if ok {
+                                "Nenhum ponto abaixo do mínimo.".to_string()
+                            } else {
+                                format!("{} região(ões) abaixo de {:.1} mm.", r.thin.len(), r.limit)
+                            }
+                        );
+                        ui.colored_label(
+                            if ok {
+                                Color32::from_rgb(110, 200, 130)
+                            } else {
+                                Color32::from_rgb(235, 110, 90)
+                            },
+                            text,
+                        );
+                    }
+                }
+                ui.checkbox(&mut self.show_thin, "Marcar regiões finas no 3D");
+            }
+        }
+    }
+
+    pub(crate) fn run_thickness(&mut self) {
+        let Some(s) = &self.solid else {
+            self.status = "Sem sólido para analisar: desenhe ou gere a caixa primeiro.".into();
+            return;
+        };
+        let report = thickness::analyze(s, self.thick_limit, 3000);
+        self.status = match report.min {
+            Some(m) => format!(
+                "Espessura mínima {m:.2} mm ({} regiões finas).",
+                report.thin.len()
+            ),
+            None => "Não foi possível medir a espessura.".into(),
+        };
+        self.thick = Some((self.solid_version, report));
+        self.show_thin = true;
+    }
     pub(crate) fn tab_print(&mut self, ui: &mut egui::Ui) {
         ui.label("Perfil de impressão");
         let mut reset = false;
@@ -141,6 +217,9 @@ impl App {
                 self.load_project();
             }
         });
+        ui.separator();
+        ui.separator();
+        self.thickness_controls(ui);
         ui.separator();
         ui.label(&self.status);
     }

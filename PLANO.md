@@ -73,7 +73,7 @@ mantidas na refatoração, assim como os testes originais de `sketch`/`solid`.
 - [x] Arestas arredondadas ou chanfradas na caixa e na tampa
 - [x] Aparência 3D: cor e texturas procedurais (só visual)
 - [x] Refatoração em `app/`, `features/`, `scene/`, `core/` e `render/`
-- [ ] Análise de espessura mínima de parede
+- [x] Análise de espessura mínima de parede (amostragem por raios, marcação no 3D)
 
 ## Precisão e limites da importação
 - O Fritzing descreve footprints 2D. A pegada extraída pode incluir pads e
