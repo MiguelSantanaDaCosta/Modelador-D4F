@@ -271,3 +271,162 @@ fn clicar_na_face_do_3d_cria_corte_e_acabamento() {
         assert!(a.status.contains("Ctrl+Z"), "{tool:?}: {}", a.status);
     }
 }
+
+/// Inspeção manual assistida: grava imagens do texto gravado/em relevo em
+/// `INSPECAO_DIR` (RGB cru 1000×600). Rode com `--ignored --nocapture`.
+#[test]
+#[ignore]
+fn inspecao_visual_do_texto() {
+    let Ok(dir) = std::env::var("INSPECAO_DIR") else {
+        return;
+    };
+    for (nome, emboss, h, depth) in [
+        ("gravado", false, 6.0, 0.6),
+        ("relevo", true, 6.0, 0.8),
+        ("gravado_pequeno", false, 4.0, 0.5),
+    ] {
+        let mut a = app();
+        a.molds.push(PlacedMold::new(mold::custom_component(
+            "Placa teste",
+            Vec3::new(60.0, 12.0, 40.0),
+        )));
+        a.generate_enclosure(enclosure::Part::Base, false);
+        a.solid = solid::build(&a.sk, BuildOpts::default());
+        let (lo, hi) = a.solid.as_ref().unwrap().bounds();
+        let face = Vec3::new((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0, hi.z);
+        let (p, n) = Ray {
+            origin: face + Vec3::Z * 50.0,
+            dir: -Vec3::Z,
+        }
+        .solid(a.solid.as_ref().unwrap())
+        .unwrap();
+        let v = picking::face_view(n);
+        a.finish.text = "ECHOES 01".into();
+        a.finish.emboss = emboss;
+        a.finish.text_h = h;
+        a.finish.depth = depth;
+        a.place_finish_3d(
+            v,
+            view_point(v, p),
+            p[v.depth_axis()],
+            n[v.depth_axis()].signum(),
+        );
+        let s = solid::build(&a.sk, BuildOpts::default()).unwrap();
+        let eye = p + if std::env::var("INSPECAO_FRONTAL").is_ok() {
+            Vec3::new(0.0, 0.0, 55.0)
+        } else {
+            Vec3::new(18.0, 14.0, 70.0)
+        };
+        let view = glam::camera::rh::view::look_at_mat4(eye, p, Vec3::Y);
+        let proj = glam::camera::rh::proj::opengl::perspective(
+            45f32.to_radians(),
+            1000.0 / 600.0,
+            1.0,
+            20000.0,
+        );
+        let img = render::render(
+            1000,
+            600,
+            proj * view,
+            eye,
+            Some(&s),
+            &[],
+            false,
+            &a.material,
+        );
+        let mut raw = Vec::new();
+        for px in &img.pixels {
+            let al = px.a() as f32 / 255.0;
+            for c in [px.r(), px.g(), px.b()] {
+                raw.push((c as f32 + 38.0 * (1.0 - al)) as u8);
+            }
+        }
+        std::fs::write(format!("{dir}/{nome}.rgb"), raw).unwrap();
+    }
+}
+
+/// Mede o custo de um quadro completo da interface com um projeto real.
+#[test]
+#[ignore]
+fn medicao_de_quadros_com_projeto_real() {
+    let Some((mut index, files)) = examples() else {
+        return;
+    };
+    let mut a = app();
+    for file in files {
+        a.fz_index = std::mem::take(&mut index);
+        a.fz_proj = file.to_string_lossy().into();
+        a.fz_replace = true;
+        a.import_fz_project();
+        index = std::mem::take(&mut a.fz_index);
+        if a.molds.len() >= 4 {
+            break;
+        }
+    }
+    a.mark_on_box();
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    a.solid_version += 1;
+    let ctx = egui::Context::default();
+    println!(
+        "projeto: {} componentes, {} formas, {} KB de JSON",
+        a.molds.len(),
+        a.sk.views.iter().map(Vec::len).sum::<usize>(),
+        serde_json::to_vec(&a.project()).unwrap().len() / 1024
+    );
+    if let Some(s) = a.solid.as_ref() {
+        let (lo, hi) = s.bounds();
+        let eye = (lo + hi) / 2.0 + Vec3::new(60.0, 60.0, 120.0);
+        let view = glam::camera::rh::view::look_at_mat4(eye, (lo + hi) / 2.0, Vec3::Y);
+        let proj = glam::camera::rh::proj::opengl::perspective(
+            45f32.to_radians(),
+            1400.0 / 900.0,
+            1.0,
+            20000.0,
+        );
+        let t = std::time::Instant::now();
+        for _ in 0..5 {
+            render::render(
+                1400,
+                900,
+                proj * view,
+                eye,
+                Some(s),
+                &[],
+                false,
+                &a.material,
+            );
+        }
+        println!(
+            "render 3D 1400x900 ({} triângulos): {:.1} ms",
+            s.tris.len(),
+            t.elapsed().as_secs_f64() * 200.0
+        );
+    }
+    for tab in [Tab::Draw, Tab::Molds, Tab::Enc, Tab::Print] {
+        a.tab = tab;
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let n = 20;
+        let t = std::time::Instant::now();
+        for _ in 0..n {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let parado = t.elapsed().as_secs_f64() * 1000.0 / n as f64;
+        let pos = a.layout_area.center();
+        let t = std::time::Instant::now();
+        for i in 0..n {
+            let p = pos + egui::vec2(i as f32, 0.0);
+            frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p)]);
+        }
+        let mouse = t.elapsed().as_secs_f64() * 1000.0 / n as f64;
+        let t = std::time::Instant::now();
+        for _ in 0..n {
+            let _ = serde_json::to_vec(&a.project());
+        }
+        let ser = t.elapsed().as_secs_f64() * 1000.0 / n as f64;
+        println!(
+            "{tab:?}: parado {parado:.2} ms, mouse movendo {mouse:.2} ms, 1 serialização {ser:.2} ms"
+        );
+    }
+}

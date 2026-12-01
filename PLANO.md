@@ -86,8 +86,21 @@ Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
      vistas (corrigido).
    - [x] Interações simuladas: encaixar vistas arrastando e cortar clicando na face.
    - [x] Abrir o aplicativo e confirmar que inicia sem falhas.
-   - [ ] Uso manual pelo autor, anotando o que atrapalha (arrastar vistas,
-     clique na face do 3D, peso do painel, aparência do texto gravado).
+   - [x] Uso assistido dos quatro pontos (sem janela interativa; o uso manual
+     pelo autor continua bem-vindo):
+     - Encaixe das vistas: arrastar para a borda funciona; havia um bug de
+       payload descartado (corrigido). Testado com eventos de mouse simulados.
+     - Clique na face do 3D: cria corte e acabamento e mostra a pré-visualização
+       (testado com eventos simulados).
+     - Painel lateral: cerca de 0,5 ms por quadro com projeto real, parado ou com
+       o mouse se movendo; não pesa.
+     - Texto gravado: legível a 4 e 6 mm, mas o fundo gravado tinha a mesma cor
+       da superfície. Adicionada oclusão ambiente em espaço de tela
+       (escurece rebaixos e bases de relevo). Também havia um vinco falso
+       atravessando faces planas (lascas de triângulo); corrigido.
+   - [ ] Renderizador 3D: ~140 ms por quadro a 1400×900 sem a oclusão (+40 ms com
+     ela). No painel normal é bem menos, mas vale usar `ss = 1` durante a
+     órbita e/ou limitar a área de preenchimento.
 2. **Montagem e impressão**
    - [ ] Parafusos da tampa em posições livres (hoje só os postes dos cantos).
    - [ ] Análises extras: balanços sem apoio, furos pequenos para o bico e folga

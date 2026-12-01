@@ -195,14 +195,23 @@ fn crease_edges(verts: &[Vec3], tris: &[[u32; 3]]) -> Vec<[u32; 2]> {
     let mut map: HashMap<(u32, u32), Vec<Vec3>> = HashMap::new();
     for t in tris {
         let [a, b, c] = t.map(|i| verts[i as usize]);
-        let n = (b - a).cross(c - a).normalize_or_zero();
+        let cross = (b - a).cross(c - a);
+        // Triângulos quase sem área (lascas da triangulação) têm normal
+        // instável e criariam vincos falsos no meio de faces planas.
+        let n = if cross.length() < 1e-3 {
+            Vec3::ZERO
+        } else {
+            cross.normalize()
+        };
         for (i, j) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
             map.entry((i.min(j), i.max(j))).or_default().push(n);
         }
     }
     let cos = 30f32.to_radians().cos();
     map.into_iter()
-        .filter(|(_, ns)| ns.len() == 2 && ns[0].dot(ns[1]) < cos)
+        .filter(|(_, ns)| {
+            ns.len() == 2 && ns.iter().all(|n| *n != Vec3::ZERO) && ns[0].dot(ns[1]) < cos
+        })
         .map(|((a, b), _)| [a, b])
         .collect()
 }
@@ -413,6 +422,42 @@ mod tests {
     fn arestas_de_vinco_da_caixa() {
         let s = build(&caixa(), BuildOpts::default()).unwrap();
         assert_eq!(s.edges.len(), 12);
+    }
+}
+
+#[cfg(test)]
+mod tests_vinco {
+    use super::*;
+
+    #[test]
+    fn lasca_de_triangulo_nao_cria_vinco_no_meio_de_face_plana() {
+        // Quadrado plano em z=0 dividido em dois triângulos, com um terceiro
+        // triângulo quase sem área colado à diagonal.
+        let verts = vec![
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(10.0, 0.0, 0.0),
+            Vec3::new(10.0, 10.0, 0.0),
+            Vec3::new(0.0, 10.0, 0.0),
+            Vec3::new(5.0, 5.0, 0.0), // sobre a diagonal 0-2
+        ];
+        let tris = vec![[0, 1, 2], [0, 2, 3], [0, 2, 4]];
+        assert!(
+            crease_edges(&verts, &tris).is_empty(),
+            "nenhum vinco numa face plana"
+        );
+    }
+
+    #[test]
+    fn vinco_real_continua_sendo_detectado() {
+        // dois triângulos formando uma dobra de 90° ao longo de 0-1
+        let verts = vec![
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(10.0, 0.0, 0.0),
+            Vec3::new(5.0, 10.0, 0.0),
+            Vec3::new(5.0, 0.0, 10.0),
+        ];
+        let tris = vec![[0, 1, 2], [1, 0, 3]];
+        assert_eq!(crease_edges(&verts, &tris), vec![[0, 1]]);
     }
 }
 

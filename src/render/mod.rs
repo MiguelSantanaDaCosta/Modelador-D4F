@@ -159,6 +159,52 @@ impl Raster {
         }
     }
 
+    /// Oclusão ambiente em espaço de tela: escurece pixels no fundo de
+    /// rebaixos e na base de relevos. Compara cada pixel com a média de dois
+    /// vizinhos opostos; planos inclinados dão diferença zero, então só
+    /// degraus de profundidade escurecem.
+    fn occlude(&mut self, radius: usize) {
+        let (w, h) = (self.w, self.h);
+        if w <= 2 * radius || h <= 2 * radius {
+            return;
+        }
+        let depth = self.depth.clone();
+        let dirs = [(1isize, 0isize), (0, 1), (1, 1), (1, -1)];
+        for y in radius..h - radius {
+            for x in radius..w - radius {
+                let i = y * w + x;
+                let z = depth[i];
+                if z <= 0.0 || self.color[i][3] < 255 {
+                    continue;
+                }
+                let mut shade = 0.0f32;
+                for (dx, dy) in dirs {
+                    let off = |s: isize| {
+                        let nx = (x as isize + dx * s * radius as isize) as usize;
+                        let ny = (y as isize + dy * s * radius as isize) as usize;
+                        depth[ny * w + nx]
+                    };
+                    let (a, b) = (off(1), off(-1));
+                    if a <= 0.0 || b <= 0.0 {
+                        continue; // borda da silhueta
+                    }
+                    let occ = ((a + b) * 0.5 - z) / z;
+                    // ignora degraus enormes (objetos bem mais perto na frente)
+                    if occ > 0.0015 && occ < 0.25 {
+                        shade += (occ / 0.003).min(1.0);
+                    }
+                }
+                let f = 1.0 - 0.5 * (shade / 2.0).min(1.0);
+                if f < 1.0 {
+                    let c = &mut self.color[i];
+                    for k in 0..3 {
+                        c[k] = (c[k] as f32 * f) as u8;
+                    }
+                }
+            }
+        }
+    }
+
     fn line(&mut self, a: [f32; 3], b: [f32; 3], col: [u8; 3], depth_test: bool, thick: i32) {
         let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
         let steps = dx.abs().max(dy.abs()).ceil().max(1.0) as i32;
@@ -292,6 +338,10 @@ pub fn render(
                 r.line(a, b, g.color, true, ss as i32);
             }
         }
+    }
+
+    if !wireframe && solid.is_some() {
+        r.occlude(2 * ss);
     }
 
     // Reduz ss x ss -> 1 (média em pré-multiplicado)
