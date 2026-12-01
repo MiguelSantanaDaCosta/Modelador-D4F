@@ -53,12 +53,12 @@ pub(crate) fn tool_name(t: Tool) -> &'static str {
         Tool::Select => "Selecionar",
         Tool::Rect => "Retângulo",
         Tool::Circle => "Círculo",
-        Tool::Slot => "Slot",
+        Tool::Slot => "Ranhura",
         Tool::Polygon => "Polígono regular",
         Tool::Poly => "Linha / polígono livre",
-        Tool::Guide => "Linha-guia",
-        Tool::Feature => "Recurso de parafuso",
-        Tool::Cut3d => "Corte na face",
+        Tool::Guide => "Linha de construção",
+        Tool::Feature => "Fixação (poste/furo)",
+        Tool::Cut3d => "Furo / corte na face",
         Tool::Finish => "Acabamento",
     }
 }
@@ -192,9 +192,9 @@ impl App {
             self.tool_button(
                 ui,
                 Icon::Slot,
-                "Slot",
+                "Ranhura",
                 Tool::Slot,
-                "Arraste entre os centros das pontas; a largura fica no painel",
+                "Ranhura (slot): arraste entre os centros das pontas; a largura fica no painel",
             );
             self.tool_button(
                 ui,
@@ -206,36 +206,26 @@ impl App {
             self.tool_button(
                 ui,
                 Icon::Polyline,
-                "Linha",
+                "Polilinha",
                 Tool::Poly,
                 "Clique nos pontos; Enter ou clicar no primeiro ponto fecha",
             );
             self.tool_button(
                 ui,
                 Icon::Guide,
-                "Guia",
+                "Construção",
                 Tool::Guide,
-                "Linha auxiliar tracejada com snap; não entra no sólido",
+                "Linha de construção: auxiliar tracejada com snap; não entra no sólido",
             );
         });
-        group(ui, "Operação das novas formas", |ui| {
-            for (op, icon, name, hint) in [
-                (Op::Add, Icon::Base, "Base", "Volume principal da peça"),
-                (
-                    Op::Join,
-                    Icon::Join,
-                    "Une",
-                    "Pino ou reforço unido ao volume",
-                ),
-                (
-                    Op::Cut,
-                    Icon::Cut,
-                    "Corta",
-                    "Furo ou recorte que remove material",
-                ),
+        group(ui, "Extrusão", |ui| {
+            for (op, icon, hint) in [
+                (Op::Add, Icon::Base, "volume principal da peça"),
+                (Op::Join, Icon::Join, "pino ou reforço unido ao volume"),
+                (Op::Cut, Icon::Cut, "furo ou recorte que remove material"),
             ] {
-                if command_button(ui, icon, name, self.new_op == op, true)
-                    .on_hover_text(hint)
+                if command_button(ui, icon, op.short(), self.new_op == op, true)
+                    .on_hover_text(format!("{}: {hint}", op.label()))
                     .clicked()
                 {
                     self.new_op = op;
@@ -270,19 +260,19 @@ impl App {
             self.tool_button(
                 ui,
                 Icon::HoleOnFace,
-                "Corte na face",
+                "Furo/corte",
                 Tool::Cut3d,
-                "Clique numa face do 3D para furar ou abrir uma janela",
+                "Furo ou corte na face: clique numa face do 3D para furar ou abrir uma janela",
             );
             self.tool_button(
                 ui,
                 Icon::Screw,
-                "Parafuso",
+                "Fixação",
                 Tool::Feature,
-                "Poste, furo ou encaixe ligado à face clicada",
+                "Fixação: poste, furo de parafuso ou encaixe ligado à face clicada",
             );
         });
-        group(ui, "Acabamentos", |ui| {
+        group(ui, "Detalhes", |ui| {
             for (icon, name, kind, hint) in [
                 (
                     Icon::Text,
@@ -313,14 +303,14 @@ impl App {
 
     fn ribbon_enclosure(&mut self, ui: &mut Ui) {
         group(ui, "Gerar", |ui| {
-            if command_button(ui, Icon::Box, "Caixa", false, true)
+            if command_button(ui, Icon::Box, "Nova caixa", false, true)
                 .on_hover_text("Gera a caixa ao redor dos componentes")
                 .clicked()
             {
                 self.generate_enclosure(enclosure::Part::Base, true);
                 self.focus_content();
             }
-            if command_button(ui, Icon::Lid, "Tampa", false, true)
+            if command_button(ui, Icon::Lid, "Nova tampa", false, true)
                 .on_hover_text("Gera a tampa com borda de encaixe")
                 .clicked()
             {
@@ -338,6 +328,19 @@ impl App {
                 .clicked()
             {
                 self.clear_generated();
+            }
+        });
+        group(ui, "Peça ativa", |ui| {
+            for (part, icon, name) in [
+                (enclosure::Part::Base, Icon::Box, "Caixa"),
+                (enclosure::Part::Lid, Icon::Lid, "Tampa"),
+            ] {
+                if command_button(ui, icon, name, self.enc_part == part, true)
+                    .on_hover_text("Recebe os recortes manuais e a exportação")
+                    .clicked()
+                {
+                    self.set_active_part(part);
+                }
             }
         });
         group(ui, "Visualizar", |ui| {

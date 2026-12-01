@@ -89,15 +89,16 @@ termos técnicos). Português com termos do CAD; ícones desenhados em código
     Imprimir; botões grandes com ícone e rótulo, agrupados.
   - [x] Acesso rápido (salvar, desfazer, refazer) e barra de status inferior
     (mensagem, ferramenta, peça ativa, snap).
-- **R2 – Árvore de recursos e propriedades**
-  - [ ] Painel esquerdo com árvore: componentes, caixa/tampa e esboços por vista,
-    linhas-guia; clicar seleciona, olho mostra/oculta.
-  - [ ] Painel de propriedades da seleção (medidas, operação, profundidade).
+- **R2 – Árvore de recursos e propriedades** (concluído; o painel antigo com abas
+  repetidas foi removido)
+  - [x] Painel esquerdo com árvore: componentes, caixa/tampa e esboços por vista,
+    linhas-guia; clicar seleciona; a caixa de seleção mostra/oculta componentes.
+  - [x] Painel de propriedades da seleção (medidas, operação, profundidade).
 - **R3 – Biblioteca de formas (estilo Tinkercad)**
   - [ ] Painel direito com formas prontas e componentes; arrastar para uma vista.
   - [ ] Caixa de dimensões ao selecionar uma forma.
-- **R4 – Terminologia, tema e ajuda**
-  - [ ] Nomes do CAD: Esboço, Extrusão base/boss/corte, Plano, Recurso.
+- **R4 – Terminologia, tema e ajuda** (nomes concluídos; tema e ajuda pendentes)
+  - [x] Nomes do CAD: Esboço, Extrusão base/boss/corte, Plano, Recurso.
   - [ ] Tema escuro de CAD (cores, espaçamentos, fonte) e atalhos visíveis.
   - [ ] Dicas ao passar o mouse e tela de ajuda rápida.
 

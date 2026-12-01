@@ -692,6 +692,18 @@ fn inspecao_visual_da_interface() {
     a.generate_enclosure(enclosure::Part::Base, false);
     a.solid = solid::build(&a.sk, BuildOpts::default());
     a.solid_version += 1;
+    // alguns recursos para a árvore e as propriedades terem o que mostrar
+    a.add_guide(ViewKind::Top, Vec2::new(0.0, 0.0), Vec2::new(30.0, 10.0));
+    if let Some((p, n)) = top_hit(&a) {
+        let v = picking::face_view(n);
+        let (at, d, sg) = (
+            view_point(v, p),
+            p[v.depth_axis()],
+            n[v.depth_axis()].signum(),
+        );
+        a.finish.text = "ECHOES".into();
+        a.place_finish_3d(v, at, d, sg);
+    }
     a.focus_content();
     for t in RibbonTab::ALL {
         a.select_ribbon_tab(t);

@@ -117,6 +117,20 @@ correspondente. No canto direito ficam salvar, desfazer e refazer; a barra
 inferior mostra a mensagem atual, a ferramenta, a peça ativa e o snap. Em janelas
 estreitas a faixa de comandos rola na horizontal.
 
+## Árvore de recursos e propriedades
+
+O painel esquerdo começa pela **árvore de recursos**: Componentes (com caixa de
+seleção para mostrar ou ocultar), Caixa e Tampa com os esboços de cada vista e
+as linhas de construção. Recursos com várias formas (texto, ventilação, postes)
+aparecem como uma linha só. Clicar num item o seleciona nas vistas; numa peça
+inativa, **Ativar esta peça** troca a peça ativa. Abaixo ficam as
+**Propriedades** da seleção e as configurações da aba escolhida na barra.
+
+Termos usados: **Base extrudada**, **Saliência extrudada** e **Corte
+extrudado** (antes Base, Une e Corta), **Ranhura** (slot), **Polilinha**,
+**Linha de construção** (linha-guia), **Fixação** (poste, furo de parafuso e
+encaixe) e **Furo/corte** na face.
+
 ## Painéis das vistas
 
 A barra **Vistas** controla Superior, Frontal, Lateral e 3D:

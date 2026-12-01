@@ -196,22 +196,7 @@ impl App {
             )
             .changed()
         }
-        ui.horizontal(|ui| {
-            ui.label("Peça ativa:");
-            if ui
-                .selectable_label(self.enc_part == Part::Base, "Caixa")
-                .clicked()
-            {
-                self.set_active_part(Part::Base);
-            }
-            if ui
-                .selectable_label(self.enc_part == Part::Lid, "Tampa")
-                .clicked()
-            {
-                self.set_active_part(Part::Lid);
-            }
-        });
-        ui.small("Os recortes manuais e a exportação usam a peça ativa.");
+        ui.small("A peça ativa (Caixa ou Tampa) recebe os recortes manuais e a exportação; troque na barra ou na árvore.");
         ui.label("Caixa ao redor dos componentes (aba Moldes / Fritzing)");
         match layout(&self.molds, &self.enc) {
             Ok(l) => {

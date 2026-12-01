@@ -8,6 +8,7 @@ mod panels;
 mod projections;
 mod ribbon;
 mod state;
+mod tree;
 mod views;
 
 pub(crate) use layout::{Layout, Pane};

@@ -14,87 +14,32 @@ impl App {
         let before = may_edit.then(|| self.project());
         let before_bytes = before.as_ref().and_then(|b| serde_json::to_vec(b).ok());
         let epoch = self.history_epoch;
-        ui.small("Do componente à caixa pronta para imprimir.");
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            for (tab, step, name, hint) in [
-                (
-                    Tab::Fritz,
-                    "1",
-                    "Componentes",
-                    "Buscar, ver a prévia e posicionar as peças",
-                ),
-                (
-                    Tab::Enc,
-                    "2",
-                    "Caixa",
-                    "Gerar caixa, tampa, furos e encaixes",
-                ),
-                (
-                    Tab::Print,
-                    "3",
-                    "Imprimir",
-                    "Conferir medidas e exportar STL ou 3MF",
-                ),
-            ] {
-                let response = ui.add(
-                    egui::Button::new(egui::RichText::new(format!("{step} {name}")).size(12.0))
-                        .selected(self.tab == tab),
-                );
-                if response.clicked() {
-                    self.tab = tab;
-                }
-                response.on_hover_text(hint);
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.small("Ajustes:");
-            ui.selectable_value(&mut self.tab, Tab::Draw, "Desenho");
-            ui.selectable_value(&mut self.tab, Tab::Molds, "Moldes");
-            ui.selectable_value(&mut self.tab, Tab::Finish, "Acabamentos");
-        });
-        ui.horizontal(|ui| {
-            if ui
-                .button("Selecionar / mover")
-                .on_hover_text("Arraste formas, componentes e grupos nas vistas")
-                .clicked()
-            {
-                self.set_tool(Tool::Select);
-            }
-            if ui
-                .button("Enquadrar")
-                .on_hover_text("Mostrar todo o conteúdo nas quatro vistas")
-                .clicked()
-            {
-                self.focus_content();
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.small("Peça ativa:");
-            if ui
-                .selectable_label(self.enc_part == enclosure::Part::Base, "Caixa")
-                .clicked()
-            {
-                self.set_active_part(enclosure::Part::Base);
-            }
-            if ui
-                .selectable_label(self.enc_part == enclosure::Part::Lid, "Tampa")
-                .clicked()
-            {
-                self.set_active_part(enclosure::Part::Lid);
-            }
-            ui.small("(recebe recortes manuais e exportação)");
-        });
+        // Árvore de recursos no alto; abaixo, propriedades da seleção e as
+        // configurações da aba escolhida na barra de comandos.
+        self.feature_tree(ui);
         ui.separator();
+        // Propriedades da forma só aparecem onde editar formas faz sentido;
+        // nas abas de componentes e de impressão ficariam no caminho.
+        let has_selection = (self.selected.is_some() || self.sel_guide.is_some())
+            && matches!(self.tab, Tab::Draw | Tab::Finish | Tab::Enc);
         egui::ScrollArea::vertical()
-            .id_salt(self.tab)
-            .show(ui, |ui| match self.tab {
-                Tab::Draw => self.tab_draw(ui),
-                Tab::Molds => self.tab_molds(ui),
-                Tab::Finish => self.tab_finish(ui),
-                Tab::Fritz => self.tab_fritzing(ui),
-                Tab::Enc => self.tab_enclosure(ui),
-                Tab::Print => self.tab_print(ui),
+            .id_salt(("propriedades", self.tab))
+            .show(ui, |ui| {
+                if has_selection {
+                    egui::CollapsingHeader::new(egui::RichText::new("Propriedades").strong())
+                        .id_salt("props_forma")
+                        .default_open(true)
+                        .show(ui, |ui| self.shape_props(ui));
+                    ui.separator();
+                }
+                match self.tab {
+                    Tab::Draw => self.tab_draw(ui),
+                    Tab::Molds => self.tab_molds(ui),
+                    Tab::Finish => self.tab_finish(ui),
+                    Tab::Fritz => self.tab_fritzing(ui),
+                    Tab::Enc => self.tab_enclosure(ui),
+                    Tab::Print => self.tab_print(ui),
+                }
             });
         // Um gesto de edição no painel também inclui moldes, conexões e parâmetros.
         if let Some(before) = before
@@ -117,33 +62,14 @@ impl App {
     }
 
     pub(crate) fn tab_draw(&mut self, ui: &mut egui::Ui) {
-        ui.label("Ferramenta");
-        for (t, n) in [
-            (Tool::Select, "Selecionar / mover"),
-            (Tool::Rect, "Retângulo"),
-            (Tool::Circle, "Círculo"),
-            (Tool::Slot, "Slot / oblongo"),
-            (Tool::Polygon, "Polígono regular"),
-            (Tool::Poly, "Linha / polígono livre"),
-            (Tool::Guide, "Linha-guia avulsa"),
-            (Tool::Cut3d, "Corte na face (clicar no 3D)"),
-        ] {
-            if ui.selectable_label(self.tool == t, n).clicked() {
-                self.set_tool(t);
-            }
-        }
+        ui.small("Escolha a ferramenta na barra de comandos (aba Esboço ou Recursos).");
         if self.tool == Tool::Cut3d {
             self.cut3d_controls(ui);
         }
         ui.add_space(4.0);
-        ui.label("Novas formas");
+        ui.label("Parâmetros do esboço");
         ui.horizontal(|ui| {
-            for op in [Op::Add, Op::Join, Op::Cut] {
-                ui.selectable_value(&mut self.new_op, op, op.label());
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.label("Slot");
+            ui.label("Ranhura");
             ui.add(
                 egui::DragValue::new(&mut self.slot_width)
                     .speed(0.1)
@@ -153,7 +79,7 @@ impl App {
             ui.label("Lados");
             ui.add(egui::DragValue::new(&mut self.poly_sides).range(3..=64));
         });
-        ui.small("Base: volume da peça · Une: pino/reforço · Corta: furo/recorte");
+        ui.small("Base extrudada: volume da peça · Saliência: pino ou reforço · Corte: furo ou recorte (escolha na barra, grupo Extrusão).");
         ui.horizontal(|ui| {
             ui.label("Snap (mm)");
             ui.add(
@@ -163,8 +89,6 @@ impl App {
             );
             ui.checkbox(&mut self.obj_snap, "Pontos");
         });
-        ui.separator();
-        self.shape_props(ui);
         ui.separator();
         ui.small("Retângulo, círculo e slot: arrastar. Polígono regular: arraste do centro ao vértice. Linha livre: clique nos pontos; duplo clique, Enter ou clicar no 1º ponto fecha; Esc cancela. Linha-guia: arraste; Del apaga.");
         ui.small(

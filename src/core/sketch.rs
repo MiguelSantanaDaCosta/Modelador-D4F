@@ -65,9 +65,18 @@ pub enum Op {
 impl Op {
     pub fn label(self) -> &'static str {
         match self {
+            Op::Add => "Base extrudada",
+            Op::Cut => "Corte extrudado",
+            Op::Join => "Saliência extrudada",
+        }
+    }
+
+    /// Nome curto para botões e listas.
+    pub fn short(self) -> &'static str {
+        match self {
             Op::Add => "Base",
-            Op::Cut => "Corta",
-            Op::Join => "Une",
+            Op::Cut => "Corte",
+            Op::Join => "Saliência",
         }
     }
 }
