@@ -377,6 +377,28 @@ impl App {
                     "Suportes sob a placa (nos furos de fixação, ou nervuras)",
                 );
             });
+        egui::CollapsingHeader::new("Orelhas de fixação")
+            .default_open(false)
+            .show(ui, |ui| {
+                egui::ComboBox::from_id_salt("ears_layout")
+                    .selected_text(self.enc.ears.layout.label())
+                    .show_ui(ui, |ui| {
+                        for l in EarLayout::ALL {
+                            ui.selectable_value(&mut self.enc.ears.layout, l, l.label());
+                        }
+                    });
+                if self.enc.ears.layout != EarLayout::None {
+                    ui.horizontal(|ui| {
+                        dv(ui, &mut self.enc.ears.len, "Saída ", 4.0, 40.0);
+                        dv(ui, &mut self.enc.ears.width, "Largura ", 6.0, 40.0);
+                    });
+                    ui.horizontal(|ui| {
+                        dv(ui, &mut self.enc.ears.thick, "Espessura ", 1.5, 10.0);
+                        dv(ui, &mut self.enc.ears.hole, "Furo Ø ", 2.0, 10.0);
+                    });
+                }
+                ui.small("Abas com furo na base da caixa, para parafusá-la numa parede ou superfície. A aba sai pelos lados menores e a largura total da peça aumenta.");
+            });
         egui::CollapsingHeader::new("Recortes de conectores").show(ui, |ui| {
             ui.checkbox(
                 &mut self.enc.cutouts,

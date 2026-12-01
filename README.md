@@ -116,6 +116,15 @@ na vista Superior, podem ser editadas ou removidas na lista da seção Parafusos
 do painel e são trazidas para dentro da cavidade se ficarem fora. **Limpar**
 remove os parafusos livres. Dá para desligar os postes de canto e usar só os seus.
 
+## Orelhas de fixação
+
+Na seção **Orelhas de fixação** (aba Caixa) ou pelo botão **Orelhas** da barra,
+a caixa ganha abas com furo na base, para ser parafusada numa parede ou
+superfície. Escolha 2 orelhas (uma em cada lado menor) ou 4 (duas por lado,
+perto dos cantos; em caixas estreitas vira uma por lado) e ajuste saída,
+largura, espessura e diâmetro do furo. A largura total da peça aumenta pela
+saída das abas, e a checagem de mesa da impressora já considera isso.
+
 ## Ajuda rápida
 
 Pressione **F1** (ou o botão **Ajuda** no topo) para abrir a ajuda: roteiro de

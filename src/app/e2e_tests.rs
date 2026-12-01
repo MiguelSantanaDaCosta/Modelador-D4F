@@ -937,3 +937,53 @@ fn parafuso_livre_por_clique_na_vista_superior() {
     a.do_undo();
     assert!(a.enc.lid_screws.is_empty());
 }
+
+/// Renderiza a caixa com orelhas, parafusos livres e (quando houver) outros
+/// recursos de montagem em `INSPECAO_DIR/montagem.rgb` (1000×600).
+#[test]
+#[ignore]
+fn inspecao_visual_da_montagem() {
+    let Ok(dir) = std::env::var("INSPECAO_DIR") else {
+        return;
+    };
+    let mut a = app();
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa teste",
+        Vec3::new(60.0, 12.0, 45.0),
+    )));
+    a.enc.ears.layout = enclosure::EarLayout::FourCorners;
+    a.enc.gap = 9.0;
+    a.enc.lid_screws = vec![[30.0, -2.0]];
+    a.generate_enclosure(enclosure::Part::Base, false);
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    let s = a.solid.as_ref().unwrap();
+    let (lo, hi) = s.bounds();
+    let c = (lo + hi) / 2.0;
+    let eye = c + Vec3::new(70.0, 110.0, 120.0);
+    let view = glam::camera::rh::view::look_at_mat4(eye, c, Vec3::Y);
+    let proj = glam::camera::rh::proj::opengl::perspective(
+        45f32.to_radians(),
+        1000.0 / 600.0,
+        1.0,
+        20000.0,
+    );
+    let img = render::render(
+        1000,
+        600,
+        proj * view,
+        eye,
+        Some(s),
+        &[],
+        false,
+        &a.material,
+    );
+    let raw: Vec<u8> = img
+        .pixels
+        .iter()
+        .flat_map(|px| {
+            let al = px.a() as f32 / 255.0;
+            [px.r(), px.g(), px.b()].map(|c| (c as f32 + 38.0 * (1.0 - al)) as u8)
+        })
+        .collect();
+    std::fs::write(format!("{dir}/montagem.rgb"), raw).unwrap();
+}

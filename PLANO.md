@@ -134,7 +134,8 @@ Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
 2. **Montagem e impressão**
    - [x] Parafusos da tampa em posições livres (ferramenta Livre na aba Caixa;
      clique na vista Superior ou numa face do 3D; lista editável no painel).
-   - [ ] Orelhas de fixação para parafusar a caixa numa superfície.
+   - [x] Orelhas de fixação para parafusar a caixa numa superfície (2 ou 4 abas
+     com furo; saída, largura, espessura e furo configuráveis).
    - [ ] Dobradiças de pino (caixa e tampa presas por um eixo).
    - [ ] Reforços de canto (cotovelos em L ou gussets dentro da caixa).
    - [ ] Análises extras: balanços sem apoio, furos pequenos para o bico e folga

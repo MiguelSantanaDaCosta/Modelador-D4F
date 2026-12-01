@@ -369,6 +369,19 @@ impl App {
                 self.enc.lid_screws.clear();
             }
         });
+        group(ui, "Fixação da caixa", |ui| {
+            let on = self.enc.ears.layout != enclosure::EarLayout::None;
+            if command_button(ui, Icon::Fit, "Orelhas", on, true)
+                .on_hover_text("Abas com furo para parafusar a caixa numa superfície (ajustes na seção Orelhas de fixação)")
+                .clicked()
+            {
+                self.enc.ears.layout = if on {
+                    enclosure::EarLayout::None
+                } else {
+                    enclosure::EarLayout::TwoSides
+                };
+            }
+        });
         group(ui, "Peça ativa", |ui| {
             for (part, icon, name) in [
                 (enclosure::Part::Base, Icon::Box, "Caixa"),
