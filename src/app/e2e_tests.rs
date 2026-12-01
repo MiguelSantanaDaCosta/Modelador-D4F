@@ -980,6 +980,10 @@ fn inspecao_visual_da_montagem() {
         Vec3::new(60.0, 12.0, 45.0),
     )));
     a.enc.ears.layout = enclosure::EarLayout::FourCorners;
+    if let Ok(e) = std::env::var("EDGE_R") {
+        a.enc.edge_r = e.parse().unwrap();
+        a.enc.corner_r = 8.0;
+    }
     a.enc.gap = 9.0;
     a.enc.lid_screws = vec![[30.0, -2.0]];
     a.enc.braces.on = true;
@@ -993,7 +997,11 @@ fn inspecao_visual_da_montagem() {
         let s = a.solid.as_ref().unwrap();
         let (lo, hi) = s.bounds();
         let c = (lo + hi) / 2.0;
-        let eye = c + Vec3::new(60.0, 90.0, -130.0); // por trás da caixa
+        let eye = if std::env::var("POR_BAIXO").is_ok() {
+            c + Vec3::new(80.0, -50.0, 90.0) // de frente e de baixo, para ver o fundo
+        } else {
+            c + Vec3::new(60.0, 90.0, -130.0) // por trás da caixa
+        };
         let view = glam::camera::rh::view::look_at_mat4(eye, c, Vec3::Y);
         let proj = glam::camera::rh::proj::opengl::perspective(
             45f32.to_radians(),

@@ -414,31 +414,83 @@ impl Gen {
     }
 }
 
-/// Canto das arestas horizontais externas, limitado pela espessura do material
-/// para não atravessar a parede.
-fn edge_corner(p: &EncParams, thickness: f32) -> Corner {
-    let size = p.edge_r.min(thickness - 0.3).max(0.0);
-    Corner {
-        size: if size < 0.2 { 0.0 } else { size },
-        chamfer: p.edge_chamfer,
+/// Menor espessura de parede que o arredondamento deve preservar no canto.
+const MIN_EDGE_WALL: f32 = 1.2;
+
+/// Maior raio de arredondamento do fundo da caixa sem que a curva externa
+/// atravesse o canto interno da cavidade: o canto interno fica a (parede, piso)
+/// do canto externo e precisa sobrar `MIN_EDGE_WALL` de material na diagonal.
+pub fn bottom_edge_limit(wall: f32, floor: f32) -> f32 {
+    let (a, b, t) = (wall, floor, MIN_EDGE_WALL.min(wall.min(floor)));
+    let s = a + b - t;
+    let disc = s * s - (a * a + b * b - t * t);
+    let root = if disc >= 0.0 { s + disc.sqrt() } else { s };
+    root.max(a.min(b))
+}
+
+/// Raios efetivos (fundo da caixa, topo da tampa) para estes parâmetros.
+pub fn edge_radii(p: &EncParams, l: &Layout) -> (f32, f32) {
+    if p.edge_r < 0.2 {
+        return (0.0, 0.0);
+    }
+    let size = l.out_max - l.out_min;
+    // nunca mais que ~45% da menor dimensão externa
+    let cap = 0.45 * size.x.min(size.z).min(size.y);
+    let bottom = p.edge_r.min(bottom_edge_limit(p.wall, p.floor)).min(cap);
+    // o topo da tampa mantém ao menos 0,8 mm de borda na parede da tampa
+    let top = p.edge_r.min((p.lid - 0.8).max(0.0)).min(cap);
+    (
+        if bottom < 0.2 { 0.0 } else { bottom },
+        if top < 0.2 { 0.0 } else { top },
+    )
+}
+
+/// Perfil retangular (no plano da vista) com cantos inferiores de raio `rb` e
+/// superiores de raio `rt` (arco ou chanfro), em ordem anti-horária.
+fn rounded_profile(min: Vec2, max: Vec2, rb: f32, rt: f32, chamfer: bool) -> Geometry {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    const SEG: usize = 10;
+    let mut pts: Vec<Vec2> = vec![];
+    // cada canto: centro, raio, ângulo inicial (varre +90°)
+    let corners = [
+        (Vec2::new(min.x + rb, min.y + rb), rb, PI),
+        (Vec2::new(max.x - rb, min.y + rb), rb, PI + FRAC_PI_2),
+        (Vec2::new(max.x - rt, max.y - rt), rt, 0.0),
+        (Vec2::new(min.x + rt, max.y - rt), rt, FRAC_PI_2),
+    ];
+    let sharp = [
+        Vec2::new(min.x, min.y),
+        Vec2::new(max.x, min.y),
+        Vec2::new(max.x, max.y),
+        Vec2::new(min.x, max.y),
+    ];
+    for (i, (c, r, a0)) in corners.into_iter().enumerate() {
+        if r < 0.05 {
+            pts.push(sharp[i]);
+        } else if chamfer {
+            // dois pontos nas extremidades do arco
+            for a in [a0, a0 + FRAC_PI_2] {
+                pts.push(c + Vec2::new(a.cos(), a.sin()) * r);
+            }
+        } else {
+            for k in 0..=SEG {
+                let a = a0 + FRAC_PI_2 * k as f32 / SEG as f32;
+                pts.push(c + Vec2::new(a.cos(), a.sin()) * r);
+            }
+        }
+    }
+    Geometry::Poly {
+        corners: vec![Corner::default(); pts.len()],
+        pts,
     }
 }
 
-/// Vista lateral do invólucro com os mesmos cantos, para que as arestas ao
-/// longo de X também fiquem arredondadas.
-fn push_side_edges(g: &mut Gen, l: &Layout, y0: f32, y1: f32, corner: Corner) {
-    let (a, b) = view_rect(
-        ViewKind::Right,
-        Vec3::new(l.out_min.x, y0, l.out_min.z),
-        Vec3::new(l.out_max.x, y1, l.out_max.z),
-    );
+/// Perfil externo em vista frontal ou lateral com o arredondamento pedido.
+fn push_profile(g: &mut Gen, view: ViewKind, lo: Vec3, hi: Vec3, rb: f32, rt: f32, chamfer: bool) {
+    let (a, b) = view_rect(view, lo, hi);
     g.push(
-        ViewKind::Right,
-        Geometry::Rect {
-            min: a.min(b),
-            max: a.max(b),
-            corner,
-        },
+        view,
+        rounded_profile(a.min(b), a.max(b), rb, rt, chamfer),
         Op::Add,
         None,
         0,
@@ -465,6 +517,20 @@ fn corner_post_centers(l: &Layout, post_d: f32) -> [(f32, f32); 4] {
         (l.cav_max.x - r, l.cav_min.z + r),
         (l.cav_min.x + r, l.cav_max.z - r),
         (l.cav_max.x - r, l.cav_max.z - r),
+    ]
+}
+
+/// Vértices (x, z) do reforço de um canto. O vértice do canto fica 0,3 mm
+/// dentro da parede *na curva real* da cavidade (que é arredondada quando o raio
+/// dos cantos é grande); assim o reforço nunca sai pela parede externa.
+pub fn brace_triangle(p: &EncParams, cx: f32, cz: f32, sx: f32, sz: f32, len: f32) -> [Vec2; 3] {
+    let ri = (p.corner_r - p.wall).max(0.0);
+    // a curva recua ri·(1 − 1/√2) do canto quadrado, ao longo da diagonal
+    let k = ri * (1.0 - std::f32::consts::FRAC_1_SQRT_2) - 0.3;
+    [
+        Vec2::new(cx + sx * k, cz + sz * k),
+        Vec2::new(cx + sx * len, cz - sz * 0.4),
+        Vec2::new(cx - sx * 0.4, cz + sz * len),
     ]
 }
 
@@ -672,21 +738,28 @@ pub fn generate(
 
     match part {
         Part::Base => {
-            // Casca externa e cavidade (aberta em cima)
-            let edge = edge_corner(p, p.wall.min(p.floor));
-            g.push(
+            // Casca externa e cavidade (aberta em cima). Fundo arredondado; a
+            // borda de cima fica reta para a emenda com a tampa ser limpa.
+            let (rb, _) = edge_radii(p, &l);
+            push_profile(
+                &mut g,
                 ViewKind::Front,
-                Geometry::Rect {
-                    min: Vec2::new(l.out_min.x, l.out_min.y),
-                    max: Vec2::new(l.out_max.x, l.out_max.y),
-                    corner: edge,
-                },
-                Op::Add,
-                None,
-                0,
+                l.out_min,
+                l.out_max,
+                rb,
+                0.0,
+                p.edge_chamfer,
             );
-            if edge.size > 0.0 {
-                push_side_edges(&mut g, &l, l.out_min.y, l.out_max.y, edge);
+            if rb > 0.0 {
+                push_profile(
+                    &mut g,
+                    ViewKind::Right,
+                    l.out_min,
+                    l.out_max,
+                    rb,
+                    0.0,
+                    p.edge_chamfer,
+                );
             }
             g.push(
                 ViewKind::Top,
@@ -762,13 +835,9 @@ pub fn generate(
 
             // Reforços triangulares nos cantos internos
             for (cx, cz, sx, sz, len, height) in brace_corners(molds, &l, p) {
-                // (x, z) do mundo -> coordenadas da vista Superior (x, -z); o
-                // vértice do canto entra 0,4 mm na parede para unir bem.
-                let mut pts = vec![
-                    Vec2::new(cx - sx * 0.4, -(cz - sz * 0.4)),
-                    Vec2::new(cx + sx * len, -(cz - sz * 0.4)),
-                    Vec2::new(cx - sx * 0.4, -(cz + sz * len)),
-                ];
+                // Triângulo em (x, z) do mundo -> vista Superior (x, -z).
+                let tri = brace_triangle(p, cx, cz, sx, sz, len);
+                let mut pts: Vec<Vec2> = tri.iter().map(|q| Vec2::new(q.x, -q.y)).collect();
                 let area = (pts[1] - pts[0]).perp_dot(pts[2] - pts[0]);
                 if area < 0.0 {
                     pts.reverse();
@@ -806,6 +875,27 @@ pub fn generate(
                     ),
                     Op::Join,
                     Some((y0 - 0.01, y0 + e.thick)),
+                    gr,
+                );
+                // Raiz da aba: preenche o canto arredondado do fundo, só na altura
+                // do piso, para a aba não ficar presa por uma lasca fina.
+                let (rb, _) = edge_radii(p, &l);
+                let root = rb.max(0.6) + 0.6;
+                let (rx0, rx1) = if side < 0.0 {
+                    (l.out_min.x - 0.01, l.out_min.x + root)
+                } else {
+                    (l.out_max.x - root, l.out_max.x + 0.01)
+                };
+                g.push(
+                    ViewKind::Top,
+                    rect_top(
+                        Vec3::new(rx0, y0, z - e.width / 2.0),
+                        Vec3::new(rx1, y0, z + e.width / 2.0),
+                        0.0,
+                        false,
+                    ),
+                    Op::Join,
+                    Some((y0 - 0.01, y0 + e.thick.min(p.floor))),
                     gr,
                 );
                 let hx = if side < 0.0 {
@@ -964,21 +1054,15 @@ pub fn generate(
         }
         Part::Lid => {
             let top = cav_top;
-            // Placa da tampa
-            let edge = edge_corner(p, p.lid);
-            g.push(
-                ViewKind::Front,
-                Geometry::Rect {
-                    min: Vec2::new(l.out_min.x, top),
-                    max: Vec2::new(l.out_max.x, top + p.lid),
-                    corner: edge,
-                },
-                Op::Add,
-                None,
-                0,
+            // Placa da tampa: topo arredondado, base reta (emenda com a caixa)
+            let (_, rt) = edge_radii(p, &l);
+            let (plo, phi) = (
+                Vec3::new(l.out_min.x, top, l.out_min.z),
+                Vec3::new(l.out_max.x, top + p.lid, l.out_max.z),
             );
-            if edge.size > 0.0 {
-                push_side_edges(&mut g, &l, top, top + p.lid, edge);
+            push_profile(&mut g, ViewKind::Front, plo, phi, 0.0, rt, p.edge_chamfer);
+            if rt > 0.0 {
+                push_profile(&mut g, ViewKind::Right, plo, phi, 0.0, rt, p.edge_chamfer);
             }
             g.push(
                 ViewKind::Top,
@@ -1591,10 +1675,16 @@ mod tests {
         let ms = molds();
         let mut p = EncParams::default();
         p.edge_r = 50.0;
-        assert!(edge_corner(&p, p.wall).size < p.wall);
+        let l = layout(&ms, &p).unwrap();
+        let (rb, rt) = edge_radii(&p, &l);
+        assert!(
+            rb <= bottom_edge_limit(p.wall, p.floor) + 1e-4,
+            "fundo {rb}"
+        );
+        assert!(rt <= p.lid - 0.8 + 1e-4, "topo da tampa {rt}");
         assert!(volume_base(&ms, &p) > 1000.0, "ainda gera uma caixa");
         p.edge_r = 0.0;
-        assert_eq!(edge_corner(&p, p.wall).size, 0.0);
+        assert_eq!(edge_radii(&p, &l), (0.0, 0.0));
     }
 
     #[test]
@@ -2660,6 +2750,196 @@ mod tests_suportes_livres_de_componentes {
         ]];
         for (nome, v) in invasao(&ms, &p) {
             assert!(v < 0.05, "o poste livre invade {nome}: {v} mm³");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests_bordas_redondas {
+    use super::*;
+    use crate::sketch::Sketches;
+    use crate::solid::{BuildOpts, Solid, build};
+
+    fn placa() -> Vec<PlacedMold> {
+        vec![PlacedMold::new(crate::mold::custom_component(
+            "Placa",
+            Vec3::new(60.0, 12.0, 40.0),
+        ))]
+    }
+
+    fn solido(p: &EncParams, part: Part) -> Solid {
+        let mut sk = Sketches::default();
+        for (v, s) in generate(&placa(), p, part, 0).unwrap().shapes {
+            sk.view_mut(v).push(s);
+        }
+        build(&sk, BuildOpts::default()).unwrap()
+    }
+
+    /// Caixa simples, sem recursos internos que criariam paredes finas próprias.
+    fn lisa(edge: f32, wall: f32) -> EncParams {
+        EncParams {
+            wall,
+            floor: wall,
+            corner_r: 6.0,
+            corner_posts: false,
+            standoffs: false,
+            cutouts: false,
+            edge_r: edge,
+            ..EncParams::default()
+        }
+    }
+
+    #[test]
+    fn limite_do_fundo_cresce_com_a_espessura() {
+        let a = bottom_edge_limit(2.0, 2.0);
+        assert!((a - 3.93).abs() < 0.05, "{a}");
+        assert!(bottom_edge_limit(3.0, 3.0) > a + 1.5);
+        // raio pequeno nunca é limitado
+        assert!(bottom_edge_limit(2.0, 2.0) >= 2.0);
+    }
+
+    #[test]
+    fn raios_efetivos_respeitam_os_limites() {
+        let ms = placa();
+        let p = lisa(10.0, 2.0);
+        let l = layout(&ms, &p).unwrap();
+        let (rb, rt) = edge_radii(&p, &l);
+        assert!(
+            (rb - bottom_edge_limit(2.0, 2.0)).abs() < 1e-3,
+            "fundo {rb}"
+        );
+        assert!((rt - (p.lid - 0.8)).abs() < 1e-3, "topo {rt}");
+        assert_eq!(edge_radii(&lisa(0.0, 2.0), &l), (0.0, 0.0));
+    }
+
+    #[test]
+    fn raio_grande_no_fundo_mantem_a_parede_acima_do_minimo() {
+        // a análise de espessura mede a parede em todo o contorno, inclusive no canto
+        for (edge, wall) in [(3.9, 2.0), (6.0, 3.0)] {
+            let p = lisa(edge, wall);
+            let s = solido(&p, Part::Base);
+            let r = crate::thickness::analyze(&s, 1.0, 4000);
+            let min = r.min.unwrap();
+            assert!(
+                min >= MIN_EDGE_WALL * 0.85,
+                "raio {edge}, parede {wall}: espessura mínima {min}"
+            );
+        }
+    }
+
+    #[test]
+    fn mais_arredondado_tira_mais_material_e_mantem_as_medidas() {
+        let reta = solido(&lisa(0.0, 2.0), Part::Base);
+        let suave = solido(&lisa(2.0, 2.0), Part::Base);
+        let redonda = solido(&lisa(3.9, 2.0), Part::Base);
+        assert!(redonda.volume() < suave.volume() - 5.0);
+        assert!(suave.volume() < reta.volume() - 5.0);
+        let (l0, h0) = reta.bounds();
+        let (l1, h1) = redonda.bounds();
+        assert!((l0 - l1).length() < 0.01 && (h0 - h1).length() < 0.01);
+    }
+
+    #[test]
+    fn emenda_entre_caixa_e_tampa_fica_reta() {
+        let p = lisa(3.0, 2.0);
+        let sem = lisa(0.0, 2.0);
+        // a borda de cima da caixa e a de baixo da tampa não perdem material
+        // nas extremidades: as alturas e larguras externas continuam iguais
+        for part in [Part::Base, Part::Lid] {
+            let (a0, a1) = solido(&sem, part).bounds();
+            let (b0, b1) = solido(&p, part).bounds();
+            assert!(
+                (a0 - b0).length() < 0.01 && (a1 - b1).length() < 0.01,
+                "{part:?}"
+            );
+        }
+        // e a tampa arredondada em cima perde volume
+        assert!(solido(&p, Part::Lid).volume() < solido(&sem, Part::Lid).volume() - 0.5);
+    }
+
+    #[test]
+    fn chanfro_tambem_funciona_no_fundo() {
+        let mut p = lisa(3.0, 2.0);
+        let arred = solido(&p, Part::Base).volume();
+        p.edge_chamfer = true;
+        let cham = solido(&p, Part::Base).volume();
+        let reta = solido(&lisa(0.0, 2.0), Part::Base).volume();
+        assert!(cham < reta - 1.0 && (cham - arred).abs() > 0.1);
+    }
+}
+
+#[cfg(test)]
+mod tests_orelhas_com_fundo_redondo {
+    use super::*;
+    use crate::sketch::Sketches;
+    use crate::solid::{BuildOpts, build};
+    use manifold3d::Manifold;
+
+    /// Com o fundo bem arredondado a aba continua inteira e unida à caixa:
+    /// a malha é um único corpo e não há peça solta.
+    #[test]
+    fn orelha_fica_ligada_a_caixa_com_fundo_arredondado() {
+        let ms = vec![PlacedMold::new(crate::mold::custom_component(
+            "Placa",
+            Vec3::new(60.0, 12.0, 45.0),
+        ))];
+        let p = EncParams {
+            edge_r: 3.9,
+            corner_r: 8.0,
+            ears: Ears {
+                layout: EarLayout::FourCorners,
+                ..Ears::default()
+            },
+            ..EncParams::default()
+        };
+        let mut sk = Sketches::default();
+        for (v, s) in generate(&ms, &p, Part::Base, 0).unwrap().shapes {
+            sk.view_mut(v).push(s);
+        }
+        let s = build(&sk, BuildOpts::default()).unwrap();
+        let v: Vec<f32> = s.verts.iter().flat_map(|v| v.to_array()).collect();
+        let i: Vec<u32> = s.tris.iter().flatten().copied().collect();
+        let m = Manifold::from_mesh_f32(&v, 3, &i).expect("malha fechada");
+        assert_eq!(m.decompose().len(), 1, "peças soltas na caixa");
+        // a aba tem espessura cheia onde sai da parede
+        let (lo, _) = s.bounds();
+        assert!(lo.x < -5.0, "as abas existem: {}", lo.x);
+    }
+}
+
+#[cfg(test)]
+mod tests_reforco_em_canto_redondo {
+    use super::*;
+    use crate::sketch::{Op, Shape};
+
+    /// Com raio de canto grande, nenhum vértice do reforço sai do contorno
+    /// externo arredondado da caixa.
+    #[test]
+    fn reforco_nao_sai_pela_parede_externa() {
+        let ms = vec![PlacedMold::new(crate::mold::custom_component(
+            "Placa",
+            Vec3::new(60.0, 12.0, 45.0),
+        ))];
+        for corner_r in [0.0, 3.0, 8.0, 14.0] {
+            let mut p = EncParams {
+                gap: 10.0,
+                corner_posts: false,
+                corner_r,
+                ..EncParams::default()
+            };
+            p.braces.on = true;
+            let l = layout(&ms, &p).unwrap();
+            let fora = Shape::new(rect_top(l.out_min, l.out_max, p.corner_r, false), Op::Add);
+            for (cx, cz, sx, sz, len, _) in brace_corners(&ms, &l, &p) {
+                for q in brace_triangle(&p, cx, cz, sx, sz, len) {
+                    assert!(
+                        fora.contains(Vec2::new(q.x, -q.y)),
+                        "raio {corner_r}: vértice ({}, {}) fora do contorno externo",
+                        q.x,
+                        q.y
+                    );
+                }
+            }
         }
     }
 }

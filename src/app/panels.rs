@@ -265,23 +265,54 @@ impl App {
         }
         ui.small("A textura é apenas visual: não altera a malha nem o STL exportado.");
         ui.separator();
-        ui.label("Bordas da caixa");
+        ui.label(egui::RichText::new("Bordas da caixa").strong());
+        ui.small("Estilos prontos (ajustam cantos, arestas e espessuras):");
+        ui.horizontal_wrapped(|ui| {
+            for (name, corner, edge, thick) in [
+                ("Reto", 0.0, 0.0, 2.0),
+                ("Suave", 4.0, 2.0, 2.0),
+                ("Redondo", 6.0, 3.9, 2.0),
+                ("Muito redondo", 10.0, 5.5, 3.0),
+            ] {
+                if ui.button(name).clicked() {
+                    self.enc.corner_r = corner;
+                    self.enc.edge_r = edge;
+                    self.enc.edge_chamfer = false;
+                    self.enc.wall = thick;
+                    self.enc.floor = thick;
+                    self.enc.lid = thick.max(self.enc.lid);
+                }
+            }
+        });
         ui.add(
             egui::DragValue::new(&mut self.enc.corner_r)
                 .speed(0.1)
                 .range(0.0..=30.0)
-                .prefix("Raio dos cantos ")
+                .prefix("Raio dos cantos (vertical) ")
                 .suffix(" mm"),
         );
         ui.add(
             egui::DragValue::new(&mut self.enc.edge_r)
                 .speed(0.05)
-                .range(0.0..=10.0)
-                .prefix("Arestas horizontais ")
+                .range(0.0..=12.0)
+                .prefix("Raio das arestas ")
                 .suffix(" mm"),
         );
         ui.checkbox(&mut self.enc.edge_chamfer, "Chanfro em vez de arredondado");
-        ui.small("O raio das arestas é limitado pela espessura da parede, do piso ou da tampa. A caixa é regerada se a atualização automática estiver ligada.");
+        if let Ok(l) = enclosure::layout(&self.molds, &self.enc) {
+            let (rb, rt) = enclosure::edge_radii(&self.enc, &l);
+            if self.enc.edge_r >= 0.2 {
+                ui.small(format!(
+                    "Aplicado: fundo da caixa {rb:.1} mm · topo da tampa {rt:.1} mm"
+                ));
+                if rb + 0.05 < self.enc.edge_r || rt + 0.05 < self.enc.edge_r {
+                    ui.small(
+                        "Limitado pela espessura: aumente a parede, o piso ou a tampa para arredondar mais sem afinar o canto.",
+                    );
+                }
+            }
+        }
+        ui.small("O fundo da caixa e o topo da tampa são arredondados; a emenda entre as duas peças fica reta. A caixa é regerada se a atualização automática estiver ligada.");
         ui.separator();
         ui.label(&self.status);
     }

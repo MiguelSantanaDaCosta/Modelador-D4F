@@ -231,8 +231,14 @@ vertical, textura de pontos) ou ajuste:
 - **Aparência no 3D**: cor (prontas ou livre) e textura procedural (granulado,
   escovado, quadriculado) com tamanho e contraste. É só visual: não altera a
   malha nem o STL, e fica salva no projeto.
-- **Bordas**: raio dos cantos em planta e das arestas horizontais, com opção de
-  chanfro. O raio das arestas é limitado pela espessura do material.
+- **Bordas**: estilos prontos (**Reto**, **Suave**, **Redondo**, **Muito
+  redondo**) ou ajuste manual do raio dos cantos (vertical) e do raio das
+  arestas, com opção de chanfro. O fundo da caixa e o topo da tampa são
+  arredondados e a emenda entre as duas peças fica reta. O raio do fundo vai até
+  onde a curva externa não atravessa o canto interno da cavidade (cerca de 3,9 mm
+  com paredes de 2 mm; mais com paredes mais grossas, como no estilo Muito
+  redondo, que usa 3 mm). O painel mostra o raio realmente aplicado e avisa
+  quando algo foi limitado pela espessura.
 
 Depois clique em **Colocar na face (clicar no 3D)**, passe o mouse sobre a face
 para ver o contorno e clique. O acabamento vira formas comuns agrupadas (entram
