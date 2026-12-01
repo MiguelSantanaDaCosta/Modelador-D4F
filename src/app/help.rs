@@ -64,7 +64,7 @@ pub(crate) const AREAS: [(&str, &str); 6] = [
     ),
     (
         "Painel de formas",
-        "Formas prontas, saídas e componentes para colocar por clique ou arrasto.",
+        "Formas prontas (caixa, cilindro, ranhura, hexágono...) para colocar por clique ou arrasto.",
     ),
     (
         "Barra de status",

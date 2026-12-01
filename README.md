@@ -106,6 +106,16 @@ vermelhos na vista 3D (mais vermelho = mais fino). A marcação some quando o
 sólido muda, e é preciso analisar de novo. É uma amostragem: detalhes menores
 que o espaçamento entre pontos podem passar despercebidos.
 
+## Suportes e componentes
+
+Os suportes sob as placas (postes nos furos de fixação e nervuras) e os
+parafusos da tampa nunca entram dentro de outro componente. Quando uma coluna
+de suporte cairia dentro de um componente que está mais embaixo (por exemplo um
+display sobreposto a uma placa em outra altura), esse suporte é dispensado e a
+barra de status avisa quantos foram ignorados. Se o componente de cima ficar sem
+apoio, mude a altura ou a posição dele na aba Moldes. Os testes verificam, nos
+44 projetos de exemplo do Fritzing, que a caixa não invade nenhum componente.
+
 ## Parafusos livres da tampa
 
 Além dos postes dos 4 cantos, a tampa pode ser parafusada em qualquer posição:
@@ -173,8 +183,8 @@ dá para colocar no projeto sem desenhar:
   até lá. Escolha **Base**, **Saliência** ou **Corte** e o tamanho no próprio
   painel. Numa face do 3D, Corte faz um furo, Saliência faz um relevo (a
   profundidade/altura fica no painel) e Base vira Saliência.
-- **Saídas prontas** (USB, HDMI, RJ45...) e **Componentes** da biblioteca,
-  também arrastáveis para as vistas.
+- Saídas prontas (USB, HDMI, RJ45...) e componentes da biblioteca continuam nas
+  abas **Caixa** e **Componentes**; o painel de formas não os repete.
 - Ao selecionar uma forma simples (retângulo, círculo ou ranhura), uma **caixa
   de dimensões** aparece na parte de baixo das vistas para editar largura e
   altura (ou diâmetro) mantendo o centro; Ctrl+Z desfaz.

@@ -98,6 +98,34 @@ fn projetos_reais_atravessam_o_fluxo_completo() {
         let (lo, hi) = s.bounds();
         assert!(s.volume() > 1.0 && (hi - lo).length() < 900.0, "{nome}");
 
+        // 1b. nenhum componente fica dentro de material da caixa
+        {
+            let sol = a.solid.as_ref().unwrap();
+            let v: Vec<f32> = sol.verts.iter().flat_map(|v| v.to_array()).collect();
+            let i: Vec<u32> = sol.tris.iter().flatten().copied().collect();
+            if let Ok(caixa) = manifold3d::Manifold::from_mesh_f32(&v, 3, &i) {
+                // a peça ativa neste ponto é a caixa (mark_on_box mantém a ativa)
+                if a.enc_part == enclosure::Part::Base {
+                    for m in a.molds.iter().filter(|m| m.visible) {
+                        let (lo, hi) = m.body_box();
+                        let corpo = manifold3d::Manifold::cube(
+                            (hi.x - lo.x) as f64,
+                            (hi.y - lo.y) as f64,
+                            (hi.z - lo.z) as f64,
+                            false,
+                        )
+                        .translate(lo.x as f64, lo.y as f64, lo.z as f64);
+                        let inv = caixa.intersection(&corpo).volume().abs();
+                        assert!(
+                            inv < 0.05,
+                            "{nome}: a caixa invade {} em {inv} mm³",
+                            m.comp.name
+                        );
+                    }
+                }
+            }
+        }
+
         // 2. desmarcar tudo muda ou mantém a caixa, e voltar a marcar restaura
         let com = volume(&a);
         for m in &mut a.molds {
@@ -993,4 +1021,60 @@ fn inspecao_visual_da_montagem() {
             .collect();
         std::fs::write(format!("{dir}/{nome}.rgb"), raw).unwrap();
     }
+}
+
+/// Em todos os projetos de exemplo, a caixa gerada não invade nenhum componente.
+#[test]
+#[ignore]
+fn todos_os_projetos_reais_sem_invasao_de_componentes() {
+    let Some((mut index, files)) = examples() else {
+        return;
+    };
+    let (mut testados, mut ruins) = (0, vec![]);
+    for file in files {
+        let mut a = app();
+        a.fz_index = std::mem::take(&mut index);
+        a.fz_proj = file.to_string_lossy().into();
+        a.fz_replace = true;
+        a.import_fz_project();
+        index = std::mem::take(&mut a.fz_index);
+        if a.molds.is_empty() {
+            continue;
+        }
+        a.generate_enclosure(enclosure::Part::Base, false);
+        let Some(sol) = solid::build(&a.sk, BuildOpts::default()) else {
+            continue;
+        };
+        let v: Vec<f32> = sol.verts.iter().flat_map(|v| v.to_array()).collect();
+        let i: Vec<u32> = sol.tris.iter().flatten().copied().collect();
+        let Ok(caixa) = manifold3d::Manifold::from_mesh_f32(&v, 3, &i) else {
+            continue;
+        };
+        testados += 1;
+        for m in a.molds.iter().filter(|m| m.visible) {
+            let (lo, hi) = m.body_box();
+            let corpo = manifold3d::Manifold::cube(
+                (hi.x - lo.x) as f64,
+                (hi.y - lo.y) as f64,
+                (hi.z - lo.z) as f64,
+                false,
+            )
+            .translate(lo.x as f64, lo.y as f64, lo.z as f64);
+            let inv = caixa.intersection(&corpo).volume().abs();
+            if inv > 0.05 {
+                ruins.push(format!(
+                    "{} · {}: {inv:.1} mm³",
+                    file.file_name().unwrap().to_string_lossy(),
+                    m.comp.name
+                ));
+            }
+        }
+    }
+    println!("{testados} projetos testados");
+    assert!(
+        ruins.is_empty(),
+        "{} invasões:\n{}",
+        ruins.len(),
+        ruins.join("\n")
+    );
 }

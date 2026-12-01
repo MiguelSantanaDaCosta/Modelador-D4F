@@ -25,7 +25,8 @@ fn dv(ui: &mut egui::Ui, v: &mut f32, prefix: &str, lo: f32, hi: f32) {
 }
 
 impl App {
-    /// Painel direito: formas prontas para arrastar, saídas e componentes.
+    /// Painel direito: só as formas prontas. Saídas e componentes já têm lugar
+    /// próprio nas abas Caixa e Componentes.
     pub(crate) fn shapes_panel(&mut self, ui: &mut egui::Ui) {
         ui.label(egui::RichText::new("Formas").strong().size(14.0));
         ui.small("Clique para escolher e depois clique numa vista ou face do 3D, ou arraste a forma até lá.");
@@ -74,35 +75,6 @@ impl App {
         });
         dv(ui, &mut self.prim.depth, "Profundidade/altura ", 0.2, 50.0);
         ui.small("Profundidade (furo) ou altura (relevo) usada ao colocar numa face do 3D.");
-        ui.separator();
-        egui::CollapsingHeader::new(egui::RichText::new("Saídas prontas").strong())
-            .id_salt("painel_saidas")
-            .default_open(true)
-            .show(ui, |ui| {
-                ui.small("Arraste para uma vista ou parede do 3D.");
-                self.port_palette(ui);
-            });
-        egui::CollapsingHeader::new(egui::RichText::new("Componentes").strong())
-            .id_salt("painel_componentes")
-            .default_open(true)
-            .show(ui, |ui| {
-                ui.small("Arraste um componente para uma vista.");
-                for (i, c) in self.library.iter().enumerate() {
-                    let r = ui
-                        .add(
-                            egui::Label::new(format!(
-                                "{}  ({:.0}×{:.0}×{:.0})",
-                                c.name, c.size.x, c.size.z, c.size.y
-                            ))
-                            .sense(Sense::click_and_drag()),
-                        )
-                        .on_hover_cursor(egui::CursorIcon::Grab);
-                    r.dnd_set_drag_payload(DragPayload::Library(i));
-                }
-                if ui.button("Buscar na biblioteca Fritzing").clicked() {
-                    self.tab = Tab::Fritz;
-                }
-            });
     }
 
     /// Caixa flutuante de dimensões da forma selecionada.

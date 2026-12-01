@@ -308,6 +308,8 @@ pub fn layout(molds: &[PlacedMold], p: &EncParams) -> Result<Layout, String> {
 pub struct Gen {
     pub shapes: Vec<(ViewKind, Shape)>,
     pub next_group: u32,
+    /// Avisos para o usuário (ex.: suportes dispensados por invadirem componentes).
+    pub notes: Vec<String>,
 }
 
 impl Gen {
@@ -564,6 +566,24 @@ pub fn ear_positions(l: &Layout, p: &EncParams) -> Vec<(f32, f32)> {
     out
 }
 
+/// Algum componente (exceto `skip`) ocupa o volume `lo`..`hi`? Serve para não
+/// pôr suportes e postes dentro de outro componente.
+fn blocked_by_other(molds: &[PlacedMold], skip: Option<usize>, lo: Vec3, hi: Vec3) -> bool {
+    const E: f32 = 0.05;
+    molds.iter().enumerate().any(|(j, m)| {
+        if Some(j) == skip || !m.visible {
+            return false;
+        }
+        let (blo, bhi) = m.body_box();
+        bhi.x > lo.x + E
+            && blo.x < hi.x - E
+            && bhi.y > lo.y + E
+            && blo.y < hi.y - E
+            && bhi.z > lo.z + E
+            && blo.z < hi.z - E
+    })
+}
+
 /// Diâmetro externo do poste de parafuso para estes parâmetros.
 pub fn post_diameter(p: &EncParams) -> f32 {
     hole_diameter(p.screw_mode, p.screw_d).max(p.screw_d) + 2.0 * p.post_wall
@@ -571,7 +591,23 @@ pub fn post_diameter(p: &EncParams) -> f32 {
 
 /// Posições de todos os parafusos da tampa: cantos (se ligados) e livres.
 /// Os livres ficam dentro da cavidade, com o poste inteiro dentro das paredes.
-pub fn screw_points(l: &Layout, p: &EncParams, post_d: f32) -> Vec<(f32, f32)> {
+pub fn screw_points(
+    molds: &[PlacedMold],
+    l: &Layout,
+    p: &EncParams,
+    post_d: f32,
+) -> Vec<(f32, f32)> {
+    screw_points_report(molds, l, p, post_d).0
+}
+
+/// Como `screw_points`, e informa quantos pontos foram dispensados por
+/// caírem dentro de um componente.
+pub fn screw_points_report(
+    molds: &[PlacedMold],
+    l: &Layout,
+    p: &EncParams,
+    post_d: f32,
+) -> (Vec<(f32, f32)>, usize) {
     let mut out: Vec<(f32, f32)> = vec![];
     if p.corner_posts {
         out.extend(corner_post_centers(l, post_d));
@@ -602,7 +638,18 @@ pub fn screw_points(l: &Layout, p: &EncParams, post_d: f32) -> Vec<(f32, f32)> {
             out.push(pt);
         }
     }
-    out
+    // Pontos que cairiam dentro de um componente são dispensados.
+    let before = out.len();
+    out.retain(|(x, z)| {
+        !blocked_by_other(
+            molds,
+            None,
+            Vec3::new(x - r, l.cav_min.y, z - r),
+            Vec3::new(x + r, l.cav_max.y, z + r),
+        )
+    });
+    let skipped = before - out.len();
+    (out, skipped)
 }
 
 pub fn generate(
@@ -615,6 +662,7 @@ pub fn generate(
     let mut g = Gen {
         shapes: vec![],
         next_group,
+        notes: vec![],
     };
     let inner_r = (p.corner_r - p.wall).max(0.0);
     let pilot = hole_diameter(p.screw_mode, p.screw_d);
@@ -657,7 +705,13 @@ pub fn generate(
             g.shapes.last_mut().unwrap().1.pre = true; // a cavidade é cavada antes de entrarem postes e suportes
 
             // Postes de parafuso (cantos e posições livres)
-            for (x, z) in screw_points(&l, p, post_d) {
+            let (pts, skipped_screws) = screw_points_report(molds, &l, p, post_d);
+            if skipped_screws > 0 {
+                g.notes.push(format!(
+                    "{skipped_screws} parafuso(s) da tampa ignorado(s): ficariam dentro de um componente."
+                ));
+            }
+            for (x, z) in pts {
                 let gr = g.group();
                 g.cyl_y(Op::Join, x, z, post_d, cav_bot - 0.01, cav_top, gr);
                 g.cyl_y(
@@ -763,6 +817,7 @@ pub fn generate(
             }
 
             // Suportes sob a placa (furos de fixação) ou bordas de apoio
+            let mut skipped_supports = 0usize;
             if p.standoffs {
                 for (mi, m) in molds.iter().enumerate().filter(|(_, m)| m.visible) {
                     let (blo, bhi) = m.body_box();
@@ -794,6 +849,16 @@ pub fn generate(
                             let nominal = (h.diameter - 0.2).max(1.5);
                             let pil = hole_diameter(p.screw_mode, nominal);
                             let d = (pil + 2.0 * p.post_wall).max(5.0);
+                            // não atravessa outro componente que esteja embaixo
+                            if blocked_by_other(
+                                molds,
+                                Some(mi),
+                                Vec3::new(w.x - d / 2.0, cav_bot, w.z - d / 2.0),
+                                Vec3::new(w.x + d / 2.0, blo.y, w.z + d / 2.0),
+                            ) {
+                                skipped_supports += 1;
+                                continue;
+                            }
                             let gr = g.group();
                             g.cyl_y(Op::Join, w.x, w.z, d, cav_bot - 0.01, blo.y, gr);
                             g.cyl_y(
@@ -810,36 +875,46 @@ pub fn generate(
                         // Duas nervuras de apoio nas bordas mais longas
                         let (w, dpt) = (bhi.x - blo.x, bhi.z - blo.z);
                         let t = 2.0;
-                        let gr = g.group();
-                        if w >= dpt {
-                            g.box3(
-                                Op::Join,
-                                Vec3::new(blo.x, cav_bot - 0.01, blo.z),
-                                Vec3::new(bhi.x, blo.y, blo.z + t),
-                                gr,
-                            );
-                            g.box3(
-                                Op::Join,
-                                Vec3::new(blo.x, cav_bot - 0.01, bhi.z - t),
-                                Vec3::new(bhi.x, blo.y, bhi.z),
-                                gr,
-                            );
+                        let ribs = if w >= dpt {
+                            [
+                                (
+                                    Vec3::new(blo.x, cav_bot - 0.01, blo.z),
+                                    Vec3::new(bhi.x, blo.y, blo.z + t),
+                                ),
+                                (
+                                    Vec3::new(blo.x, cav_bot - 0.01, bhi.z - t),
+                                    Vec3::new(bhi.x, blo.y, bhi.z),
+                                ),
+                            ]
                         } else {
-                            g.box3(
-                                Op::Join,
-                                Vec3::new(blo.x, cav_bot - 0.01, blo.z),
-                                Vec3::new(blo.x + t, blo.y, bhi.z),
-                                gr,
-                            );
-                            g.box3(
-                                Op::Join,
-                                Vec3::new(bhi.x - t, cav_bot - 0.01, blo.z),
-                                Vec3::new(bhi.x, blo.y, bhi.z),
-                                gr,
-                            );
+                            [
+                                (
+                                    Vec3::new(blo.x, cav_bot - 0.01, blo.z),
+                                    Vec3::new(blo.x + t, blo.y, bhi.z),
+                                ),
+                                (
+                                    Vec3::new(bhi.x - t, cav_bot - 0.01, blo.z),
+                                    Vec3::new(bhi.x, blo.y, bhi.z),
+                                ),
+                            ]
+                        };
+                        let gr = g.group();
+                        for (lo, hi) in ribs {
+                            // nervura que cairia dentro de outro componente é dispensada
+                            if blocked_by_other(molds, Some(mi), lo, hi) {
+                                skipped_supports += 1;
+                                continue;
+                            }
+                            g.box3(Op::Join, lo, hi, gr);
                         }
                     }
                 }
+            }
+
+            if skipped_supports > 0 {
+                g.notes.push(format!(
+                    "{skipped_supports} suporte(s) dispensado(s): ficariam dentro de outro componente."
+                ));
             }
 
             // Recortes de conectores nas paredes laterais e no fundo
@@ -957,7 +1032,7 @@ pub fn generate(
             );
 
             // Furos dos parafusos e folga da borda nos postes
-            for (x, z) in screw_points(&l, p, post_d) {
+            for (x, z) in screw_points(molds, &l, p, post_d) {
                 let gr = g.group();
                 g.cyl_y(Op::Cut, x, z, post_d + 0.8, top - p.lip_h - 1.0, top, gr);
                 g.cyl_y(Op::Cut, x, z, clear, top - 0.5, top + p.lid + 1.0, gr);
@@ -2017,11 +2092,11 @@ mod tests_parafusos_livres {
         p.corner_posts = true;
         let l = layout(&ms, &p).unwrap();
         let post_d = hole_diameter(p.screw_mode, p.screw_d).max(p.screw_d) + 2.0 * p.post_wall;
-        assert_eq!(screw_points(&l, &p, post_d).len(), 4);
+        assert_eq!(screw_points(&ms, &l, &p, post_d).len(), 4);
         // um ponto livre exatamente sobre um canto não vira poste duplicado
         let canto = corner_post_centers(&l, post_d)[0];
         p.lid_screws = vec![[canto.0, canto.1], [l.cav_min.x + 20.0, l.cav_min.z + 3.0]];
-        assert_eq!(screw_points(&l, &p, post_d).len(), 5);
+        assert_eq!(screw_points(&ms, &l, &p, post_d).len(), 5);
     }
 
     #[test]
@@ -2031,7 +2106,7 @@ mod tests_parafusos_livres {
         p.lid_screws = vec![[10_000.0, -10_000.0]];
         let l = layout(&ms, &p).unwrap();
         let post_d = hole_diameter(p.screw_mode, p.screw_d).max(p.screw_d) + 2.0 * p.post_wall;
-        let pts = screw_points(&l, &p, post_d);
+        let pts = screw_points(&ms, &l, &p, post_d);
         assert_eq!(pts.len(), 1);
         let (x, z) = pts[0];
         assert!(x <= l.cav_max.x - post_d / 2.0 + 1e-4 && z >= l.cav_min.z + post_d / 2.0 - 1e-4);
@@ -2457,12 +2532,16 @@ mod tests_dobradica_postes {
             "Placa",
             Vec3::new(60.0, 12.0, 45.0),
         ))];
-        let mut p = EncParams::default();
+        // folga grande: sobra espaço livre atrás da placa para o parafuso livre
+        let mut p = EncParams {
+            gap: 20.0,
+            ..EncParams::default()
+        };
         let l = layout(&ms, &p).unwrap();
         let post_d = post_diameter(&p);
-        assert_eq!(screw_points(&l, &p, post_d).len(), 4);
+        assert_eq!(screw_points(&ms, &l, &p, post_d).len(), 4);
         p.hinge.on = true;
-        let pts = screw_points(&l, &p, post_d);
+        let pts = screw_points(&ms, &l, &p, post_d);
         assert_eq!(pts.len(), 2, "só os dois da frente");
         assert!(
             pts.iter()
@@ -2470,7 +2549,117 @@ mod tests_dobradica_postes {
         );
         // um parafuso livre perto da parede de trás também é dispensado
         p.lid_screws = vec![[30.0, l.cav_max.z - 3.0], [30.0, l.cav_max.z - 15.0]];
-        let pts = screw_points(&l, &p, post_d);
+        let pts = screw_points(&ms, &l, &p, post_d);
         assert_eq!(pts.len(), 3, "o livre a 15 mm de trás fica, o a 3 mm sai");
+    }
+}
+
+#[cfg(test)]
+mod tests_suportes_livres_de_componentes {
+    use super::*;
+    use crate::mold::MountHole;
+    use crate::sketch::Sketches;
+    use crate::solid::{BuildOpts, build};
+    use manifold3d::Manifold;
+
+    fn com_furos(nome: &str, size: Vec3) -> PlacedMold {
+        let mut c = crate::mold::custom_component(nome, size);
+        let (x, z) = (size.x, size.z);
+        c.holes = [
+            (3.0, 3.0),
+            (x - 3.0, 3.0),
+            (3.0, z - 3.0),
+            (x - 3.0, z - 3.0),
+        ]
+        .into_iter()
+        .map(|(hx, hz)| MountHole {
+            mark: true,
+            x: hx,
+            z: hz,
+            diameter: 3.2,
+        })
+        .collect();
+        PlacedMold::new(c)
+    }
+
+    fn base(ms: &[PlacedMold], p: &EncParams) -> Manifold {
+        let mut sk = Sketches::default();
+        for (v, s) in generate(ms, p, Part::Base, 0).unwrap().shapes {
+            sk.view_mut(v).push(s);
+        }
+        let s = build(&sk, BuildOpts::default()).unwrap();
+        let v: Vec<f32> = s.verts.iter().flat_map(|v| v.to_array()).collect();
+        let i: Vec<u32> = s.tris.iter().flatten().copied().collect();
+        Manifold::from_mesh_f32(&v, 3, &i).expect("malha fechada")
+    }
+
+    fn corpo(m: &PlacedMold) -> Manifold {
+        let (lo, hi) = m.body_box();
+        Manifold::cube(
+            (hi.x - lo.x) as f64,
+            (hi.y - lo.y) as f64,
+            (hi.z - lo.z) as f64,
+            false,
+        )
+        .translate(lo.x as f64, lo.y as f64, lo.z as f64)
+    }
+
+    /// Volume de caixa que invade cada componente (deve ser zero).
+    fn invasao(ms: &[PlacedMold], p: &EncParams) -> Vec<(String, f64)> {
+        let b = base(ms, p);
+        ms.iter()
+            .map(|m| {
+                (
+                    m.comp.name.clone(),
+                    b.intersection(&corpo(m)).volume().abs(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn suportes_do_componente_alto_nao_atravessam_o_baixo() {
+        // A fica no piso; B está mais alto e sobreposto a A em planta, sem
+        // estar encostado nele (não é "pilha direta").
+        let a = com_furos("Baixo", Vec3::new(50.0, 4.0, 30.0));
+        let mut b = com_furos("Alto", Vec3::new(40.0, 2.0, 24.0));
+        b.pos = Vec3::new(10.0, 14.0, 4.0);
+        let ms = vec![a, b];
+        let p = EncParams::default();
+        for (nome, v) in invasao(&ms, &p) {
+            assert!(v < 0.05, "a caixa invade o componente {nome}: {v} mm³");
+        }
+    }
+
+    #[test]
+    fn varios_componentes_em_alturas_diferentes_nao_sao_invadidos() {
+        let mut a = com_furos("A", Vec3::new(60.0, 3.0, 35.0));
+        a.pos = Vec3::new(0.0, 0.0, 0.0);
+        let mut b = com_furos("B", Vec3::new(30.0, 8.0, 20.0));
+        b.pos = Vec3::new(20.0, 6.0, 8.0); // em cima de A, mais alto
+        let mut c = com_furos("C", Vec3::new(25.0, 2.0, 18.0));
+        c.pos = Vec3::new(5.0, 20.0, 5.0); // flutuando acima dos dois
+        let mut d = com_furos("D", Vec3::new(20.0, 5.0, 15.0));
+        d.pos = Vec3::new(62.0, 2.0, 10.0); // ao lado
+        let ms = vec![a, b, c, d];
+        let p = EncParams::default();
+        for (nome, v) in invasao(&ms, &p) {
+            assert!(v < 0.05, "a caixa invade o componente {nome}: {v} mm³");
+        }
+    }
+
+    #[test]
+    fn parafuso_livre_em_cima_de_um_componente_nao_o_invade() {
+        let ms = vec![com_furos("Placa", Vec3::new(50.0, 4.0, 30.0))];
+        let mut p = EncParams::default();
+        let l = layout(&ms, &p).unwrap();
+        // posição escolhida no meio da placa (por engano do usuário)
+        p.lid_screws = vec![[
+            (l.cav_min.x + l.cav_max.x) / 2.0,
+            (l.cav_min.z + l.cav_max.z) / 2.0,
+        ]];
+        for (nome, v) in invasao(&ms, &p) {
+            assert!(v < 0.05, "o poste livre invade {nome}: {v} mm³");
+        }
     }
 }

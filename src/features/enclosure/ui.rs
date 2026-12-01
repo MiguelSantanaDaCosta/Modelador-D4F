@@ -151,6 +151,7 @@ impl App {
                     v.retain(|s| !s.auto);
                 }
                 self.next_group = g.next_group;
+                let notes = g.notes.join(" ");
                 for (v, s) in g.shapes {
                     self.sk.view_mut(v).push(s);
                 }
@@ -180,6 +181,9 @@ impl App {
                             ""
                         }
                     );
+                    if !notes.is_empty() {
+                        self.status.push_str(&format!("  ⚠ {notes}"));
+                    }
                 }
             }
         }
