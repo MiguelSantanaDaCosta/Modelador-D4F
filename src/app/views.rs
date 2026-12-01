@@ -279,6 +279,19 @@ impl App {
         match self.tool {
             // O corte por face acontece só na vista 3D.
             Tool::Cut3d | Tool::Finish => {}
+            Tool::Place => {
+                if let Some(p) = hover_w {
+                    let pts: Vec<Pos2> = Shape::new(self.prim.geometry(p), self.new_op)
+                        .outline()
+                        .iter()
+                        .map(|q| to_screen(rect, vw, *q))
+                        .collect();
+                    painter.add(egui::Shape::closed_line(pts, preview));
+                    if resp.clicked_by(PointerButton::Primary) {
+                        self.place_primitive(kind, p, None);
+                    }
+                }
+            }
             Tool::Feature => {
                 if resp.clicked_by(PointerButton::Primary) {
                     if let Some(p) = hover_w {

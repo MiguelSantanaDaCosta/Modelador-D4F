@@ -164,7 +164,7 @@ impl App {
 
         // Pré-visualização do recorte sob o mouse
         if let (true, Some((p, n))) = (
-            matches!(self.tool, Tool::Cut3d | Tool::Finish),
+            matches!(self.tool, Tool::Cut3d | Tool::Finish | Tool::Place),
             self.cut_hover,
         ) {
             let v = crate::picking::face_view(n);
@@ -172,10 +172,14 @@ impl App {
             let at = self.snap_pt(view_point(v, p));
             let geoms = if self.tool == Tool::Finish {
                 self.finish.shapes(at, n[v.depth_axis()] < 0.0)
+            } else if self.tool == Tool::Place {
+                vec![self.prim.geometry(at)]
             } else {
                 vec![self.cut_spec.geometry(at)]
             };
-            let (color, width) = if self.tool == Tool::Finish {
+            let (color, width) = if self.tool == Tool::Place {
+                (Color32::from_rgb(130, 230, 130), 2.0)
+            } else if self.tool == Tool::Finish {
                 (Color32::from_rgb(120, 220, 255), 1.0)
             } else {
                 (Color32::from_rgb(255, 200, 40), 2.0)

@@ -259,6 +259,39 @@ impl Shape {
         }
     }
 
+    /// Largura e altura editáveis na caixa de dimensões (None se a forma não
+    /// tem medidas simples, como polígonos livres).
+    pub fn size(&self) -> Option<(f32, f32)> {
+        match &self.geom {
+            Geometry::Rect { min, max, .. } => {
+                let d = (*max - *min).abs();
+                Some((d.x, d.y))
+            }
+            Geometry::Circle { radius, .. } => Some((radius * 2.0, radius * 2.0)),
+            Geometry::Slot { length, width, .. } => Some((*length, *width)),
+            Geometry::Poly { .. } => None,
+        }
+    }
+
+    /// Redimensiona mantendo o centro. Círculo usa só `w` (diâmetro); ranhura
+    /// mantém o comprimento maior ou igual à largura.
+    pub fn set_size(&mut self, w: f32, h: f32) {
+        let (w, h) = (w.abs().max(0.1), h.abs().max(0.1));
+        match &mut self.geom {
+            Geometry::Rect { min, max, .. } => {
+                let c = (*min + *max) / 2.0;
+                *min = c - Vec2::new(w, h) / 2.0;
+                *max = c + Vec2::new(w, h) / 2.0;
+            }
+            Geometry::Circle { radius, .. } => *radius = w / 2.0,
+            Geometry::Slot { length, width, .. } => {
+                *width = h;
+                *length = w.max(h);
+            }
+            Geometry::Poly { .. } => {}
+        }
+    }
+
     /// Centro aproximado (para posicionar cópias).
     pub fn center(&self) -> Vec2 {
         if let Geometry::Slot { center, .. } = &self.geom {
@@ -540,5 +573,55 @@ mod tests {
         }
         let esperado = 3.0 * 3f32.sqrt() / 2.0 * 100.0;
         assert!((signed_area(&pts) - esperado).abs() < 0.01);
+    }
+}
+
+#[cfg(test)]
+mod tests_dimensoes {
+    use super::*;
+
+    #[test]
+    fn redimensionar_mantem_o_centro() {
+        let mut r = Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(0.0, 0.0),
+                max: Vec2::new(20.0, 10.0),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        );
+        assert_eq!(r.size(), Some((20.0, 10.0)));
+        r.set_size(40.0, 6.0);
+        assert_eq!(r.size(), Some((40.0, 6.0)));
+        assert!((r.center() - Vec2::new(10.0, 5.0)).length() < 1e-4);
+
+        let mut c = Shape::new(
+            Geometry::Circle {
+                center: Vec2::new(3.0, 4.0),
+                radius: 2.0,
+            },
+            Op::Cut,
+        );
+        c.set_size(10.0, 99.0);
+        assert_eq!(c.size(), Some((10.0, 10.0)));
+        assert!((c.center() - Vec2::new(3.0, 4.0)).length() < 1e-4);
+
+        let mut s = Shape::new(
+            Geometry::Slot {
+                center: Vec2::ZERO,
+                length: 20.0,
+                width: 6.0,
+                angle: 0.0,
+            },
+            Op::Cut,
+        );
+        s.set_size(4.0, 8.0); // comprimento nunca fica menor que a largura
+        assert_eq!(s.size(), Some((8.0, 8.0)));
+    }
+
+    #[test]
+    fn poligono_livre_nao_tem_dimensoes_simples() {
+        let p = Shape::new(regular_polygon(Vec2::ZERO, 5.0, 5, 0.0), Op::Add);
+        assert_eq!(p.size(), None);
     }
 }

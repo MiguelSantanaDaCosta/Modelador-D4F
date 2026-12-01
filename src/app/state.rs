@@ -14,6 +14,8 @@ pub(crate) enum Tool {
     Cut3d,
     /// Texto, ventilação e textura aplicados clicando numa face do 3D.
     Finish,
+    /// Coloca a forma pronta escolhida onde o usuário clicar.
+    Place,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -33,6 +35,8 @@ pub(crate) enum DragPayload {
     Feature(Feature),
     /// Saída pronta da paleta (medida nominal, recorte cego na peça ativa).
     Port(PortKind),
+    /// Forma pronta da biblioteca de formas.
+    Shape(primitives::PrimKind),
 }
 
 #[derive(Clone, Copy)]
@@ -135,6 +139,9 @@ pub(crate) struct App {
     pub(crate) feat_post_h: f32,
     pub(crate) feat_base_y: f32,
     pub(crate) cut_spec: cuts::CutSpec,
+    pub(crate) prim: primitives::PrimSpec,
+    pub(crate) show_shapes: bool,
+    pub(crate) dim_edit: bool,
     pub(crate) finish: finish::FinishSpec,
     /// Ponto e normal da face sob o mouse na vista 3D (pré-visualização).
     pub(crate) cut_hover: Option<(Vec3, Vec3)>,
@@ -260,6 +267,9 @@ impl App {
             feat_post_h: 6.0,
             feat_base_y: 0.0,
             cut_spec: cuts::CutSpec::default(),
+            prim: primitives::PrimSpec::default(),
+            show_shapes: true,
+            dim_edit: false,
             finish: finish::FinishSpec::default(),
             cut_hover: None,
             flip_print: false,

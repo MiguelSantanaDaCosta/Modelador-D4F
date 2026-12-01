@@ -6,6 +6,34 @@ use crate::sketch::ViewKind;
 use eframe::egui::{Align2, Color32, FontId, Sense, Stroke, StrokeKind};
 use glam::Vec2;
 
+impl App {
+    /// Paleta de saídas prontas (USB, HDMI, RJ45...), arrastável para as vistas.
+    pub(crate) fn port_palette(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            for kind in PortKind::PALETTE {
+                let resp = port_icon(ui, kind);
+                resp.dnd_set_drag_payload(DragPayload::Port(kind));
+                if resp.clicked() {
+                    let (w, h) = kind.nominal_size();
+                    self.status = format!(
+                        "Arraste {} para uma vista ou parede (nominal {:.1} × {:.1} mm).",
+                        kind.label(),
+                        w,
+                        h
+                    );
+                }
+                let (w, h) = kind.nominal_size();
+                resp.on_hover_text(format!(
+                    "{} — {:.1} × {:.1} mm nominais",
+                    kind.label(),
+                    w,
+                    h
+                ));
+            }
+        });
+    }
+}
+
 /// Ícone da paleta: desenha o perfil em escala nominal e devolve a resposta
 /// para o arrasto.
 fn port_icon(ui: &mut egui::Ui, kind: PortKind) -> egui::Response {
@@ -327,28 +355,7 @@ impl App {
             .default_open(true)
             .show(ui, |ui| {
                 ui.small("Arraste um ícone para uma vista 2D ou para uma parede no 3D. O recorte cego entra na peça ativa; estas medidas são nominais.");
-                ui.horizontal_wrapped(|ui| {
-                    for kind in PortKind::PALETTE {
-                        let resp = port_icon(ui, kind);
-                        resp.dnd_set_drag_payload(DragPayload::Port(kind));
-                        if resp.clicked() {
-                            let (w, h) = kind.nominal_size();
-                            self.status = format!(
-                                "Arraste {} para uma vista ou parede (nominal {:.1} × {:.1} mm).",
-                                kind.label(),
-                                w,
-                                h
-                            );
-                        }
-                        let (w, h) = kind.nominal_size();
-                        resp.on_hover_text(format!(
-                            "{} — {:.1} × {:.1} mm nominais",
-                            kind.label(),
-                            w,
-                            h
-                        ));
-                    }
-                });
+                self.port_palette(ui);
             });
         egui::CollapsingHeader::new("Encaixes (sem parafuso)").show(ui, |ui| {
             egui::ComboBox::from_id_salt("snap")

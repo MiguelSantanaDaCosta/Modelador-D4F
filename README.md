@@ -117,6 +117,22 @@ correspondente. No canto direito ficam salvar, desfazer e refazer; a barra
 inferior mostra a mensagem atual, a ferramenta, a peça ativa e o snap. Em janelas
 estreitas a faixa de comandos rola na horizontal.
 
+## Painel de formas
+
+O painel direito (botão **Formas** no topo, para mostrar ou ocultar) reúne o que
+dá para colocar no projeto sem desenhar:
+
+- **Formas prontas**: Caixa, Cilindro, Ranhura, Hexágono, Triângulo e Polígono.
+  Clique numa forma e depois numa vista (ou numa face do 3D), ou arraste a forma
+  até lá. Escolha **Base**, **Saliência** ou **Corte** e o tamanho no próprio
+  painel. Numa face do 3D, Corte faz um furo, Saliência faz um relevo (a
+  profundidade/altura fica no painel) e Base vira Saliência.
+- **Saídas prontas** (USB, HDMI, RJ45...) e **Componentes** da biblioteca,
+  também arrastáveis para as vistas.
+- Ao selecionar uma forma simples (retângulo, círculo ou ranhura), uma **caixa
+  de dimensões** aparece na parte de baixo das vistas para editar largura e
+  altura (ou diâmetro) mantendo o centro; Ctrl+Z desfaz.
+
 ## Árvore de recursos e propriedades
 
 O painel esquerdo começa pela **árvore de recursos**: Componentes (com caixa de

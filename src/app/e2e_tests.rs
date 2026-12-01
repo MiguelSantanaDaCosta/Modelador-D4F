@@ -710,3 +710,99 @@ fn inspecao_visual_da_interface() {
         rasterize_ui(&mut a, 1500, 900, &format!("{dir}/ui_{t:?}.rgb"));
     }
 }
+
+/// Clicar numa forma do painel e depois na vista 2D coloca a forma; arrastar
+/// do painel para a vista faz o mesmo; a caixa de dimensões redimensiona.
+#[test]
+fn painel_de_formas_coloca_por_clique_e_por_arrasto() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    frame(&ctx, &mut a, vec![]);
+    let area = a.layout_area;
+    let vw = a.views[ViewKind::Top.index()];
+    let at = Vec2::new(10.0, 5.0);
+    let screen = to_screen(area, vw, at);
+
+    // clique: arma a ferramenta e coloca com Base extrudada
+    a.prim.kind = primitives::PrimKind::Cylinder;
+    a.prim.diameter = 8.0;
+    a.new_op = Op::Add;
+    a.set_tool(Tool::Place);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(screen)]);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(screen)]);
+    frame(&ctx, &mut a, vec![press(screen, true)]);
+    frame(&ctx, &mut a, vec![press(screen, false)]);
+    assert_eq!(a.sk.view(ViewKind::Top).len(), 1, "{}", a.status);
+    match &a.sk.view(ViewKind::Top)[0].geom {
+        Geometry::Circle { center, radius } => {
+            assert!((*center - at).length() < 1.01, "{center:?}");
+            assert!((*radius - 4.0).abs() < 1e-4);
+        }
+        g => panic!("deveria ser um círculo: {g:?}"),
+    }
+    assert_eq!(a.selected, Some((ViewKind::Top, 0)));
+
+    // arrasto do painel até a vista, com a operação Corte
+    a.set_tool(Tool::Select);
+    a.new_op = Op::Cut;
+    let drop_at = to_screen(area, vw, Vec2::new(-10.0, -5.0));
+    let set = |a: &mut App, ev| {
+        egui::DragAndDrop::set_payload(&ctx, DragPayload::Shape(primitives::PrimKind::Slot));
+        frame(&ctx, a, ev);
+    };
+    set(
+        &mut a,
+        vec![egui::Event::PointerMoved(drop_at), press(drop_at, true)],
+    );
+    set(&mut a, vec![egui::Event::PointerMoved(drop_at)]);
+    set(&mut a, vec![press(drop_at, false)]);
+    assert_eq!(a.sk.view(ViewKind::Top).len(), 2, "{}", a.status);
+    let s = &a.sk.view(ViewKind::Top)[1];
+    assert_eq!(s.op, Op::Cut);
+    assert!(s.span.is_some(), "corte arrastado é cego");
+    assert!(matches!(s.geom, Geometry::Slot { .. }));
+
+    // a caixa de dimensões redimensiona a forma selecionada e desfaz de uma vez
+    a.selected = Some((ViewKind::Top, 0));
+    let undo = a.undo.len();
+    a.push_undo();
+    a.sk.view_mut(ViewKind::Top)[0].set_size(12.0, 12.0);
+    assert_eq!(a.sk.view(ViewKind::Top)[0].size(), Some((12.0, 12.0)));
+    a.do_undo();
+    assert_eq!(a.sk.view(ViewKind::Top)[0].size(), Some((8.0, 8.0)));
+    assert!(a.undo.len() >= undo);
+}
+
+/// Colocar uma forma numa face do 3D corta ou une a partir da face.
+#[test]
+fn forma_pronta_na_face_do_3d_corta_ou_une() {
+    let mut a = app();
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa teste",
+        Vec3::new(40.0, 12.0, 25.0),
+    )));
+    a.generate_enclosure(enclosure::Part::Base, false);
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    let base = volume(&a);
+    let (p, n) = top_hit(&a).unwrap();
+    let v = picking::face_view(n);
+    let (at, d, sg) = (
+        view_point(v, p),
+        p[v.depth_axis()],
+        n[v.depth_axis()].signum(),
+    );
+    a.prim.kind = primitives::PrimKind::Hexagon;
+    a.prim.depth = 1.0;
+    a.new_op = Op::Join;
+    a.place_primitive(v, at, Some((d, sg)));
+    assert!(volume(&a) > base + 0.2, "relevo acrescenta material");
+    a.do_undo();
+    a.new_op = Op::Cut;
+    a.place_primitive(v, at, Some((d, sg)));
+    assert!(volume(&a) < base - 0.2, "furo remove material");
+    a.do_undo();
+    a.new_op = Op::Add; // Base não existe na face: vira saliência
+    a.place_primitive(v, at, Some((d, sg)));
+    assert_eq!(a.sk.view(v).last().unwrap().op, Op::Join);
+}

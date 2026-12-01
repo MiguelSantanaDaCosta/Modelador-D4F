@@ -60,6 +60,7 @@ pub(crate) fn tool_name(t: Tool) -> &'static str {
         Tool::Feature => "Fixação (poste/furo)",
         Tool::Cut3d => "Furo / corte na face",
         Tool::Finish => "Acabamento",
+        Tool::Place => "Colocar forma",
     }
 }
 
@@ -119,6 +120,14 @@ impl App {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(6.0);
+                if ui
+                    .add(egui::Button::new("Formas").selected(self.show_shapes))
+                    .on_hover_text("Mostrar ou ocultar o painel de formas")
+                    .clicked()
+                {
+                    self.show_shapes = !self.show_shapes;
+                }
                 if icon_button(ui, Icon::Save, "Salvar projeto (Ctrl+S)", true).clicked() {
                     self.save_project();
                 }
@@ -523,6 +532,7 @@ mod tests {
             Tool::Feature,
             Tool::Cut3d,
             Tool::Finish,
+            Tool::Place,
         ] {
             assert!(!tool_name(t).is_empty());
         }

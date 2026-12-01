@@ -94,9 +94,9 @@ termos técnicos). Português com termos do CAD; ícones desenhados em código
   - [x] Painel esquerdo com árvore: componentes, caixa/tampa e esboços por vista,
     linhas-guia; clicar seleciona; a caixa de seleção mostra/oculta componentes.
   - [x] Painel de propriedades da seleção (medidas, operação, profundidade).
-- **R3 – Biblioteca de formas (estilo Tinkercad)**
-  - [ ] Painel direito com formas prontas e componentes; arrastar para uma vista.
-  - [ ] Caixa de dimensões ao selecionar uma forma.
+- **R3 – Biblioteca de formas (estilo Tinkercad)** (concluído)
+  - [x] Painel direito com formas prontas e componentes; arrastar para uma vista.
+  - [x] Caixa de dimensões ao selecionar uma forma.
 - **R4 – Terminologia, tema e ajuda** (nomes concluídos; tema e ajuda pendentes)
   - [x] Nomes do CAD: Esboço, Extrusão base/boss/corte, Plano, Recurso.
   - [ ] Tema escuro de CAD (cores, espaçamentos, fonte) e atalhos visíveis.

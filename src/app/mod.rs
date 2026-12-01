@@ -7,6 +7,7 @@ mod layout;
 mod panels;
 mod projections;
 mod ribbon;
+mod shapes;
 mod state;
 mod tree;
 mod views;
@@ -26,6 +27,7 @@ use crate::guides::Guides;
 use crate::mold::{self, Component, MarkGroup, PlacedMold, view_point, view_rect, world_point};
 use crate::picking;
 use crate::ports::{self, PortKind};
+use crate::primitives;
 use crate::profile::Profile;
 use crate::render;
 use crate::sketch::{Corner, Geometry, Op, Shape, Sketches, ViewKind, is_convex, regular_polygon};
@@ -128,6 +130,17 @@ impl App {
             .resizable(true)
             .show(ui, |ui| self.side_panel(ui));
 
+        if self.show_shapes {
+            egui::Panel::right("formas")
+                .default_size(230.0)
+                .min_size(200.0)
+                .max_size(320.0)
+                .resizable(true)
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| self.shapes_panel(ui));
+                });
+        }
+
         egui::CentralPanel::default().show(ui, |ui| {
             self.view_bar(ui);
             let full = ui.available_rect_before_wrap();
@@ -145,6 +158,7 @@ impl App {
             self.dock_overlay(ui, full);
         });
 
+        self.dimension_box(ui.ctx());
         self.poll_index(ui.ctx());
         if self.enc_auto
             && self.enc_key != 0

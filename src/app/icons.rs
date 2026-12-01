@@ -10,6 +10,7 @@ pub(crate) enum Icon {
     Circle,
     Slot,
     Polygon,
+    Triangle,
     Polyline,
     Guide,
     Base,
@@ -112,6 +113,7 @@ impl Icon {
                 (0.14, 0.7),
                 (0.14, 0.3),
             ]),
+            Icon::Triangle => closed(&[(0.5, 0.14), (0.88, 0.84), (0.12, 0.84)]),
             Icon::Polyline => {
                 line(&[(0.12, 0.8), (0.34, 0.25), (0.6, 0.65), (0.88, 0.18)]);
                 for (u, v) in [(0.12, 0.8), (0.34, 0.25), (0.6, 0.65), (0.88, 0.18)] {
@@ -383,6 +385,50 @@ pub(crate) fn command_button(
     resp
 }
 
+/// Ladrilho da biblioteca de formas: ícone e nome, clicável e arrastável.
+pub(crate) fn shape_tile(ui: &mut Ui, icon: Icon, label: &str, selected: bool) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(96.0, 66.0), Sense::click_and_drag());
+    if ui.is_rect_visible(rect) {
+        let vis = ui.visuals();
+        let bg = if selected {
+            Color32::from_rgba_unmultiplied(86, 156, 235, 60)
+        } else if resp.hovered() {
+            vis.widgets.hovered.weak_bg_fill
+        } else {
+            vis.widgets.inactive.weak_bg_fill
+        };
+        let painter = ui.painter();
+        painter.rect(
+            rect.shrink(1.0),
+            5.0,
+            bg,
+            if selected {
+                Stroke::new(1.0, ACCENT)
+            } else {
+                Stroke::new(1.0, vis.widgets.noninteractive.bg_stroke.color)
+            },
+            egui::StrokeKind::Inside,
+        );
+        let color = if selected { ACCENT } else { vis.text_color() };
+        icon.paint(
+            painter,
+            Rect::from_center_size(
+                Pos2::new(rect.center().x, rect.min.y + 24.0),
+                Vec2::splat(30.0),
+            ),
+            color,
+        );
+        painter.text(
+            Pos2::new(rect.center().x, rect.max.y - 11.0),
+            egui::Align2::CENTER_CENTER,
+            label,
+            egui::FontId::proportional(12.0),
+            color,
+        );
+    }
+    resp
+}
+
 /// Botão pequeno só com ícone (acesso rápido).
 pub(crate) fn icon_button(ui: &mut Ui, icon: Icon, hint: &str, enabled: bool) -> Response {
     let (rect, resp) = ui.allocate_exact_size(
@@ -413,12 +459,13 @@ pub(crate) fn icon_button(ui: &mut Ui, icon: Icon, hint: &str, enabled: bool) ->
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 32] = [
+    const ALL: [Icon; 33] = [
         Icon::Select,
         Icon::Rect,
         Icon::Circle,
         Icon::Slot,
         Icon::Polygon,
+        Icon::Triangle,
         Icon::Polyline,
         Icon::Guide,
         Icon::Base,

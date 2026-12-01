@@ -193,6 +193,12 @@ impl App {
             return;
         }
 
+        if let DragPayload::Shape(k) = payload {
+            self.prim.kind = k;
+            self.place_primitive(view, at, None);
+            return;
+        }
+
         let comp = match payload {
             DragPayload::Library(i) => self.library.get(i).cloned(),
             DragPayload::Feature(f) => {
@@ -204,7 +210,7 @@ impl App {
                 self.place_port_cut(kind, view, at, None, 1.0);
                 return;
             }
-            DragPayload::Fritzing(_) => unreachable!(),
+            DragPayload::Fritzing(_) | DragPayload::Shape(_) => unreachable!(),
         };
         if let Some(c) = comp {
             self.push_undo();
@@ -230,6 +236,43 @@ impl App {
             self.sel_guide = None;
             self.tool = Tool::Select;
         }
+    }
+
+    /// Coloca a forma pronta escolhida. Numa vista 2D (`face` = None) usa a
+    /// operação atual; numa face do 3D, corta (furo) ou une (relevo) a partir
+    /// da face, com a profundidade do painel de formas.
+    pub(crate) fn place_primitive(&mut self, view: ViewKind, at: Vec2, face: Option<(f32, f32)>) {
+        let at = self.snap_pt(at);
+        let mut op = self.new_op;
+        let mut shape = Shape::new(self.prim.geometry(at), op);
+        match face {
+            None => match op {
+                Op::Cut => shape.span = Some(self.blind_span(view, None, 1.0)),
+                Op::Join => {
+                    let (_, m) = self.near_face_span(view);
+                    shape.span = Some((m - self.prim.depth.abs().max(0.1), m));
+                }
+                Op::Add => {}
+            },
+            Some((depth, sign)) => {
+                if op == Op::Add {
+                    // Base extrudada só existe nas vistas 2D; na face vira saliência.
+                    op = Op::Join;
+                    shape.op = op;
+                }
+                shape.span = Some(self.prim.span(op == Op::Cut, depth, sign));
+            }
+        }
+        if !shape.is_valid() {
+            return;
+        }
+        self.add_shape(view, shape);
+        self.status = format!(
+            "{} ({}) colocado na vista {}. Ctrl+Z desfaz.",
+            self.prim.kind.label(),
+            op.short(),
+            view.name()
+        );
     }
 
     /// Aplica o acabamento (texto, ventilação, textura) na face clicada.
@@ -378,6 +421,14 @@ impl App {
                             n[v.depth_axis()].signum(),
                         );
                     }
+                    DragPayload::Shape(k) => {
+                        self.prim.kind = k;
+                        self.place_primitive(
+                            v,
+                            view_point(v, p),
+                            Some((p[v.depth_axis()], n[v.depth_axis()].signum())),
+                        );
+                    }
                     other => {
                         self.drop_payload(other, ViewKind::Top, view_point(ViewKind::Top, p), p.y)
                     }
@@ -386,7 +437,7 @@ impl App {
             return true;
         }
         self.cut_hover = None;
-        if matches!(self.tool, Tool::Cut3d | Tool::Finish) {
+        if matches!(self.tool, Tool::Cut3d | Tool::Finish | Tool::Place) {
             let hit = self.solid.as_ref().and_then(|s| ray.solid(s));
             self.cut_hover = hit.filter(|_| resp.hovered());
             if resp.clicked_by(PointerButton::Primary) {
@@ -399,6 +450,8 @@ impl App {
                     );
                     if self.tool == Tool::Finish {
                         self.place_finish_3d(v, at, depth, sign);
+                    } else if self.tool == Tool::Place {
+                        self.place_primitive(v, at, Some((depth, sign)));
                     } else {
                         self.place_cut_3d(v, at, depth, sign);
                     }
