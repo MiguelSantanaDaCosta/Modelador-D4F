@@ -338,7 +338,15 @@ impl App {
                 .prefix("Raio dos cantos ")
                 .suffix(" mm"),
         );
-        ui.small("Cantos arredondados em planta; a caixa é regerada se a atualização automática estiver ligada.");
+        ui.add(
+            egui::DragValue::new(&mut self.enc.edge_r)
+                .speed(0.05)
+                .range(0.0..=10.0)
+                .prefix("Arestas horizontais ")
+                .suffix(" mm"),
+        );
+        ui.checkbox(&mut self.enc.edge_chamfer, "Chanfro em vez de arredondado");
+        ui.small("O raio das arestas é limitado pela espessura da parede, do piso ou da tampa. A caixa é regerada se a atualização automática estiver ligada.");
         ui.separator();
         ui.label(&self.status);
     }

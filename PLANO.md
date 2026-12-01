@@ -70,6 +70,7 @@ mantidas na refatoração, assim como os testes originais de `sketch`/`solid`.
 - [x] Painéis acopláveis (encaixe nas bordas, ocultar, presets), foco e corte por clique na face do 3D
 - [x] Marcar na caixa: portas, telas e parafusos por componente
 - [x] Acabamentos: texto gravado/relevo, ventilação e textura de pontos
+- [x] Arestas arredondadas ou chanfradas na caixa e na tampa
 - [x] Refatoração em `app/`, `features/`, `scene/`, `core/` e `render/`
 - [ ] Análise de espessura mínima de parede
 

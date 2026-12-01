@@ -88,6 +88,12 @@ pub struct EncParams {
     pub snap_per_side: u32,
     pub snap_w: f32,
     pub snap_prot: f32,
+    /// Arredondamento (ou chanfro) das arestas horizontais externas.
+    #[serde(default)]
+    pub edge_r: f32,
+    /// Usa chanfro em vez de arredondado nos cantos e arestas.
+    #[serde(default)]
+    pub edge_chamfer: bool,
 }
 
 impl Default for EncParams {
@@ -115,6 +121,8 @@ impl Default for EncParams {
             snap_per_side: 1,
             snap_w: 8.0,
             snap_prot: 0.5,
+            edge_r: 0.0,
+            edge_chamfer: false,
         }
     }
 }
@@ -244,14 +252,45 @@ impl Gen {
     }
 }
 
-fn rect_top(lo: Vec3, hi: Vec3, r: f32) -> Geometry {
+/// Canto das arestas horizontais externas, limitado pela espessura do material
+/// para não atravessar a parede.
+fn edge_corner(p: &EncParams, thickness: f32) -> Corner {
+    let size = p.edge_r.min(thickness - 0.3).max(0.0);
+    Corner {
+        size: if size < 0.2 { 0.0 } else { size },
+        chamfer: p.edge_chamfer,
+    }
+}
+
+/// Vista lateral do invólucro com os mesmos cantos, para que as arestas ao
+/// longo de X também fiquem arredondadas.
+fn push_side_edges(g: &mut Gen, l: &Layout, y0: f32, y1: f32, corner: Corner) {
+    let (a, b) = view_rect(
+        ViewKind::Right,
+        Vec3::new(l.out_min.x, y0, l.out_min.z),
+        Vec3::new(l.out_max.x, y1, l.out_max.z),
+    );
+    g.push(
+        ViewKind::Right,
+        Geometry::Rect {
+            min: a.min(b),
+            max: a.max(b),
+            corner,
+        },
+        Op::Add,
+        None,
+        0,
+    );
+}
+
+fn rect_top(lo: Vec3, hi: Vec3, r: f32, chamfer: bool) -> Geometry {
     let (a, b) = view_rect(ViewKind::Top, lo, hi);
     Geometry::Rect {
         min: a,
         max: b,
         corner: Corner {
             size: r.max(0.0),
-            chamfer: false,
+            chamfer,
         },
     }
 }
@@ -287,27 +326,31 @@ pub fn generate(
     match part {
         Part::Base => {
             // Casca externa e cavidade (aberta em cima)
+            let edge = edge_corner(p, p.wall.min(p.floor));
             g.push(
                 ViewKind::Front,
                 Geometry::Rect {
                     min: Vec2::new(l.out_min.x, l.out_min.y),
                     max: Vec2::new(l.out_max.x, l.out_max.y),
-                    corner: Corner::default(),
+                    corner: edge,
                 },
                 Op::Add,
                 None,
                 0,
             );
+            if edge.size > 0.0 {
+                push_side_edges(&mut g, &l, l.out_min.y, l.out_max.y, edge);
+            }
             g.push(
                 ViewKind::Top,
-                rect_top(l.out_min, l.out_max, p.corner_r),
+                rect_top(l.out_min, l.out_max, p.corner_r, p.edge_chamfer),
                 Op::Add,
                 None,
                 0,
             );
             g.push(
                 ViewKind::Top,
-                rect_top(l.cav_min, l.cav_max, inner_r),
+                rect_top(l.cav_min, l.cav_max, inner_r, p.edge_chamfer),
                 Op::Cut,
                 Some((cav_bot, cav_top + 1.0)),
                 0,
@@ -459,20 +502,24 @@ pub fn generate(
         Part::Lid => {
             let top = cav_top;
             // Placa da tampa
+            let edge = edge_corner(p, p.lid);
             g.push(
                 ViewKind::Front,
                 Geometry::Rect {
                     min: Vec2::new(l.out_min.x, top),
                     max: Vec2::new(l.out_max.x, top + p.lid),
-                    corner: Corner::default(),
+                    corner: edge,
                 },
                 Op::Add,
                 None,
                 0,
             );
+            if edge.size > 0.0 {
+                push_side_edges(&mut g, &l, top, top + p.lid, edge);
+            }
             g.push(
                 ViewKind::Top,
-                rect_top(l.out_min, l.out_max, p.corner_r),
+                rect_top(l.out_min, l.out_max, p.corner_r, p.edge_chamfer),
                 Op::Add,
                 None,
                 0,
@@ -484,7 +531,7 @@ pub fn generate(
             let lip_r = (inner_r - p.fit).max(0.0);
             g.push(
                 ViewKind::Top,
-                rect_top(lip_lo, lip_hi, lip_r),
+                rect_top(lip_lo, lip_hi, lip_r, p.edge_chamfer),
                 Op::Join,
                 Some((top - p.lip_h, top + 0.01)),
                 0,
@@ -493,7 +540,7 @@ pub fn generate(
             let in_hi = lip_hi - Vec3::new(p.lip_w, 0.0, p.lip_w);
             g.push(
                 ViewKind::Top,
-                rect_top(in_lo, in_hi, (lip_r - p.lip_w).max(0.0)),
+                rect_top(in_lo, in_hi, (lip_r - p.lip_w).max(0.0), p.edge_chamfer),
                 Op::Cut,
                 Some((top - p.lip_h - 1.0, top)),
                 0,
@@ -1015,6 +1062,56 @@ mod tests {
         )
         .unwrap()
         .volume()
+    }
+
+    fn volume_lid(ms: &[PlacedMold], p: &EncParams) -> f32 {
+        build(
+            &apply(generate(ms, p, Part::Lid, 0).unwrap()),
+            BuildOpts::default(),
+        )
+        .unwrap()
+        .volume()
+    }
+
+    #[test]
+    fn arestas_arredondadas_ou_chanfradas_tiram_volume_e_mantem_as_medidas() {
+        let ms = molds();
+        let reta = EncParams::default();
+        let v0 = volume_base(&ms, &reta);
+        let (lo0, hi0) = build(
+            &apply(generate(&ms, &reta, Part::Base, 0).unwrap()),
+            BuildOpts::default(),
+        )
+        .unwrap()
+        .bounds();
+        let mut arred = reta.clone();
+        arred.edge_r = 1.5;
+        let v1 = volume_base(&ms, &arred);
+        let mut cham = arred.clone();
+        cham.edge_chamfer = true;
+        let v2 = volume_base(&ms, &cham);
+        assert!(v1 < v0 - 1.0, "arredondado {v1} < reto {v0}");
+        assert!(v2 < v0 - 1.0, "chanfrado {v2} < reto {v0}");
+        assert!((v1 - v2).abs() > 0.05, "chanfro difere do arredondado");
+        let (lo1, hi1) = build(
+            &apply(generate(&ms, &arred, Part::Base, 0).unwrap()),
+            BuildOpts::default(),
+        )
+        .unwrap()
+        .bounds();
+        assert!((lo0 - lo1).length() < 0.01 && (hi0 - hi1).length() < 0.01);
+        assert!(volume_lid(&ms, &arred) < volume_lid(&ms, &reta) - 0.5);
+    }
+
+    #[test]
+    fn raio_de_aresta_maior_que_a_parede_e_limitado() {
+        let ms = molds();
+        let mut p = EncParams::default();
+        p.edge_r = 50.0;
+        assert!(edge_corner(&p, p.wall).size < p.wall);
+        assert!(volume_base(&ms, &p) > 1000.0, "ainda gera uma caixa");
+        p.edge_r = 0.0;
+        assert_eq!(edge_corner(&p, p.wall).size, 0.0);
     }
 
     #[test]

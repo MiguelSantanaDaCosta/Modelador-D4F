@@ -121,7 +121,8 @@ vertical, textura de pontos) ou ajuste:
 - **Ventilação**: grade de fendas (colunas, linhas, comprimento, largura,
   passo, horizontal ou vertical). Use profundidade maior que a parede.
 - **Textura de pontos**: grade de furos ou pinos pequenos.
-- **Raio dos cantos** da caixa.
+- **Bordas**: raio dos cantos em planta e das arestas horizontais, com opção de
+  chanfro. O raio das arestas é limitado pela espessura do material.
 
 Depois clique em **Colocar na face (clicar no 3D)**, passe o mouse sobre a face
 para ver o contorno e clique. O acabamento vira formas comuns agrupadas (entram
