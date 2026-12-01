@@ -7,7 +7,6 @@
 //! O Fritzing NÃO guarda altura das peças: ela é estimada pelo tipo (e fica marcada
 //! como estimada para você conferir). Posições vêm da vista PCB (90 dpi).
 
-
 mod ui;
 
 use crate::mold::{Component, Pin, PlacedMold};

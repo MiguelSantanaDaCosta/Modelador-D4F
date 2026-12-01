@@ -1,7 +1,6 @@
 mod app;
 mod core;
 mod features;
-mod interaction;
 mod render;
 mod scene;
 
@@ -14,12 +13,7 @@ pub(crate) use features::fritzing;
 pub(crate) use features::printing::{export, profile};
 pub(crate) use scene::{mold, picking};
 
-use eframe::egui::{self, PointerButton, Pos2, Rect};
-use glam::{Vec2, Vec3};
-use mold::{PlacedMold, view_point};
-use sketch::{Shape, ViewKind};
-use solid::BuildOpts;
-use std::hash::{Hash, Hasher};
+pub(crate) use eframe::egui;
 
 fn main() -> eframe::Result {
     app::run()

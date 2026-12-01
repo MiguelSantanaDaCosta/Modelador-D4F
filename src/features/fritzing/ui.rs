@@ -1,6 +1,6 @@
 use crate::app::*;
-use crate::enclosure;
 use crate::egui;
+use crate::enclosure;
 use crate::fritzing;
 use crate::mold::PlacedMold;
 use eframe::egui::{Align2, Color32, FontId, Sense};

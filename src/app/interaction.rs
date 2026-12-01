@@ -1,7 +1,7 @@
 use super::*;
 use picking::Ray;
 
-pub(super) enum Drag3D {
+pub(crate) enum Drag3D {
     Mold {
         index: usize,
         original: Vec3,
@@ -111,7 +111,7 @@ impl App {
         self.dirty = true;
     }
 
-    pub(super) fn drop_payload(
+    pub(crate) fn drop_payload(
         &mut self,
         payload: DragPayload,
         view: ViewKind,
@@ -211,7 +211,7 @@ impl App {
     }
 
     /// Retorna true quando o gesto é de edição (e não de câmera).
-    pub(super) fn interact_3d(
+    pub(crate) fn interact_3d(
         &mut self,
         ui: &mut egui::Ui,
         rect: Rect,

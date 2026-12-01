@@ -1,4 +1,5 @@
 mod actions;
+mod interaction;
 mod panels;
 mod state;
 mod views;
@@ -10,8 +11,8 @@ use crate::circuit;
 use crate::enclosure::{self, EncParams, Feature};
 use crate::export;
 use crate::fritzing;
-use crate::interaction;
 use crate::mold::{self, Component, PlacedMold, view_point, view_rect};
+use crate::picking;
 use crate::profile::Profile;
 use crate::render;
 use crate::sketch::{Corner, Geometry, Op, Shape, Sketches, ViewKind, is_convex};
