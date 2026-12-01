@@ -377,6 +377,32 @@ impl App {
                     "Suportes sob a placa (nos furos de fixação, ou nervuras)",
                 );
             });
+        egui::CollapsingHeader::new("Dobradiça")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.checkbox(
+                    &mut self.enc.hinge.on,
+                    "Dobradiça de pino na parede de trás",
+                );
+                if self.enc.hinge.on {
+                    ui.horizontal(|ui| {
+                        dv(ui, &mut self.enc.hinge.pin_d, "Pino Ø ", 2.0, 6.0);
+                        dv(ui, &mut self.enc.hinge.gap, "Folga ", 0.2, 1.0);
+                    });
+                    dv(ui, &mut self.enc.hinge.width, "Largura máx. ", 20.0, 120.0);
+                    let ok = layout(&self.molds, &self.enc)
+                        .ok()
+                        .and_then(|l| hinge_geometry(&l, &self.enc))
+                        .is_some();
+                    if !ok {
+                        ui.colored_label(
+                            Color32::from_rgb(235, 110, 90),
+                            "Caixa estreita demais para a dobradiça (ou sem componentes).",
+                        );
+                    }
+                }
+                ui.small("Dois apoios na caixa e um nó com pino na tampa, atrás da parede traseira. A tampa gira até 90° sem bater. Monte flexionando levemente os apoios. Postes de parafuso muito perto da parede de trás deixam de ser gerados; use a frente para parafusar.");
+            });
         egui::CollapsingHeader::new("Reforços de canto")
             .default_open(false)
             .show(ui, |ui| {

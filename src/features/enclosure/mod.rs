@@ -129,6 +129,46 @@ impl Default for Braces {
     }
 }
 
+/// Dobradiça de pino na parede de trás: dois apoios na caixa e um nó com pino
+/// na tampa. A tampa é montada flexionando levemente os apoios.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Hinge {
+    pub on: bool,
+    /// Diâmetro do pino.
+    pub pin_d: f32,
+    /// Folga radial e axial entre as peças que se movem.
+    pub gap: f32,
+    /// Largura máxima da dobradiça (limitada a metade da caixa).
+    pub width: f32,
+}
+
+impl Default for Hinge {
+    fn default() -> Self {
+        Hinge {
+            on: false,
+            pin_d: 3.0,
+            gap: 0.4,
+            width: 40.0,
+        }
+    }
+}
+
+/// Medidas calculadas da dobradiça para uma caixa.
+#[derive(Clone, Copy, Debug)]
+pub struct HingeGeo {
+    /// Apoios da caixa (faixas em X).
+    pub lugs: [(f32, f32); 2],
+    /// Nó da tampa (faixa em X).
+    pub knuckle: (f32, f32),
+    /// Pino (faixa em X).
+    pub pin: (f32, f32),
+    /// Profundidade do furo cego em cada apoio.
+    pub bore: f32,
+    /// Eixo (z, y) e raio externo do nó.
+    pub axis: (f32, f32),
+    pub radius: f32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EncParams {
     pub wall: f32,
@@ -172,6 +212,9 @@ pub struct EncParams {
     /// Reforços de canto.
     #[serde(default)]
     pub braces: Braces,
+    /// Dobradiça de pino.
+    #[serde(default)]
+    pub hinge: Hinge,
 }
 
 impl Default for EncParams {
@@ -204,6 +247,7 @@ impl Default for EncParams {
             lid_screws: vec![],
             ears: Ears::default(),
             braces: Braces::default(),
+            hinge: Hinge::default(),
         }
     }
 }
@@ -319,6 +363,41 @@ impl Gen {
     }
 
     /// Cilindro vertical (eixo Y) desenhado na vista superior.
+    /// Cilindro com eixo em X (vista lateral), centrado em (z, y).
+    fn cyl_x(&mut self, op: Op, z: f32, y: f32, d: f32, x0: f32, x1: f32, group: u32) {
+        self.push(
+            ViewKind::Right,
+            Geometry::Circle {
+                center: Vec2::new(-z, y),
+                radius: d / 2.0,
+            },
+            op,
+            Some((x0, x1)),
+            group,
+        );
+    }
+
+    /// Prisma com perfil poligonal em (z, y) extrudado em X.
+    fn prism_x(&mut self, op: Op, profile: &[(f32, f32)], x0: f32, x1: f32, group: u32) {
+        let mut pts: Vec<Vec2> = profile.iter().map(|(z, y)| Vec2::new(-z, *y)).collect();
+        let area: f32 = (0..pts.len())
+            .map(|i| pts[i].perp_dot(pts[(i + 1) % pts.len()]))
+            .sum();
+        if area < 0.0 {
+            pts.reverse();
+        }
+        self.push(
+            ViewKind::Right,
+            Geometry::Poly {
+                corners: vec![Corner::default(); pts.len()],
+                pts,
+            },
+            op,
+            Some((x0, x1)),
+            group,
+        );
+    }
+
     fn cyl_y(&mut self, op: Op, x: f32, z: f32, d: f32, y0: f32, y1: f32, group: u32) {
         self.push(
             ViewKind::Top,
@@ -385,6 +464,39 @@ fn corner_post_centers(l: &Layout, post_d: f32) -> [(f32, f32); 4] {
         (l.cav_min.x + r, l.cav_max.z - r),
         (l.cav_max.x - r, l.cav_max.z - r),
     ]
+}
+
+/// Calcula a dobradiça (None se desligada ou se a caixa for estreita demais).
+pub fn hinge_geometry(l: &Layout, p: &EncParams) -> Option<HingeGeo> {
+    let h = &p.hinge;
+    if !h.on {
+        return None;
+    }
+    const LUG_W: f32 = 6.0;
+    let width_out = l.out_max.x - l.out_min.x;
+    let w = h
+        .width
+        .min(width_out * 0.5)
+        .min(width_out - 2.0 * p.corner_r - 2.0);
+    let min_knuckle = 6.0;
+    if w < 2.0 * LUG_W + 2.0 * h.gap + min_knuckle {
+        return None;
+    }
+    let xc = (l.out_min.x + l.out_max.x) / 2.0;
+    let (x0, x1) = (xc - w / 2.0, xc + w / 2.0);
+    let radius = h.pin_d / 2.0 + 1.6;
+    let top = l.cav_max.y;
+    let axis = (l.out_max.z + radius + h.gap, top + p.lid / 2.0);
+    let lugs = [(x0, x0 + LUG_W), (x1 - LUG_W, x1)];
+    let bore = LUG_W - 1.2;
+    Some(HingeGeo {
+        lugs,
+        knuckle: (lugs[0].1 + h.gap, lugs[1].0 - h.gap),
+        pin: (lugs[0].1 - bore + 0.6, lugs[1].0 + bore - 0.6),
+        bore,
+        axis,
+        radius,
+    })
 }
 
 /// Reforços de canto: (canto x, canto z, sinal x, sinal z, cateto, altura). O
@@ -464,6 +576,11 @@ pub fn screw_points(l: &Layout, p: &EncParams, post_d: f32) -> Vec<(f32, f32)> {
     if p.corner_posts {
         out.extend(corner_post_centers(l, post_d));
     }
+    // Com dobradiça, a borda da tampa gira para a frente e bate em postes
+    // muito perto da parede de trás: ficam sem parafuso (medido por rotação).
+    let hinge_band = post_d / 2.0 + 1.5 * p.lip_h;
+    let behind_hinge = |z: f32| p.hinge.on && l.cav_max.z - z < hinge_band;
+    out.retain(|pt| !behind_hinge(pt.1));
     let r = post_d / 2.0;
     for [x, z] in &p.lid_screws {
         let fit = |v: f32, lo: f32, hi: f32| {
@@ -477,9 +594,10 @@ pub fn screw_points(l: &Layout, p: &EncParams, post_d: f32) -> Vec<(f32, f32)> {
             fit(*x, l.cav_min.x, l.cav_max.x),
             fit(*z, l.cav_min.z, l.cav_max.z),
         );
-        if !out
-            .iter()
-            .any(|o| (o.0 - pt.0).abs() < 0.5 && (o.1 - pt.1).abs() < 0.5)
+        if !behind_hinge(pt.1)
+            && !out
+                .iter()
+                .any(|o| (o.0 - pt.0).abs() < 0.5 && (o.1 - pt.1).abs() < 0.5)
         {
             out.push(pt);
         }
@@ -551,6 +669,41 @@ pub fn generate(
                     cav_top + 1.0,
                     gr,
                 );
+            }
+
+            // Dobradiça: apoios na parede de trás, com furo cego para o pino
+            if let Some(hg) = hinge_geometry(&l, p) {
+                let (za, ya) = hg.axis;
+                let top = l.cav_max.y;
+                let gap = p.hinge.gap;
+                let far = za + hg.radius;
+                for (i, (x0, x1)) in hg.lugs.iter().enumerate() {
+                    let gr = g.group();
+                    // pé preso à parede, haste até o eixo e mancal cilíndrico
+                    // (redondo para a tampa poder girar sem bater nos cantos)
+                    g.prism_x(
+                        Op::Join,
+                        &[
+                            (l.out_max.z - 0.5, top - 8.0),
+                            (far, top - 8.0),
+                            (far, ya),
+                            (za - hg.radius, ya),
+                            (za - hg.radius, top),
+                            (l.out_max.z - 0.5, top),
+                        ],
+                        *x0,
+                        *x1,
+                        gr,
+                    );
+                    g.cyl_x(Op::Join, za, ya, 2.0 * hg.radius, *x0, *x1, gr);
+                    // furo cego a partir da face interna do apoio
+                    let (b0, b1) = if i == 0 {
+                        (x1 - hg.bore, x1 + 0.01)
+                    } else {
+                        (x0 - 0.01, x0 + hg.bore)
+                    };
+                    g.cyl_x(Op::Cut, za, ya, p.hinge.pin_d + 2.0 * gap, b0, b1, gr);
+                }
             }
 
             // Reforços triangulares nos cantos internos
@@ -759,6 +912,28 @@ pub fn generate(
                 None,
                 0,
             );
+
+            // Dobradiça: ponte, nó e pino na parede de trás da tampa
+            if let Some(hg) = hinge_geometry(&l, p) {
+                let (za, ya) = hg.axis;
+                let gr = g.group();
+                g.box3(
+                    Op::Join,
+                    Vec3::new(hg.knuckle.0, top, l.out_max.z - 0.5),
+                    Vec3::new(hg.knuckle.1, top + p.lid, za),
+                    gr,
+                );
+                g.cyl_x(
+                    Op::Join,
+                    za,
+                    ya,
+                    2.0 * hg.radius,
+                    hg.knuckle.0,
+                    hg.knuckle.1,
+                    gr,
+                );
+                g.cyl_x(Op::Join, za, ya, p.hinge.pin_d, hg.pin.0, hg.pin.1, gr);
+            }
 
             // Borda (lip): anel que entra na cavidade
             let lip_lo = Vec3::new(l.cav_min.x + p.fit, top, l.cav_min.z + p.fit);
@@ -2142,5 +2317,160 @@ mod tests_reforcos {
         v.as_object_mut().unwrap().remove("braces");
         let p: EncParams = serde_json::from_value(v).unwrap();
         assert!(!p.braces.on);
+    }
+}
+
+#[cfg(test)]
+mod tests_dobradica {
+    use super::*;
+    use crate::sketch::Sketches;
+    use crate::solid::{BuildOpts, Solid, build};
+    use manifold3d::Manifold;
+
+    fn placa() -> Vec<PlacedMold> {
+        vec![PlacedMold::new(crate::mold::custom_component(
+            "Placa",
+            Vec3::new(60.0, 12.0, 45.0),
+        ))]
+    }
+
+    fn com() -> EncParams {
+        let mut p = EncParams::default();
+        p.hinge.on = true;
+        p
+    }
+
+    fn solido(ms: &[PlacedMold], p: &EncParams, part: Part) -> Solid {
+        let mut sk = Sketches::default();
+        for (v, s) in generate(ms, p, part, 0).unwrap().shapes {
+            sk.view_mut(v).push(s);
+        }
+        build(&sk, BuildOpts::default()).unwrap()
+    }
+
+    fn manifold(s: &Solid) -> Manifold {
+        let v: Vec<f32> = s.verts.iter().flat_map(|v| v.to_array()).collect();
+        let i: Vec<u32> = s.tris.iter().flatten().copied().collect();
+        Manifold::from_mesh_f32(&v, 3, &i).expect("malha fechada")
+    }
+
+    #[test]
+    fn desligada_ou_em_caixa_estreita_nao_gera() {
+        let ms = placa();
+        let l = layout(&ms, &EncParams::default()).unwrap();
+        assert!(hinge_geometry(&l, &EncParams::default()).is_none());
+        assert!(hinge_geometry(&l, &com()).is_some());
+        let estreita = vec![PlacedMold::new(crate::mold::custom_component(
+            "Fina",
+            Vec3::new(14.0, 10.0, 20.0),
+        ))];
+        let l = layout(&estreita, &com()).unwrap();
+        assert!(
+            hinge_geometry(&l, &com()).is_none(),
+            "sem largura para a dobradiça"
+        );
+    }
+
+    #[test]
+    fn medidas_da_dobradiça_sao_coerentes() {
+        let ms = placa();
+        let p = com();
+        let l = layout(&ms, &p).unwrap();
+        let h = hinge_geometry(&l, &p).unwrap();
+        // apoios nas pontas, nó e pino entre eles, com folga
+        assert!(h.lugs[0].1 + p.hinge.gap <= h.knuckle.0 + 1e-4);
+        assert!(h.knuckle.1 + p.hinge.gap <= h.lugs[1].0 + 1e-4);
+        assert!(h.pin.0 > h.lugs[0].0 && h.pin.1 < h.lugs[1].1);
+        // a haste do pino entra nos furos cegos sem atravessar a face externa
+        assert!(h.pin.0 >= h.lugs[0].1 - h.bore + 0.5);
+        assert!(h.axis.0 > l.out_max.z && h.radius > p.hinge.pin_d / 2.0);
+    }
+
+    #[test]
+    fn caixa_e_tampa_ganham_a_parte_de_tras() {
+        let ms = placa();
+        let sem = EncParams::default();
+        let p = com();
+        let h = hinge_geometry(&layout(&ms, &p).unwrap(), &p).unwrap();
+        for part in [Part::Base, Part::Lid] {
+            let (_, a) = solido(&ms, &sem, part).bounds();
+            let (_, b) = solido(&ms, &p, part).bounds();
+            assert!(
+                b.z > a.z + p.hinge.gap,
+                "{part:?}: dobradiça atrás da parede"
+            );
+            if part == Part::Lid {
+                assert!(
+                    (b.z - (h.axis.0 + h.radius)).abs() < 0.05,
+                    "nó termina no raio do eixo"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn montada_nao_interfere_e_malhas_sao_fechadas() {
+        let ms = placa();
+        let p = com();
+        let base = manifold(&solido(&ms, &p, Part::Base));
+        let lid = manifold(&solido(&ms, &p, Part::Lid));
+        assert!(
+            base.intersection(&lid).volume().abs() < 0.01,
+            "interferência fechada"
+        );
+    }
+
+    #[test]
+    fn a_tampa_gira_ate_90_graus_sem_bater_na_caixa() {
+        let ms = placa();
+        let p = com();
+        let h = hinge_geometry(&layout(&ms, &p).unwrap(), &p).unwrap();
+        let (za, ya) = (h.axis.0 as f64, h.axis.1 as f64);
+        let base = manifold(&solido(&ms, &p, Part::Base));
+        let lid = manifold(&solido(&ms, &p, Part::Lid));
+        for ang in [0.0, 15.0, 30.0, 45.0, 60.0, 75.0, 90.0] {
+            let aberta = lid
+                .translate(0.0, -ya, -za)
+                .rotate(ang, 0.0, 0.0)
+                .translate(0.0, ya, za);
+            let v = base.intersection(&aberta).volume().abs();
+            assert!(v < 0.02, "a {ang}° a tampa interfere {v} mm³ com a caixa");
+        }
+    }
+
+    #[test]
+    fn projetos_antigos_sem_dobradica_abrem() {
+        let mut v = serde_json::to_value(EncParams::default()).unwrap();
+        v.as_object_mut().unwrap().remove("hinge");
+        let p: EncParams = serde_json::from_value(v).unwrap();
+        assert!(!p.hinge.on);
+    }
+}
+
+#[cfg(test)]
+mod tests_dobradica_postes {
+    use super::*;
+
+    #[test]
+    fn com_dobradica_os_postes_de_tras_saem_e_os_da_frente_ficam() {
+        let ms = vec![PlacedMold::new(crate::mold::custom_component(
+            "Placa",
+            Vec3::new(60.0, 12.0, 45.0),
+        ))];
+        let mut p = EncParams::default();
+        let l = layout(&ms, &p).unwrap();
+        let post_d = post_diameter(&p);
+        assert_eq!(screw_points(&l, &p, post_d).len(), 4);
+        p.hinge.on = true;
+        let pts = screw_points(&l, &p, post_d);
+        assert_eq!(pts.len(), 2, "só os dois da frente");
+        assert!(
+            pts.iter()
+                .all(|(_, z)| *z < (l.cav_min.z + l.cav_max.z) / 2.0)
+        );
+        // um parafuso livre perto da parede de trás também é dispensado
+        p.lid_screws = vec![[30.0, l.cav_max.z - 3.0], [30.0, l.cav_max.z - 15.0]];
+        let pts = screw_points(&l, &p, post_d);
+        assert_eq!(pts.len(), 3, "o livre a 15 mm de trás fica, o a 3 mm sai");
     }
 }

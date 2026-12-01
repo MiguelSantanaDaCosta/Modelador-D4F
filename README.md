@@ -116,6 +116,18 @@ na vista Superior, podem ser editadas ou removidas na lista da seção Parafusos
 do painel e são trazidas para dentro da cavidade se ficarem fora. **Limpar**
 remove os parafusos livres. Dá para desligar os postes de canto e usar só os seus.
 
+## Dobradiça
+
+Na seção **Dobradiça** (aba Caixa) ou pelo botão **Dobradiça** da barra, a caixa
+e a tampa ganham uma dobradiça de pino atrás da parede traseira: dois apoios
+com furo cego na caixa e, na tampa, um nó cilíndrico com o pino. Ajuste o
+diâmetro do pino, a folga entre as peças que se movem e a largura máxima. A
+tampa gira até 90° sem bater (os testes giram a tampa de 0° a 90° contra a
+caixa). Monte flexionando levemente os apoios. Postes de parafuso muito perto
+da parede de trás deixam de ser gerados, porque a borda da tampa bateria neles
+ao girar; parafuse a tampa pela frente. Em caixas estreitas demais a seção avisa
+e a dobradiça não é gerada.
+
 ## Reforços de canto
 
 Na seção **Reforços de canto** (aba Caixa) ou pelo botão **Cantos** da barra,

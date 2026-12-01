@@ -369,6 +369,15 @@ impl App {
                 self.enc.lid_screws.clear();
             }
         });
+        group(ui, "Tampa", |ui| {
+            let on = self.enc.hinge.on;
+            if command_button(ui, Icon::Lid, "Dobradiça", on, true)
+                .on_hover_text("Dobradiça de pino na parede de trás (ajustes na seção Dobradiça)")
+                .clicked()
+            {
+                self.enc.hinge.on = !on;
+            }
+        });
         group(ui, "Reforço", |ui| {
             let on = self.enc.braces.on;
             if command_button(ui, Icon::Polygon, "Cantos", on, true)

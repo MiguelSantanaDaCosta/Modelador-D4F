@@ -955,36 +955,42 @@ fn inspecao_visual_da_montagem() {
     a.enc.gap = 9.0;
     a.enc.lid_screws = vec![[30.0, -2.0]];
     a.enc.braces.on = true;
-    a.generate_enclosure(enclosure::Part::Base, false);
-    a.solid = solid::build(&a.sk, BuildOpts::default());
-    let s = a.solid.as_ref().unwrap();
-    let (lo, hi) = s.bounds();
-    let c = (lo + hi) / 2.0;
-    let eye = c + Vec3::new(70.0, 110.0, 120.0);
-    let view = glam::camera::rh::view::look_at_mat4(eye, c, Vec3::Y);
-    let proj = glam::camera::rh::proj::opengl::perspective(
-        45f32.to_radians(),
-        1000.0 / 600.0,
-        1.0,
-        20000.0,
-    );
-    let img = render::render(
-        1000,
-        600,
-        proj * view,
-        eye,
-        Some(s),
-        &[],
-        false,
-        &a.material,
-    );
-    let raw: Vec<u8> = img
-        .pixels
-        .iter()
-        .flat_map(|px| {
-            let al = px.a() as f32 / 255.0;
-            [px.r(), px.g(), px.b()].map(|c| (c as f32 + 38.0 * (1.0 - al)) as u8)
-        })
-        .collect();
-    std::fs::write(format!("{dir}/montagem.rgb"), raw).unwrap();
+    a.enc.hinge.on = true;
+    for (nome, part) in [
+        ("montagem", enclosure::Part::Base),
+        ("tampa", enclosure::Part::Lid),
+    ] {
+        a.generate_enclosure(part, false);
+        a.solid = solid::build(&a.sk, BuildOpts::default());
+        let s = a.solid.as_ref().unwrap();
+        let (lo, hi) = s.bounds();
+        let c = (lo + hi) / 2.0;
+        let eye = c + Vec3::new(60.0, 90.0, -130.0); // por trás da caixa
+        let view = glam::camera::rh::view::look_at_mat4(eye, c, Vec3::Y);
+        let proj = glam::camera::rh::proj::opengl::perspective(
+            45f32.to_radians(),
+            1000.0 / 600.0,
+            1.0,
+            20000.0,
+        );
+        let img = render::render(
+            1000,
+            600,
+            proj * view,
+            eye,
+            Some(s),
+            &[],
+            false,
+            &a.material,
+        );
+        let raw: Vec<u8> = img
+            .pixels
+            .iter()
+            .flat_map(|px| {
+                let al = px.a() as f32 / 255.0;
+                [px.r(), px.g(), px.b()].map(|c| (c as f32 + 38.0 * (1.0 - al)) as u8)
+            })
+            .collect();
+        std::fs::write(format!("{dir}/{nome}.rgb"), raw).unwrap();
+    }
 }
