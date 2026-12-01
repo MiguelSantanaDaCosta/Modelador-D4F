@@ -316,6 +316,7 @@ fn occlude(rgba: &mut [u8], depth: &[f32], w: usize, h: usize, radius: usize) {
 }
 
 /// Renderiza em `width` x `height` pixels com suavização 2x. Fundo transparente.
+#[cfg(test)]
 pub fn render(
     width: usize,
     height: usize,
