@@ -401,6 +401,24 @@ fn medicao_de_quadros_com_projeto_real() {
             s.tris.len(),
             t.elapsed().as_secs_f64() * 200.0
         );
+        let t = std::time::Instant::now();
+        for _ in 0..5 {
+            render::render_ss(
+                1400,
+                900,
+                proj * view,
+                eye,
+                Some(s),
+                &[],
+                false,
+                &a.material,
+                1,
+            );
+        }
+        println!(
+            "render 3D 1400x900 em movimento (ss=1): {:.1} ms",
+            t.elapsed().as_secs_f64() * 200.0
+        );
     }
     for tab in [Tab::Draw, Tab::Molds, Tab::Enc, Tab::Print] {
         a.tab = tab;
@@ -429,4 +447,45 @@ fn medicao_de_quadros_com_projeto_real() {
             "{tab:?}: parado {parado:.2} ms, mouse movendo {mouse:.2} ms, 1 serialização {ser:.2} ms"
         );
     }
+}
+
+/// Arrastar a câmera usa a resolução simples e o quadro seguinte, parado,
+/// refaz a imagem em qualidade cheia.
+#[test]
+fn orbitar_a_camera_refaz_a_imagem_em_qualidade_cheia_ao_parar() {
+    let mut a = app();
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa teste",
+        Vec3::new(40.0, 12.0, 25.0),
+    )));
+    a.generate_enclosure(enclosure::Part::Base, false);
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    a.layout.focus = Some(Pane::Iso);
+    a.set_tool(Tool::Select);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let parado = a.tex_key;
+    let c = a.layout_area.center();
+    let yaw = a.yaw;
+    frame(
+        &ctx,
+        &mut a,
+        vec![egui::Event::PointerMoved(c), press(c, true)],
+    );
+    frame(
+        &ctx,
+        &mut a,
+        vec![egui::Event::PointerMoved(c + egui::vec2(40.0, 0.0))],
+    );
+    frame(
+        &ctx,
+        &mut a,
+        vec![egui::Event::PointerMoved(c + egui::vec2(80.0, 0.0))],
+    );
+    assert!((a.yaw - yaw).abs() > 0.1, "a câmera girou");
+    let em_movimento = a.tex_key;
+    assert_ne!(em_movimento, parado);
+    frame(&ctx, &mut a, vec![press(c + egui::vec2(80.0, 0.0), false)]);
+    frame(&ctx, &mut a, vec![]);
+    assert_ne!(a.tex_key, em_movimento, "ao parar, refaz com suavização");
 }

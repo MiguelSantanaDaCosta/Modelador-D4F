@@ -124,8 +124,38 @@ impl Raster {
             return;
         }
         let eps = -1e-5;
+        // w0, w1 e w2 variam linearmente com x em cada linha: resolve o
+        // intervalo de x dentro do triângulo em vez de testar o retângulo todo.
+        let k0 = -(c[1] - b[1]) / area;
+        let k1 = -(a[1] - c[1]) / area;
+        let k2 = -(k0 + k1);
         for y in miny..=maxy {
-            for x in minx..=maxx {
+            let py = y as f32 + 0.5;
+            let w0_at0 = ((c[0] - b[0]) * (py - b[1])) / area - k0 * b[0];
+            let w1_at0 = ((a[0] - c[0]) * (py - c[1])) / area - k1 * c[0];
+            let w2_at0 = 1.0 - w0_at0 - w1_at0;
+            let (mut lo, mut hi) = (minx as f32, maxx as f32);
+            let mut empty = false;
+            for (w_at0, k) in [(w0_at0, k0), (w1_at0, k1), (w2_at0, k2)] {
+                // w(px) = w_at0 + k * px >= eps, com px = x + 0.5
+                if k.abs() < 1e-12 {
+                    if w_at0 < eps {
+                        empty = true;
+                    }
+                } else {
+                    let edge_x = (eps - w_at0) / k - 0.5;
+                    if k > 0.0 {
+                        lo = lo.max(edge_x.floor() - 1.0);
+                    } else {
+                        hi = hi.min(edge_x.ceil() + 1.0);
+                    }
+                }
+            }
+            if empty || hi < lo {
+                continue;
+            }
+            let (x0, x1) = (lo.max(minx as f32) as usize, hi.min(maxx as f32) as usize);
+            for x in x0..=x1 {
                 let p = (x as f32 + 0.5, y as f32 + 0.5);
                 let w0 = edge(b, c, p) / area;
                 let w1 = edge(c, a, p) / area;
@@ -154,52 +184,6 @@ impl Raster {
                         over(col[2], d[2]),
                         over(255, d[3]),
                     ];
-                }
-            }
-        }
-    }
-
-    /// Oclusão ambiente em espaço de tela: escurece pixels no fundo de
-    /// rebaixos e na base de relevos. Compara cada pixel com a média de dois
-    /// vizinhos opostos; planos inclinados dão diferença zero, então só
-    /// degraus de profundidade escurecem.
-    fn occlude(&mut self, radius: usize) {
-        let (w, h) = (self.w, self.h);
-        if w <= 2 * radius || h <= 2 * radius {
-            return;
-        }
-        let depth = self.depth.clone();
-        let dirs = [(1isize, 0isize), (0, 1), (1, 1), (1, -1)];
-        for y in radius..h - radius {
-            for x in radius..w - radius {
-                let i = y * w + x;
-                let z = depth[i];
-                if z <= 0.0 || self.color[i][3] < 255 {
-                    continue;
-                }
-                let mut shade = 0.0f32;
-                for (dx, dy) in dirs {
-                    let off = |s: isize| {
-                        let nx = (x as isize + dx * s * radius as isize) as usize;
-                        let ny = (y as isize + dy * s * radius as isize) as usize;
-                        depth[ny * w + nx]
-                    };
-                    let (a, b) = (off(1), off(-1));
-                    if a <= 0.0 || b <= 0.0 {
-                        continue; // borda da silhueta
-                    }
-                    let occ = ((a + b) * 0.5 - z) / z;
-                    // ignora degraus enormes (objetos bem mais perto na frente)
-                    if occ > 0.0015 && occ < 0.25 {
-                        shade += (occ / 0.003).min(1.0);
-                    }
-                }
-                let f = 1.0 - 0.5 * (shade / 2.0).min(1.0);
-                if f < 1.0 {
-                    let c = &mut self.color[i];
-                    for k in 0..3 {
-                        c[k] = (c[k] as f32 * f) as u8;
-                    }
                 }
             }
         }
@@ -254,7 +238,84 @@ fn shade(n: Vec3, base: [u8; 3]) -> [u8; 3] {
     ]
 }
 
-/// Renderiza em `width` x `height` pixels. Fundo transparente.
+fn downsample<const SS: usize>(
+    r: &Raster,
+    width: usize,
+    height: usize,
+    out: &mut [u8],
+    near: &mut [f32],
+) {
+    let n = (SS * SS) as u32;
+    for y in 0..height {
+        for x in 0..width {
+            let mut acc = [0u32; 4];
+            let mut nz = 0.0f32;
+            for sy in 0..SS {
+                let base = (y * SS + sy) * r.w + x * SS;
+                for (p, z) in r.color[base..base + SS]
+                    .iter()
+                    .zip(&r.depth[base..base + SS])
+                {
+                    for k in 0..4 {
+                        acc[k] += p[k] as u32;
+                    }
+                    nz = nz.max(*z);
+                }
+            }
+            let i = y * width + x;
+            near[i] = nz;
+            for k in 0..4 {
+                out[i * 4 + k] = (acc[k] / n) as u8;
+            }
+        }
+    }
+}
+
+/// Oclusão ambiente em espaço de tela: escurece pixels no fundo de rebaixos e
+/// na base de relevos. Compara cada pixel com a média de dois vizinhos
+/// opostos; planos inclinados dão diferença zero, então só degraus de
+/// profundidade escurecem. `depth` é 1/w (maior = mais perto).
+fn occlude(rgba: &mut [u8], depth: &[f32], w: usize, h: usize, radius: usize) {
+    if w <= 2 * radius || h <= 2 * radius {
+        return;
+    }
+    let dirs = [(1isize, 0isize), (0, 1), (1, 1), (1, -1)];
+    let r = radius as isize;
+    for y in radius..h - radius {
+        for x in radius..w - radius {
+            let i = y * w + x;
+            let z = depth[i];
+            if z <= 0.0 || rgba[i * 4 + 3] < 255 {
+                continue;
+            }
+            let mut shade = 0.0f32;
+            for (dx, dy) in dirs {
+                let at = |s: isize| {
+                    let nx = (x as isize + dx * s * r) as usize;
+                    let ny = (y as isize + dy * s * r) as usize;
+                    depth[ny * w + nx]
+                };
+                let (a, b) = (at(1), at(-1));
+                if a <= 0.0 || b <= 0.0 {
+                    continue; // borda da silhueta
+                }
+                let occ = ((a + b) * 0.5 - z) / z;
+                // ignora degraus enormes (objetos bem mais perto na frente)
+                if occ > 0.0015 && occ < 0.25 {
+                    shade += (occ / 0.003).min(1.0);
+                }
+            }
+            let f = 1.0 - 0.5 * (shade / 2.0).min(1.0);
+            if f < 1.0 {
+                for k in 0..3 {
+                    rgba[i * 4 + k] = (rgba[i * 4 + k] as f32 * f) as u8;
+                }
+            }
+        }
+    }
+}
+
+/// Renderiza em `width` x `height` pixels com suavização 2x. Fundo transparente.
 pub fn render(
     width: usize,
     height: usize,
@@ -265,7 +326,27 @@ pub fn render(
     wireframe: bool,
     mat: &Material,
 ) -> ColorImage {
-    let ss = if width * height * 4 > 6_000_000 { 1 } else { 2 };
+    render_ss(width, height, vp, eye, solid, ghosts, wireframe, mat, 2)
+}
+
+/// Como `render`, com o supersampling máximo escolhido (1 = rápido, para
+/// quando a câmera está em movimento).
+pub fn render_ss(
+    width: usize,
+    height: usize,
+    vp: Mat4,
+    eye: Vec3,
+    solid: Option<&Solid>,
+    ghosts: &[Ghost],
+    wireframe: bool,
+    mat: &Material,
+    max_ss: usize,
+) -> ColorImage {
+    let ss = if width * height * 4 > 6_000_000 {
+        1
+    } else {
+        max_ss.clamp(1, 2)
+    };
     let (w, h) = (width * ss, height * ss);
     let mut r = Raster::new(w, h);
     let (wf, hf) = (w as f32, h as f32);
@@ -340,29 +421,17 @@ pub fn render(
         }
     }
 
-    if !wireframe && solid.is_some() {
-        r.occlude(2 * ss);
-    }
-
-    // Reduz ss x ss -> 1 (média em pré-multiplicado)
+    // Reduz ss x ss -> 1 (média em pré-multiplicado) e guarda a profundidade
+    // mais próxima de cada bloco para a oclusão.
     let mut out = vec![0u8; width * height * 4];
-    let n = (ss * ss) as u32;
-    for y in 0..height {
-        for x in 0..width {
-            let mut acc = [0u32; 4];
-            for sy in 0..ss {
-                for sx in 0..ss {
-                    let p = r.color[(y * ss + sy) * w + x * ss + sx];
-                    for k in 0..4 {
-                        acc[k] += p[k] as u32;
-                    }
-                }
-            }
-            let o = (y * width + x) * 4;
-            for k in 0..4 {
-                out[o + k] = (acc[k] / n) as u8;
-            }
-        }
+    let mut near = vec![0.0f32; width * height];
+    if ss == 1 {
+        downsample::<1>(&r, width, height, &mut out, &mut near);
+    } else {
+        downsample::<2>(&r, width, height, &mut out, &mut near);
+    }
+    if !wireframe && solid.is_some() {
+        occlude(&mut out, &near, width, height, 2);
     }
     ColorImage::from_rgba_premultiplied([width, height], &out)
 }
@@ -373,6 +442,68 @@ mod tests {
     use crate::sketch::*;
     use crate::solid::{BuildOpts, build};
     use glam::Vec2;
+
+    /// O preenchimento por linhas cobre exatamente os mesmos pixels que o teste
+    /// ponto a ponto no retângulo do triângulo.
+    #[test]
+    fn preenchimento_por_linhas_igual_a_forca_bruta() {
+        let mut seed = 12345u32;
+        let mut rnd = |lo: f32, hi: f32| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            lo + (seed >> 8) as f32 / (1u32 << 24) as f32 * (hi - lo)
+        };
+        for caso in 0..300 {
+            let mut r = Raster::new(80, 60);
+            // inclui triângulos finos, parcialmente fora da tela e enormes
+            let span = if caso % 3 == 0 { 400.0 } else { 90.0 };
+            let v = |rnd: &mut dyn FnMut(f32, f32) -> f32| {
+                [
+                    rnd(-span / 2.0, span),
+                    rnd(-span / 2.0, span),
+                    rnd(0.5, 1.5),
+                ]
+            };
+            let (a, b, c) = (v(&mut rnd), v(&mut rnd), v(&mut rnd));
+            r.fill(a, b, c, [200, 100, 50], 1.0);
+            let area = edge(a, b, (c[0], c[1]));
+            for y in 0..60 {
+                for x in 0..80 {
+                    let p = (x as f32 + 0.5, y as f32 + 0.5);
+                    let (w0, w1) = (edge(b, c, p) / area, edge(c, a, p) / area);
+                    let w2 = 1.0 - w0 - w1;
+                    let dentro = area.abs() >= 1e-9 && w0 >= -1e-5 && w1 >= -1e-5 && w2 >= -1e-5;
+                    let pintado = r.depth[y * 80 + x] > 0.0;
+                    assert_eq!(pintado, dentro, "caso {caso} pixel {x},{y}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn resolucao_simples_cobre_quase_a_mesma_area_que_a_suavizada() {
+        let mut sk = Sketches::default();
+        for v in [ViewKind::Front, ViewKind::Top] {
+            sk.view_mut(v).push(Shape::new(
+                Geometry::Rect {
+                    min: Vec2::new(0.0, -40.0),
+                    max: Vec2::new(40.0, 0.0),
+                    corner: Corner::default(),
+                },
+                Op::Add,
+            ));
+        }
+        let s = build(&sk, BuildOpts::default()).unwrap();
+        let eye = Vec3::new(90.0, 80.0, 110.0);
+        let view = glam::camera::rh::view::look_at_mat4(eye, Vec3::new(20.0, 0.0, -20.0), Vec3::Y);
+        let proj =
+            glam::camera::rh::proj::opengl::perspective(45f32.to_radians(), 1.0, 1.0, 20000.0);
+        let m = Material::default();
+        let rapido = render_ss(200, 200, proj * view, eye, Some(&s), &[], false, &m, 1);
+        let bom = render_ss(200, 200, proj * view, eye, Some(&s), &[], false, &m, 2);
+        let cob = |img: &ColorImage| img.pixels.iter().filter(|p| p.a() > 127).count() as f32;
+        let (a, b) = (cob(&rapido), cob(&bom));
+        assert!(a > 2000.0 && (a - b).abs() / b < 0.03, "{a} vs {b}");
+    }
 
     #[test]
     fn textura_muda_os_pixels_mas_liso_e_igual_ao_padrao() {

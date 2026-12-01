@@ -88,7 +88,12 @@ impl App {
             ((rect.width() * ppp) as usize).clamp(16, 2400),
             ((rect.height() * ppp) as usize).clamp(16, 2400),
         );
+        // Com a câmera em movimento usa resolução simples (4x mais rápido) e,
+        // ao parar, refaz com suavização.
+        let moving =
+            resp.dragged() || (resp.hovered() && ui.input(|i| i.smooth_scroll_delta.y.abs() > 0.5));
         let mut h = std::collections::hash_map::DefaultHasher::new();
+        moving.hash(&mut h);
         for f in [
             self.yaw,
             self.pitch,
@@ -120,7 +125,7 @@ impl App {
         let key = h.finish();
         if self.tex.is_none() || key != self.tex_key {
             let ghosts = self.ghosts();
-            let img = super::render(
+            let img = super::render_ss(
                 pw,
                 ph,
                 vp,
@@ -129,6 +134,7 @@ impl App {
                 &ghosts,
                 self.wireframe,
                 &self.material,
+                if moving { 1 } else { 2 },
             );
             match &mut self.tex {
                 Some(t) => t.set(img, egui::TextureOptions::LINEAR),
@@ -141,6 +147,11 @@ impl App {
                 }
             }
             self.tex_key = key;
+            if moving {
+                // garante o quadro final com suavização depois que o movimento parar
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(120));
+            }
         }
         if let Some(t) = &self.tex {
             painter.image(

@@ -98,9 +98,11 @@ Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
        da superfície. Adicionada oclusão ambiente em espaço de tela
        (escurece rebaixos e bases de relevo). Também havia um vinco falso
        atravessando faces planas (lascas de triângulo); corrigido.
-   - [ ] Renderizador 3D: ~140 ms por quadro a 1400×900 sem a oclusão (+40 ms com
-     ela). No painel normal é bem menos, mas vale usar `ss = 1` durante a
-     órbita e/ou limitar a área de preenchimento.
+   - [x] Renderizador 3D otimizado (1400×900, projeto real de 2518 triângulos):
+     182 ms → 63 ms com suavização e 26 ms em movimento. Preenchimento por
+     linhas (antes varria o retângulo inteiro de cada triângulo), oclusão
+     ambiente e redução feitas na resolução final, e resolução simples enquanto
+     a câmera se move, com quadro final suavizado ao parar.
 2. **Montagem e impressão**
    - [ ] Parafusos da tampa em posições livres (hoje só os postes dos cantos).
    - [ ] Análises extras: balanços sem apoio, furos pequenos para o bico e folga
