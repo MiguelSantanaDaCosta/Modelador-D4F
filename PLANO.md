@@ -180,6 +180,31 @@ guarda a malha original e uma lista de operações, reaplicadas com o Manifold.
   - [x] Verificação de impressão sobre o conjunto exportado, com aviso de objetos que se interpenetram (modo Manter).
   - Limites: a espessura de parede analisa só a caixa; o 3MF não agrupa os objetos num conjunto único para o fatiador.
 
+## Leitor de arquivos FreeCAD (.FCStd), sem depender do FreeCAD
+
+Meta: importar `.FCStd` como objetos 3D, lendo o formato por conta própria. O
+arquivo é um zip com `Document.xml` e, por objeto, a forma em BREP de texto do
+OpenCASCADE (`*.brp`): superfícies exatas, sem malha pronta. É preciso medir o
+que os arquivos reais usam (planos, cilindros, cones, esferas, toros, extrusões
+de B-splines, curvas retas, círculos, B-splines e curvas recortadas) e construir
+a malha como o OpenCASCADE faz: discretizar as arestas e triangular cada face
+no espaço (u, v), com os recortes. Importa só os objetos visíveis.
+Decisões: leitor próprio em Rust (`scene/fcstd/`); malha por triangulação
+Delaunay com restrições (crate `spade`); tolerância configurável no painel.
+
+- **F1 – Contêiner, documento e BREP**
+  - [x] Zip + `Document.xml`: objetos, rótulo, visibilidade e arquivo da forma.
+  - [x] Analisador do BREP de texto (localizações, curvas 2D e 3D, superfícies,
+    formas topológicas e suas orientações). Validado em 302 BREPs reais.
+- **F2 – Geometria**: avaliar curvas e superfícies (reta, círculo, elipse,
+  hipérbole, parábola, B-spline racional, recortada, deslocada; plano, cilindro,
+  cone, esfera, toro, extrusão, revolução, B-spline, recortada).
+- **F3 – Malha**: discretizar arestas, ordenar os laços de cada face, triangular
+  com restrições, soldar vértices e orientar para fora; verificar volume.
+- **F4 – Integração**: importar `.FCStd` (seletor e arrastar), um objeto por
+  forma visível, tolerância no painel, salvar no projeto.
+- **F5 – Montagens**: `App::Link` com posição e escala (arquivos de montagem).
+
 ## Próximas implementações
 Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
 

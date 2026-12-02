@@ -2,6 +2,7 @@
 
 pub(crate) mod combine;
 pub(crate) mod cuts;
+pub(crate) mod fcstd;
 pub(crate) mod finish;
 pub(crate) mod guides;
 pub(crate) mod mold;
