@@ -10,8 +10,12 @@ cd ~/Projetos/rust/modelador3d
 cargo run --release
 ```
 
-Se a compilação do Manifold tentar baixar o GitHub por SSH devido à configuração
-local do Git, use `GIT_CONFIG_GLOBAL=/dev/null cargo run --release` nessa execução.
+O arquivo `.cargo/config.toml` fixa `GIT_CONFIG_GLOBAL=/dev/null` na compilação.
+A dependência nativa (Manifold) baixa o código com `git clone`; com a
+configuração global do Git (URLs reescritas para SSH) isso trava, e qualquer
+diferença de ambiente entre duas execuções do cargo recompila todo o C++. Com a
+variável fixada, `cargo run --release` funciona do mesmo jeito em qualquer
+terminal e reaproveita o cache.
 A dependência nativa requer CMake e compilador C++.
 
 ## Fluxo rápido: projeto Fritzing → caixa
@@ -165,6 +169,22 @@ superfície. Escolha 2 orelhas (uma em cada lado menor) ou 4 (duas por lado,
 perto dos cantos; em caixas estreitas vira uma por lado) e ajuste saída,
 largura, espessura e diâmetro do furo. A largura total da peça aumenta pela
 saída das abas, e a checagem de mesa da impressora já considera isso.
+
+## Fluxo guiado e retorno das ferramentas
+
+Acima das vistas fica a faixa de **etapas**: Componentes, Caixa, Detalhes
+(opcional) e Imprimir. Cada etapa mostra uma marca quando foi cumprida e a
+próxima obrigatória fica destacada, com o botão **Próximo** que executa o passo
+(adicionar componentes, gerar caixa e tampa, analisar e exportar). Clicar numa
+etapa abre a aba correspondente: o acesso continua livre. Imprimir só conta
+como feito para o sólido atual; mudou o desenho, falta exportar de novo.
+
+Logo abaixo, a **dica da ferramenta ativa** diz o que fazer (por exemplo "Arraste
+na vista para desenhar um retângulo") e o que o Esc faz agora. O **Esc**
+cancela o desenho em andamento; sem desenho, volta a Selecionar; com Selecionar,
+limpa a seleção. O cursor vira cruz nas ferramentas de desenho. O resultado de
+cada ação aparece num **aviso flutuante** por alguns segundos, e uma mensagem
+velha da barra de status dá lugar à dica da ferramenta.
 
 ## Ajuda rápida
 

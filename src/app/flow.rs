@@ -1,0 +1,527 @@
+//! Fluxo de trabalho guiado (etapas e "próximo passo") e retorno das
+//! ferramentas (dica da ferramenta ativa, cursor, mensagens que expiram).
+//! As abas continuam livres: as etapas só sugerem o caminho.
+
+use super::icons::ACCENT;
+use super::ribbon::tool_name;
+use super::*;
+
+/// Etapas do caminho sugerido.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Step {
+    Components,
+    Enclosure,
+    Details,
+    Print,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum StepState {
+    Done,
+    /// Próxima etapa obrigatória.
+    Current,
+    Pending,
+}
+
+impl Step {
+    pub(crate) const ALL: [Step; 4] = [
+        Step::Components,
+        Step::Enclosure,
+        Step::Details,
+        Step::Print,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Step::Components => "Componentes",
+            Step::Enclosure => "Caixa",
+            Step::Details => "Detalhes",
+            Step::Print => "Imprimir",
+        }
+    }
+
+    pub(crate) fn optional(self) -> bool {
+        self == Step::Details
+    }
+
+    pub(crate) fn ribbon(self) -> RibbonTab {
+        match self {
+            Step::Components => RibbonTab::Components,
+            Step::Enclosure => RibbonTab::Enclosure,
+            Step::Details => RibbonTab::Features,
+            Step::Print => RibbonTab::Print,
+        }
+    }
+
+    fn hint(self) -> &'static str {
+        match self {
+            Step::Components => {
+                "Busque peças na biblioteca, importe um projeto .fzz ou crie um componente em branco."
+            }
+            Step::Enclosure => "Gere a caixa e a tampa em volta dos componentes marcados.",
+            Step::Details => {
+                "Opcional: cortes, textos, ventilação, bordas redondas, orelhas e dobradiça."
+            }
+            Step::Print => "Confira a espessura das paredes e exporte em STL ou 3MF.",
+        }
+    }
+}
+
+/// A etapa já foi cumprida?
+pub(crate) fn is_done(app: &App, step: Step) -> bool {
+    match step {
+        Step::Components => app.molds.iter().any(|m| m.boxed()),
+        Step::Enclosure => {
+            let auto = |sk: &crate::sketch::Sketches| sk.views.iter().flatten().any(|s| s.auto);
+            auto(&app.sk) && auto(&app.other_sk)
+        }
+        Step::Details => {
+            let manual = tree::counts(&app.sk).0 + tree::counts(&app.other_sk).0;
+            manual > 0
+                || !app.enc.lid_screws.is_empty()
+                || app.enc.ears.layout != enclosure::EarLayout::None
+                || app.enc.hinge.on
+                || app.enc.braces.on
+                || app.enc.edge_r >= 0.2
+        }
+        // exportou o sólido atual (mudar o desenho exige exportar de novo)
+        Step::Print => app.exported_version == Some(app.solid_version),
+    }
+}
+
+/// Primeira etapa obrigatória ainda não cumprida.
+pub(crate) fn next_required(app: &App) -> Option<Step> {
+    [Step::Components, Step::Enclosure, Step::Print]
+        .into_iter()
+        .find(|s| !is_done(app, *s))
+}
+
+pub(crate) fn states(app: &App) -> [(Step, StepState); 4] {
+    let cur = next_required(app);
+    Step::ALL.map(|s| {
+        let st = if is_done(app, s) {
+            StepState::Done
+        } else if cur == Some(s) {
+            StepState::Current
+        } else {
+            StepState::Pending
+        };
+        (s, st)
+    })
+}
+
+/// Rótulo do botão que executa a etapa.
+fn action_label(step: Step) -> &'static str {
+    match step {
+        Step::Components => "Adicionar componentes",
+        Step::Enclosure => "Gerar caixa e tampa",
+        Step::Details => "Ver detalhes",
+        Step::Print => "Analisar e exportar",
+    }
+}
+
+/// Instrução curta da ferramenta ativa.
+pub(crate) fn tool_hint(t: Tool) -> &'static str {
+    match t {
+        Tool::Select => "Clique numa forma ou componente para selecionar; arraste para mover.",
+        Tool::Rect => "Arraste na vista para desenhar um retângulo.",
+        Tool::Circle => "Arraste do centro até a borda para desenhar o círculo.",
+        Tool::Slot => "Arraste entre os centros das pontas; a largura está no painel.",
+        Tool::Polygon => "Arraste do centro até um vértice; o número de lados está no painel.",
+        Tool::Poly => "Clique nos pontos da forma; Enter ou clicar no primeiro ponto fecha.",
+        Tool::Guide => "Arraste para criar uma linha de construção (não entra no sólido).",
+        Tool::Feature => "Clique numa vista 2D ou numa face do 3D para ligar o recurso escolhido.",
+        Tool::Cut3d => "Passe o mouse numa face do 3D e clique para abrir o furo ou corte.",
+        Tool::Finish => "Passe o mouse numa face do 3D e clique para aplicar o acabamento.",
+        Tool::Place => "Clique numa vista ou numa face do 3D para colocar a forma escolhida.",
+        Tool::LidScrew => {
+            "Clique na vista Superior (ou numa face do 3D) para posicionar o parafuso."
+        }
+    }
+}
+
+/// Cursor do mouse sobre as vistas para cada ferramenta.
+pub(crate) fn tool_cursor(t: Tool) -> egui::CursorIcon {
+    match t {
+        Tool::Select => egui::CursorIcon::Default,
+        _ => egui::CursorIcon::Crosshair,
+    }
+}
+
+/// Idade (s) a partir da qual uma mensagem de status é considerada velha.
+pub(crate) const STATUS_STALE_SECS: f64 = 12.0;
+/// Quanto tempo o aviso flutuante fica na tela.
+pub(crate) const TOAST_SECS: f64 = 4.0;
+
+/// O que o Esc deve fazer agora.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum EscAction {
+    CancelDrawing,
+    BackToSelect,
+    ClearSelection,
+    Nothing,
+}
+
+pub(crate) fn esc_action(app: &App) -> EscAction {
+    if app.poly.is_some() || app.draft.is_some() || app.drag_guide.is_some() {
+        EscAction::CancelDrawing
+    } else if app.tool != Tool::Select {
+        EscAction::BackToSelect
+    } else if app.selected.is_some() || app.sel_guide.is_some() || app.sel_mold.is_some() {
+        EscAction::ClearSelection
+    } else {
+        EscAction::Nothing
+    }
+}
+
+impl App {
+    /// Esc: cancela o desenho em andamento; senão volta a Selecionar; senão
+    /// limpa a seleção.
+    pub(crate) fn escape(&mut self) {
+        match esc_action(self) {
+            EscAction::CancelDrawing => {
+                self.poly = None;
+                self.draft = None;
+                self.drag_guide = None;
+                self.status = "Desenho cancelado.".into();
+            }
+            EscAction::BackToSelect => {
+                self.set_tool(Tool::Select);
+                self.status = "Ferramenta: Selecionar.".into();
+            }
+            EscAction::ClearSelection => {
+                self.selected = None;
+                self.sel_guide = None;
+                self.sel_mold = None;
+            }
+            EscAction::Nothing => {}
+        }
+    }
+
+    /// Executa a ação sugerida de uma etapa.
+    pub(crate) fn run_step(&mut self, step: Step) {
+        self.select_ribbon_tab(step.ribbon());
+        match step {
+            Step::Components => {
+                self.status =
+                    "Busque peças, importe um .fzz ou crie um componente em branco.".into();
+            }
+            Step::Enclosure => {
+                if self.molds.iter().any(|m| m.boxed()) {
+                    self.mark_on_box();
+                } else {
+                    self.status = "Adicione ao menos um componente antes de gerar a caixa.".into();
+                }
+            }
+            Step::Details => {}
+            Step::Print => {
+                if self.solid.is_some() {
+                    self.run_thickness();
+                } else {
+                    self.status = "Gere a caixa antes de analisar e exportar.".into();
+                }
+            }
+        }
+    }
+
+    /// Acompanha mudanças da mensagem de status (para o aviso flutuante e para
+    /// envelhecer mensagens).
+    pub(crate) fn track_status(&mut self, now: f64) {
+        if self.status_since < 0.0 {
+            // primeira vez: só memoriza, sem avisar
+            self.status_seen = self.status.clone();
+            self.status_since = now;
+            return;
+        }
+        if self.status != self.status_seen {
+            self.status_seen = self.status.clone();
+            self.status_since = now;
+            if !self.status.is_empty() {
+                self.toast_text = self.status.clone();
+                self.toast_since = now;
+            }
+        }
+    }
+
+    /// Faixa de etapas com o botão do próximo passo.
+    pub(crate) fn flow_bar(&mut self, ui: &mut egui::Ui) {
+        let st = states(self);
+        let next = next_required(self);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            ui.label(egui::RichText::new("Fluxo").weak().size(12.0));
+            for (i, (step, state)) in st.into_iter().enumerate() {
+                if i > 0 {
+                    ui.label(egui::RichText::new("›").weak());
+                }
+                let r = step_chip(ui, i + 1, step, state, self.ribbon == step.ribbon());
+                if r.clicked() {
+                    self.select_ribbon_tab(step.ribbon());
+                }
+                r.on_hover_text(format!(
+                    "{}{}",
+                    step.hint(),
+                    if step.optional() { " (opcional)" } else { "" }
+                ));
+            }
+            ui.with_layout(
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| match next {
+                    Some(step) => {
+                        if ui
+                            .add(egui::Button::new(
+                                egui::RichText::new(format!("Próximo: {}", action_label(step)))
+                                    .strong(),
+                            ))
+                            .on_hover_text(step.hint())
+                            .clicked()
+                        {
+                            self.run_step(step);
+                        }
+                    }
+                    None => {
+                        ui.label(
+                            egui::RichText::new("Tudo pronto. Exporte de novo se mudar algo.")
+                                .color(ACCENT),
+                        );
+                    }
+                },
+            );
+        });
+    }
+
+    /// Linha com a instrução da ferramenta ativa e o que o Esc faz agora.
+    pub(crate) fn tool_hint_bar(&mut self, ui: &mut egui::Ui) {
+        let progress = if let Some((_, pts)) = &self.poly {
+            format!("  ·  {} ponto(s) marcado(s)", pts.len())
+        } else if self.draft.is_some() {
+            "  ·  desenhando".to_string()
+        } else {
+            String::new()
+        };
+        let esc = match esc_action(self) {
+            EscAction::CancelDrawing => "Esc cancela o desenho",
+            EscAction::BackToSelect => "Esc volta a Selecionar",
+            EscAction::ClearSelection => "Esc limpa a seleção",
+            EscAction::Nothing => "",
+        };
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new(tool_name(self.tool))
+                    .strong()
+                    .color(ACCENT),
+            );
+            ui.label(format!("{}{progress}", tool_hint(self.tool)));
+            if !esc.is_empty() {
+                ui.label(egui::RichText::new(format!("·  {esc}")).weak());
+            }
+        });
+    }
+
+    /// Aviso flutuante que mostra o resultado da última ação por alguns segundos.
+    pub(crate) fn toast_overlay(&mut self, ctx: &egui::Context, now: f64) {
+        let age = now - self.toast_since;
+        if self.toast_text.is_empty() || !(0.0..TOAST_SECS).contains(&age) {
+            return;
+        }
+        let fade = ((TOAST_SECS - age) / 1.0).clamp(0.0, 1.0) as f32;
+        let area = self.layout_area;
+        if area.width() < 200.0 {
+            return;
+        }
+        let text: String = self.toast_text.chars().take(140).collect();
+        egui::Area::new(egui::Id::unique("aviso_flutuante"))
+            .fixed_pos(egui::pos2(area.center().x - 230.0, area.max.y - 74.0))
+            .order(egui::Order::Foreground)
+            .interactable(false)
+            .show(ctx, |ui| {
+                ui.set_opacity(fade);
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.set_max_width(460.0);
+                    ui.label(text);
+                });
+            });
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
+}
+
+/// Bolinha numerada (ou marca de feito) com o nome da etapa.
+fn step_chip(
+    ui: &mut egui::Ui,
+    n: usize,
+    step: Step,
+    state: StepState,
+    here: bool,
+) -> egui::Response {
+    let label = if step.optional() {
+        format!("{} (opcional)", step.label())
+    } else {
+        step.label().to_string()
+    };
+    let font = egui::FontId::proportional(13.0);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label, font, ui.visuals().text_color());
+    let size = egui::vec2(galley.size().x + 40.0, 26.0);
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    let painter = ui.painter();
+    let vis = ui.visuals();
+    let (circle, ink) = match state {
+        StepState::Done => (Color32::from_rgb(90, 190, 120), Color32::BLACK),
+        StepState::Current => (ACCENT, Color32::BLACK),
+        StepState::Pending => (vis.widgets.inactive.bg_fill, vis.text_color()),
+    };
+    if resp.hovered() || here {
+        painter.rect_filled(
+            rect,
+            4.0,
+            if here {
+                Color32::from_rgba_unmultiplied(86, 156, 235, 40)
+            } else {
+                vis.widgets.hovered.weak_bg_fill
+            },
+        );
+    }
+    let c = egui::pos2(rect.min.x + 15.0, rect.center().y);
+    painter.circle_filled(c, 9.0, circle);
+    if state == StepState::Done {
+        // marca de feito desenhada (a fonte não tem ✓)
+        let st = egui::Stroke::new(2.0, ink);
+        painter.line_segment([c + egui::vec2(-4.0, 0.5), c + egui::vec2(-1.0, 3.5)], st);
+        painter.line_segment([c + egui::vec2(-1.0, 3.5), c + egui::vec2(4.5, -3.0)], st);
+    } else {
+        painter.text(
+            c,
+            egui::Align2::CENTER_CENTER,
+            n.to_string(),
+            egui::FontId::proportional(12.0),
+            ink,
+        );
+    }
+    let text_color = match state {
+        StepState::Pending if !here => vis.weak_text_color(),
+        _ => vis.text_color(),
+    };
+    painter.galley(
+        egui::pos2(rect.min.x + 30.0, rect.center().y - galley.size().y / 2.0),
+        galley,
+        text_color,
+    );
+    resp
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> App {
+        let mut a = App::new();
+        a.fz_rx = None;
+        a
+    }
+
+    fn com_componente(a: &mut App) {
+        a.molds.push(PlacedMold::new(mold::custom_component(
+            "Placa",
+            Vec3::new(40.0, 10.0, 25.0),
+        )));
+    }
+
+    #[test]
+    fn projeto_vazio_comeca_nos_componentes() {
+        let a = app();
+        assert_eq!(next_required(&a), Some(Step::Components));
+        let st = states(&a);
+        assert_eq!(st[0], (Step::Components, StepState::Current));
+        assert!(st[1..].iter().all(|(_, s)| *s == StepState::Pending));
+    }
+
+    #[test]
+    fn etapas_avancam_com_o_trabalho_feito() {
+        let mut a = app();
+        com_componente(&mut a);
+        assert!(is_done(&a, Step::Components));
+        assert_eq!(next_required(&a), Some(Step::Enclosure));
+
+        a.run_step(Step::Enclosure);
+        assert!(is_done(&a, Step::Enclosure), "caixa e tampa geradas");
+        assert_eq!(next_required(&a), Some(Step::Print));
+        assert!(!is_done(&a, Step::Details), "detalhes são opcionais");
+
+        // um detalhe feito marca a etapa; exportar fecha o fluxo
+        a.enc.ears.layout = enclosure::EarLayout::TwoSides;
+        assert!(is_done(&a, Step::Details));
+        a.solid = solid::build(&a.sk, BuildOpts::default());
+        a.solid_version += 1;
+        a.exported_version = Some(a.solid_version);
+        assert_eq!(next_required(&a), None);
+        // mudar o sólido exige exportar de novo
+        a.solid_version += 1;
+        assert_eq!(next_required(&a), Some(Step::Print));
+    }
+
+    #[test]
+    fn componente_fora_da_caixa_nao_conta() {
+        let mut a = app();
+        com_componente(&mut a);
+        a.molds[0].in_box = false;
+        assert!(!is_done(&a, Step::Components));
+    }
+
+    #[test]
+    fn toda_ferramenta_tem_dica_e_cursor() {
+        for t in [
+            Tool::Select,
+            Tool::Rect,
+            Tool::Circle,
+            Tool::Slot,
+            Tool::Polygon,
+            Tool::Poly,
+            Tool::Guide,
+            Tool::Feature,
+            Tool::Cut3d,
+            Tool::Finish,
+            Tool::Place,
+            Tool::LidScrew,
+        ] {
+            assert!(tool_hint(t).len() > 15, "{t:?}");
+        }
+        assert_eq!(tool_cursor(Tool::Select), egui::CursorIcon::Default);
+        assert_eq!(tool_cursor(Tool::Rect), egui::CursorIcon::Crosshair);
+    }
+
+    #[test]
+    fn esc_cancela_depois_volta_a_selecionar_depois_limpa() {
+        let mut a = app();
+        com_componente(&mut a);
+        a.set_tool(Tool::Poly);
+        a.poly = Some((ViewKind::Top, vec![Vec2::ZERO, Vec2::new(5.0, 0.0)]));
+        assert_eq!(esc_action(&a), EscAction::CancelDrawing);
+        a.escape();
+        assert!(a.poly.is_none() && a.tool == Tool::Poly);
+        assert_eq!(esc_action(&a), EscAction::BackToSelect);
+        a.escape();
+        assert_eq!(a.tool, Tool::Select);
+        a.sel_mold = Some(0);
+        assert_eq!(esc_action(&a), EscAction::ClearSelection);
+        a.escape();
+        assert!(a.sel_mold.is_none());
+        assert_eq!(esc_action(&a), EscAction::Nothing);
+    }
+
+    #[test]
+    fn aviso_so_aparece_quando_a_mensagem_muda() {
+        let mut a = app();
+        a.status = "inicial".into();
+        a.track_status(1.0); // primeira vez: sem aviso
+        assert!(a.toast_text.is_empty());
+        a.track_status(2.0);
+        assert!(a.toast_text.is_empty(), "mesma mensagem não avisa");
+        a.status = "Caixa gerada.".into();
+        a.track_status(3.0);
+        assert_eq!(a.toast_text, "Caixa gerada.");
+        assert_eq!(a.toast_since, 3.0);
+        a.track_status(4.0);
+        assert_eq!(a.toast_since, 3.0, "o aviso não reinicia sem mudança");
+    }
+}

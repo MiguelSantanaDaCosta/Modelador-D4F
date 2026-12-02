@@ -279,6 +279,10 @@ impl App {
             }
         }
 
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(flow::tool_cursor(self.tool));
+        }
+
         // Entrada do mouse
         let hover_w = resp.hover_pos().map(|h| self.snap_world(kind, rect, vw, h));
         let press_w = resp

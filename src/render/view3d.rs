@@ -19,6 +19,9 @@ impl App {
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, Color32::from_gray(38));
 
+        if resp.hovered() && !resp.dragged() {
+            ui.ctx().set_cursor_icon(crate::app::tool_cursor(self.tool));
+        }
         let editing = self.interact_3d(ui, rect, &resp);
         if resp.dragged_by(PointerButton::Primary) && !editing {
             let d = resp.drag_delta();

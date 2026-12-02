@@ -20,6 +20,7 @@ impl App {
         self.status = match bytes.and_then(|b| std::fs::write(&path, b).map_err(|e| e.to_string()))
         {
             Ok(_) => {
+                self.exported_version = Some(self.solid_version);
                 let (lo, hi) = s.bounds();
                 let d = hi - lo;
                 let v = self.profile.volume;

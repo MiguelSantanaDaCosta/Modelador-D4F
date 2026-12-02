@@ -1425,3 +1425,169 @@ fn recurso_agrupado_nao_gira_e_forma_solta_gira() {
         "não oferece editar a largura de uma letra"
     );
 }
+
+/// Roda um quadro no instante `t` (segundos) e devolve textos e cursor.
+fn frame_at(
+    ctx: &egui::Context,
+    a: &mut App,
+    t: f64,
+    events: Vec<egui::Event>,
+) -> (Vec<String>, egui::CursorIcon) {
+    let mut out = ctx.run_ui(
+        egui::RawInput {
+            time: Some(t),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 900.0))),
+            events,
+            ..Default::default()
+        },
+        |ui| a.draw_ui(ui),
+    );
+    out.textures_delta.clear();
+    (texts_in(&out.shapes), out.platform_output.cursor_icon)
+}
+
+fn has(t: &[String], s: &str) -> bool {
+    t.iter().any(|x| x.contains(s))
+}
+
+/// A faixa de etapas acompanha o trabalho e o botão certo aparece em cada fase.
+#[test]
+fn faixa_de_etapas_sugere_o_proximo_passo() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    let (t, _) = frame_at(&ctx, &mut a, 0.0, vec![]);
+    assert!(has(&t, "Fluxo") && has(&t, "Detalhes (opcional)"), "{t:?}");
+    assert!(has(&t, "Próximo: Adicionar componentes"), "{t:?}");
+
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa",
+        Vec3::new(40.0, 10.0, 25.0),
+    )));
+    let (t, _) = frame_at(&ctx, &mut a, 0.1, vec![]);
+    assert!(has(&t, "Próximo: Gerar caixa e tampa"), "{t:?}");
+
+    a.run_step(flow::Step::Enclosure);
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    a.solid_version += 1;
+    let (t, _) = frame_at(&ctx, &mut a, 0.2, vec![]);
+    assert!(has(&t, "Próximo: Analisar e exportar"), "{t:?}");
+
+    let tmp = std::env::temp_dir().join(format!("etapas-{}", std::process::id()));
+    a.file = tmp.to_string_lossy().into();
+    a.export(false);
+    let _ = std::fs::remove_file(format!("{}.stl", a.file));
+    let (t, _) = frame_at(&ctx, &mut a, 0.3, vec![]);
+    assert!(has(&t, "Tudo pronto"), "{t:?}");
+}
+
+/// A faixa de dica mostra a ferramenta ativa e o que o Esc faz; o cursor muda.
+#[test]
+fn dica_da_ferramenta_cursor_e_esc() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.set_tool(Tool::Rect);
+    let _ = frame_at(&ctx, &mut a, 0.0, vec![]);
+    let centro = a.layout_area.center();
+    let _ = frame_at(&ctx, &mut a, 0.1, vec![egui::Event::PointerMoved(centro)]);
+    let (t, cursor) = frame_at(&ctx, &mut a, 0.2, vec![egui::Event::PointerMoved(centro)]);
+    assert!(
+        has(&t, "Arraste na vista para desenhar um retângulo"),
+        "{t:?}"
+    );
+    assert!(has(&t, "Esc volta a Selecionar"));
+    assert_eq!(cursor, egui::CursorIcon::Crosshair);
+
+    // Esc: sem desenho em andamento volta a Selecionar
+    let _ = frame_at(
+        &ctx,
+        &mut a,
+        0.3,
+        vec![key(egui::Key::Escape, true), key(egui::Key::Escape, false)],
+    );
+    assert_eq!(a.tool, Tool::Select);
+    let (t, cursor) = frame_at(&ctx, &mut a, 0.4, vec![egui::Event::PointerMoved(centro)]);
+    assert!(has(&t, "Clique numa forma ou componente"), "{t:?}");
+    assert_eq!(cursor, egui::CursorIcon::Default);
+
+    // polilinha em andamento: Esc cancela o desenho primeiro, e só depois troca
+    a.set_tool(Tool::Poly);
+    a.poly = Some((ViewKind::Top, vec![Vec2::ZERO, Vec2::new(4.0, 0.0)]));
+    let (t, _) = frame_at(&ctx, &mut a, 0.5, vec![]);
+    assert!(
+        has(&t, "2 ponto(s) marcado(s)") && has(&t, "Esc cancela o desenho"),
+        "{t:?}"
+    );
+    let _ = frame_at(
+        &ctx,
+        &mut a,
+        0.6,
+        vec![key(egui::Key::Escape, true), key(egui::Key::Escape, false)],
+    );
+    assert!(
+        a.poly.is_none() && a.tool == Tool::Poly,
+        "1º Esc só cancela"
+    );
+    let _ = frame_at(
+        &ctx,
+        &mut a,
+        0.7,
+        vec![key(egui::Key::Escape, true), key(egui::Key::Escape, false)],
+    );
+    assert_eq!(a.tool, Tool::Select, "2º Esc volta a Selecionar");
+}
+
+/// Esc com a ajuda aberta só fecha a ajuda (não mexe na ferramenta).
+#[test]
+fn esc_com_ajuda_aberta_nao_troca_de_ferramenta() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.set_tool(Tool::Circle);
+    a.show_help = true;
+    let _ = frame_at(&ctx, &mut a, 0.0, vec![]);
+    let _ = frame_at(
+        &ctx,
+        &mut a,
+        0.1,
+        vec![key(egui::Key::Escape, true), key(egui::Key::Escape, false)],
+    );
+    assert!(!a.show_help);
+    assert_eq!(a.tool, Tool::Circle);
+}
+
+/// O aviso flutuante mostra o resultado da ação e some; a mensagem velha da
+/// barra de status vira a dica da ferramenta.
+#[test]
+fn aviso_flutuante_aparece_some_e_status_envelhece() {
+    let mut a = app();
+    let ctx = egua_ctx();
+    let _ = frame_at(&ctx, &mut a, 0.0, vec![]);
+    let _ = frame_at(&ctx, &mut a, 0.1, vec![]);
+    a.status = "Furo redondo aplicado na face Superior.".into();
+    let ocorrencias = |t: &[String]| {
+        t.iter()
+            .filter(|x| x.contains("Furo redondo aplicado"))
+            .count()
+    };
+    let _ = frame_at(&ctx, &mut a, 1.0, vec![]);
+    let (t, _) = frame_at(&ctx, &mut a, 1.2, vec![]);
+    // barra de status + rodapé do painel lateral + aviso flutuante
+    assert_eq!(ocorrencias(&t), 3, "{t:?}");
+    let (t, _) = frame_at(&ctx, &mut a, 6.0, vec![]);
+    assert_eq!(ocorrencias(&t), 2, "aviso sumiu: {t:?}");
+    let (t, _) = frame_at(&ctx, &mut a, 20.0, vec![]);
+    assert_eq!(
+        ocorrencias(&t),
+        1,
+        "a barra de status deu lugar à dica: {t:?}"
+    );
+    let dica = t
+        .iter()
+        .filter(|x| x.contains("Arraste na vista para desenhar um retângulo"))
+        .count();
+    assert_eq!(dica, 2, "faixa de dica + barra de status: {t:?}");
+}
+
+fn egua_ctx() -> egui::Context {
+    egui::Context::default()
+}

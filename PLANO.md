@@ -137,10 +137,10 @@ Pacotes propostos (cada um com testes e commit):
 - **U1 – Painel limpo (concluído):** árvore só com o que é do usuário (gerado fica recolhido
   num único item); propriedades compactas e recolhíveis; textos legíveis; painel
   Formas só nas abas de desenho.
-- **U2 – Fluxo guiado + livre:** faixa de etapas (Componentes → Caixa → Detalhes →
+- **U2 – Fluxo guiado + livre (concluído):** faixa de etapas (Componentes → Caixa → Detalhes →
   Imprimir) com o que já está feito, botão "Próximo passo" e estados vazios; as
   abas livres continuam acessíveis.
-- **U3 – Retorno das ferramentas:** faixa de dica da ferramenta ativa (o que
+- **U3 – Retorno das ferramentas (concluído):** faixa de dica da ferramenta ativa (o que
   fazer, Esc cancela), cursor por ferramenta, mensagens que expiram, Esc volta a
   Selecionar.
 - **U4 – Edição direta:** alças de redimensionar nas formas simples, menu de

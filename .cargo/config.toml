@@ -1,0 +1,8 @@
+# A dependência nativa (Manifold) baixa o código com `git clone` durante a
+# compilação. Com a configuração global do Git do usuário (URLs reescritas para
+# SSH) o clone trava e, pior, qualquer diferença de ambiente entre duas
+# execuções do cargo faz recompilar todo o C++ (dezenas de processos cc1plus).
+# Fixar a variável aqui deixa toda compilação idêntica e sem depender do Git
+# global, então não é mais preciso lembrar de usar GIT_CONFIG_GLOBAL=/dev/null.
+[env]
+GIT_CONFIG_GLOBAL = "/dev/null"

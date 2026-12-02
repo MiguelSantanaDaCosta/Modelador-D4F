@@ -147,6 +147,12 @@ pub(crate) struct App {
     /// Permite editar nas propriedades uma peça gerada automaticamente.
     pub(crate) edit_auto: Option<(ViewKind, usize)>,
     pub(crate) show_help: bool,
+    /// Versão do sólido na última exportação (para a etapa Imprimir).
+    pub(crate) exported_version: Option<u64>,
+    pub(crate) status_seen: String,
+    pub(crate) status_since: f64,
+    pub(crate) toast_text: String,
+    pub(crate) toast_since: f64,
     pub(crate) dim_edit: bool,
     pub(crate) finish: finish::FinishSpec,
     /// Ponto e normal da face sob o mouse na vista 3D (pré-visualização).
@@ -278,6 +284,11 @@ impl App {
             style_ready: false,
             edit_auto: None,
             show_help: false,
+            exported_version: None,
+            status_seen: String::new(),
+            status_since: -1.0,
+            toast_text: String::new(),
+            toast_since: -100.0,
             dim_edit: false,
             finish: finish::FinishSpec::default(),
             cut_hover: None,

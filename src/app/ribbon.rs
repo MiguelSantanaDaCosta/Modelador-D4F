@@ -538,7 +538,18 @@ impl App {
     /// Barra de status inferior.
     pub(crate) fn status_bar(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(&self.status).size(12.0));
+            // mensagem velha vira a dica da ferramenta (em cinza) para a barra
+            // não ficar mostrando algo de minutos atrás
+            let age = ui.input(|i| i.time) - self.status_since;
+            if self.status_since >= 0.0 && age > super::flow::STATUS_STALE_SECS {
+                ui.label(
+                    egui::RichText::new(super::flow::tool_hint(self.tool))
+                        .size(12.0)
+                        .weak(),
+                );
+            } else {
+                ui.label(egui::RichText::new(&self.status).size(12.0));
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     egui::RichText::new(format!(

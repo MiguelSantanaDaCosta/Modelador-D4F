@@ -1,6 +1,7 @@
 mod actions;
 #[cfg(test)]
 mod e2e_tests;
+mod flow;
 mod help;
 mod icons;
 mod interaction;
@@ -13,6 +14,7 @@ mod state;
 mod tree;
 mod views;
 
+pub(crate) use flow::tool_cursor;
 pub(crate) use layout::{Layout, Pane, legend_color};
 pub(crate) use ribbon::RibbonTab;
 pub(crate) use state::{App, DragPayload, Project, Tab, Tool, View2D};
@@ -102,6 +104,9 @@ impl App {
             }
         }
 
+        let help_was_open = self.show_help;
+        let now = ui.input(|i| i.time);
+        self.track_status(now);
         if !ui.ctx().egui_wants_keyboard_input() {
             self.view_hotkeys(ui);
             let (del, undo, redo, enter, esc, save, rotate) = ui.input(|i| {
@@ -130,10 +135,8 @@ impl App {
             if enter {
                 self.finish_poly();
             }
-            if esc {
-                self.poly = None;
-                self.draft = None;
-                self.drag_guide = None;
+            if esc && !help_was_open {
+                self.escape();
             }
             if save {
                 self.save_project();
@@ -168,7 +171,9 @@ impl App {
         }
 
         egui::CentralPanel::default().show(ui, |ui| {
+            self.flow_bar(ui);
             self.view_bar(ui);
+            self.tool_hint_bar(ui);
             let full = ui.available_rect_before_wrap();
             self.layout_area = full;
             self.dock_drop(ui, full);
@@ -185,6 +190,7 @@ impl App {
         });
 
         self.dimension_box(ui.ctx());
+        self.toast_overlay(ui.ctx(), now);
         self.help_window(ui.ctx());
         self.poll_index(ui.ctx());
         // Com o botão do mouse pressionado (arrastar componente, forma ou valor)
