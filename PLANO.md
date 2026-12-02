@@ -143,7 +143,7 @@ Pacotes propostos (cada um com testes e commit):
 - **U3 – Retorno das ferramentas (concluído):** faixa de dica da ferramenta ativa (o que
   fazer, Esc cancela), cursor por ferramenta, mensagens que expiram, Esc volta a
   Selecionar.
-- **U4 – Edição direta:** alças de redimensionar nas formas simples, menu de
+- **U4 – Edição direta (concluído):** alças de redimensionar nas formas simples, menu de
   contexto, Ctrl+D, setas movem, duplo clique edita; caixa de dimensões só onde
   faz sentido.
 - **U5 – Vistas legíveis (concluído):** rótulos só na seleção/passagem do mouse e agrupados,

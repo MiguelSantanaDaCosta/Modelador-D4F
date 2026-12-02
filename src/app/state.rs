@@ -146,6 +146,9 @@ pub(crate) struct App {
     pub(crate) style_ready: bool,
     /// Permite editar nas propriedades uma peça gerada automaticamente.
     pub(crate) edit_auto: Option<(ViewKind, usize)>,
+    /// Alça de redimensionar sendo arrastada (vista, índice da forma, alça).
+    pub(crate) drag_handle: Option<(ViewKind, usize, crate::handles::Handle)>,
+    pub(crate) nudge_since: f64,
     pub(crate) show_help: bool,
     /// Versão do sólido na última exportação (para a etapa Imprimir).
     pub(crate) exported_version: Option<u64>,
@@ -283,6 +286,8 @@ impl App {
             show_shapes: true,
             style_ready: false,
             edit_auto: None,
+            drag_handle: None,
+            nudge_since: -100.0,
             show_help: false,
             exported_version: None,
             status_seen: String::new(),
@@ -343,7 +348,16 @@ impl App {
                 best = Some((d, p));
             }
         };
-        for s in self.sk.view(kind) {
+        // A forma cuja alça está sendo arrastada não serve de alvo do próprio
+        // snap: senão o canto "gruda" na posição antiga e a forma fica atrás do mouse.
+        let editing = self
+            .drag_handle
+            .filter(|(k, _, _)| *k == kind)
+            .map(|(_, i, _)| i);
+        for (si, s) in self.sk.view(kind).iter().enumerate() {
+            if editing == Some(si) {
+                continue;
+            }
             match &s.geom {
                 Geometry::Rect { min, max, .. } => {
                     for p in [

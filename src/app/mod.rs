@@ -1,6 +1,7 @@
 mod actions;
 #[cfg(test)]
 mod e2e_tests;
+mod editing;
 mod flow;
 mod help;
 mod icons;
@@ -132,6 +133,7 @@ impl App {
             if rotate {
                 self.rotate_selected();
             }
+            self.edit_hotkeys(ui, now);
             if enter {
                 self.finish_poly();
             }

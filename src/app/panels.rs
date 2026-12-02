@@ -694,30 +694,7 @@ impl App {
         }
 
         if copy {
-            self.push_undo();
-            let group = self.group_shapes(k, i);
-            for n in 1..=self.copy_n {
-                self.next_group += 1;
-                let delta = Vec2::new(self.copy_dx, self.copy_dy) * n as f32;
-                let world = match k {
-                    ViewKind::Top => Vec3::new(delta.x, 0.0, -delta.y),
-                    ViewKind::Front => Vec3::new(delta.x, delta.y, 0.0),
-                    ViewKind::Right => Vec3::new(0.0, delta.y, -delta.x),
-                };
-                for (view, _, original) in &group {
-                    let mut c = original.clone();
-                    c.translate(view_point(*view, world));
-                    c.span = c
-                        .span
-                        .map(|(a, b)| (a + world[view.depth_axis()], b + world[view.depth_axis()]));
-                    c.group = self.next_group;
-                    c.auto = false;
-                    self.sk.view_mut(*view).push(c);
-                }
-            }
-            self.selected = Some((k, self.sk.view(k).len() - 1));
-            self.sel_guide = None;
-            self.dirty = true;
+            self.copy_group(k, i, Vec2::new(self.copy_dx, self.copy_dy), self.copy_n);
         }
         if mirror {
             self.push_undo();

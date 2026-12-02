@@ -186,6 +186,27 @@ limpa a seleção. O cursor vira cruz nas ferramentas de desenho. O resultado de
 cada ação aparece num **aviso flutuante** por alguns segundos, e uma mensagem
 velha da barra de status dá lugar à dica da ferramenta.
 
+## Edição direta nas vistas
+
+Com **Selecionar**, as formas simples (retângulo, círculo e ranhura) mostram
+**alças brancas**: arraste um canto ou lado do retângulo, um ponto do círculo ou
+uma ponta/lado da ranhura para redimensionar; o canto oposto (ou o centro) fica
+parado e a barra de status mostra a medida. Recursos agrupados (texto,
+ventilação) e peças geradas pela caixa não têm alças.
+
+- **Botão direito** (sem arrastar) seleciona o que está sob o mouse e abre um
+  menu: duplicar, girar, propriedades e excluir (formas); propriedades,
+  duplicar, moldar a caixa só em volta dele e visibilidade (componentes);
+  enquadrar tudo no vazio. Arrastar com o botão direito continua deslocando a
+  vista.
+- **Ctrl+D** duplica a seleção (forma, recurso, componente ou linha de
+  construção) um pouco ao lado e seleciona a cópia.
+- **Setas** movem a seleção pelo passo do snap (1 mm sem snap); **Shift** usa
+  passo ×10. Várias setas seguidas viram um só passo de desfazer. Componentes
+  andam como vistos de cima (direita = +X, cima = −Z).
+- **Duplo clique** numa forma abre as propriedades dela; num componente, as
+  propriedades do componente.
+
 ## Ajuda rápida
 
 Pressione **F1** (ou o botão **Ajuda** no topo) para abrir a ajuda: roteiro de

@@ -237,6 +237,31 @@ impl App {
             }
         }
 
+        // Alças de redimensionar da forma selecionada (formas simples)
+        if self.tool == Tool::Select {
+            if let Some((sk, si)) = self.selected.filter(|(k, _)| *k == kind) {
+                if self.can_handle(sk, si) {
+                    let over = hover_world.and_then(|h| self.handle_at(kind, h, vw.zoom));
+                    let active = self.drag_handle.map(|(_, _, h)| h);
+                    for (h, pos) in crate::handles::handles(&self.sk.view(sk)[si]) {
+                        let c = to_screen(rect, vw, pos);
+                        let hot = over == Some(h) || active == Some(h);
+                        let r = Rect::from_center_size(
+                            c,
+                            egui::Vec2::splat(if hot { 10.0 } else { 8.0 }),
+                        );
+                        painter.rect(
+                            r,
+                            1.0,
+                            if hot { legend_color(3) } else { Color32::WHITE },
+                            Stroke::new(1.5, Color32::from_rgb(40, 90, 170)),
+                            StrokeKind::Middle,
+                        );
+                    }
+                }
+            }
+        }
+
         // Linhas-guia avulsas (por cima das formas, pois são anotações)
         for (gi, (a, b)) in self.guides.view(kind).iter().enumerate() {
             let sp = to_screen(rect, vw, *a);
@@ -282,6 +307,13 @@ impl App {
         if resp.hovered() {
             ui.ctx().set_cursor_icon(flow::tool_cursor(self.tool));
         }
+        // sobre uma alça de redimensionar o cursor muda (vale mais que o da ferramenta)
+        if self.tool == Tool::Select {
+            let over = hover_world.and_then(|h| self.handle_at(kind, h, vw.zoom));
+            if let Some(h) = over.or(self.drag_handle.map(|(_, _, h)| h)) {
+                ui.ctx().set_cursor_icon(editing::handle_cursor(h));
+            }
+        }
 
         // Entrada do mouse
         let hover_w = resp.hover_pos().map(|h| self.snap_world(kind, rect, vw, h));
@@ -296,6 +328,15 @@ impl App {
                 self.drop_payload(*payload, kind, at, 0.0);
             }
         }
+
+        // Menu de botão direito: seleciona o que está sob o mouse e oferece ações.
+        // (arrastar com o botão direito continua deslocando a vista)
+        if resp.secondary_clicked() {
+            if let Some(p) = resp.interact_pointer_pos().map(|h| to_world(rect, vw, h)) {
+                self.select_at(kind, p, vw.zoom);
+            }
+        }
+        resp.context_menu(|ui| self.view_context_menu(ui));
 
         match self.tool {
             // O corte por face acontece só na vista 3D.
@@ -343,7 +384,22 @@ impl App {
                         }
                     })
                 };
-                if resp.drag_started_by(PointerButton::Primary) {
+                let grab = if resp.drag_started_by(PointerButton::Primary) {
+                    // a alça é pega onde o botão foi pressionado (o arrasto só começa
+                    // alguns pixels depois, com o ponteiro já fora da alça)
+                    ui.input(|i| i.pointer.press_origin())
+                        .map(|o| to_world(rect, vw, o))
+                        .and_then(|p| self.handle_at(kind, p, vw.zoom))
+                } else {
+                    None
+                };
+                if let (Some(h), Some((_, si))) = (grab, self.selected) {
+                    self.push_undo();
+                    self.drag_handle = Some((kind, si, h));
+                    self.drag = None;
+                    self.drag_mold = None;
+                    self.drag_guide = None;
+                } else if resp.drag_started_by(PointerButton::Primary) {
                     if let Some(p) = press_raw {
                         let mi = if matches!(self.tab, Tab::Molds | Tab::Fritz) {
                             hit_mold(self, p)
@@ -387,7 +443,17 @@ impl App {
                         }
                     }
                 } else if resp.dragged_by(PointerButton::Primary) {
-                    if let (Some((items, start)), Some(p)) = (self.drag.clone(), press_raw) {
+                    if let (Some((hk, hi, h)), Some(p)) = (self.drag_handle, press_w) {
+                        if hk == kind {
+                            if let Some(shape) = self.sk.view_mut(hk).get_mut(hi) {
+                                crate::handles::resize(shape, h, p);
+                                if let Some((w, hh)) = shape.size() {
+                                    self.status = format!("{w:.1} × {hh:.1} mm");
+                                }
+                            }
+                            self.dirty = true;
+                        }
+                    } else if let (Some((items, start)), Some(p)) = (self.drag.clone(), press_raw) {
                         let d = self.snap_pt(p - start);
                         let delta = match kind {
                             ViewKind::Top => Vec3::new(d.x, 0.0, -d.y),
@@ -442,9 +508,33 @@ impl App {
                     }
                 }
                 if resp.drag_stopped() {
+                    // aplica a posição em que o botão foi solto (o egui atrasa a
+                    // resposta de arrasto em um quadro)
+                    if let Some((hk, hi, h)) = self.drag_handle {
+                        let last = ui.input(|i| i.pointer.latest_pos());
+                        if let (true, Some(pos)) = (hk == kind, last) {
+                            let p = self.snap_world(kind, rect, vw, pos);
+                            if let Some(shape) = self.sk.view_mut(hk).get_mut(hi) {
+                                crate::handles::resize(shape, h, p);
+                            }
+                            self.dirty = true;
+                        }
+                    }
                     self.drag = None;
                     self.drag_mold = None;
                     self.drag_guide = None;
+                    self.drag_handle = None;
+                }
+                // duplo clique abre as propriedades do que está sob o mouse
+                if resp.double_clicked_by(PointerButton::Primary) {
+                    if let Some(p) = press_raw {
+                        self.select_at(kind, p, vw.zoom);
+                        if self.selected.is_some() {
+                            self.select_ribbon_tab(RibbonTab::Sketch);
+                        } else if self.sel_mold.is_some() {
+                            self.tab = Tab::Molds;
+                        }
+                    }
                 }
             }
             Tool::Rect | Tool::Circle | Tool::Slot | Tool::Polygon => {

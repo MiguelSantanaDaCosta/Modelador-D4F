@@ -745,6 +745,21 @@ fn inspecao_visual_da_interface() {
         a.select_ribbon_tab(t);
         rasterize_ui(&mut a, 1500, 900, &format!("{dir}/ui_{t:?}.rgb"));
     }
+    // forma simples selecionada: mostra as alças de redimensionar
+    a.add_shape(
+        ViewKind::Top,
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(30.0, 12.0),
+                max: Vec2::new(55.0, 26.0),
+                corner: Corner::default(),
+            },
+            Op::Cut,
+        ),
+    );
+    a.set_tool(Tool::Select);
+    a.select_ribbon_tab(RibbonTab::Sketch);
+    rasterize_ui(&mut a, 1500, 900, &format!("{dir}/ui_alcas.rgb"));
 }
 
 /// Clicar numa forma do painel e depois na vista 2D coloca a forma; arrastar
@@ -1590,4 +1605,367 @@ fn aviso_flutuante_aparece_some_e_status_envelhece() {
 
 fn egua_ctx() -> egui::Context {
     egui::Context::default()
+}
+
+/// Como `frame_at`, com as teclas modificadoras (Ctrl, Shift) pressionadas.
+fn frame_mods(
+    ctx: &egui::Context,
+    a: &mut App,
+    t: f64,
+    mods: egui::Modifiers,
+    events: Vec<egui::Event>,
+) {
+    let mut all = vec![egui::Event::ModifiersChanged(mods)];
+    all.extend(events);
+    // solta os modificadores no quadro seguinte, como o teclado de verdade
+    let mut out = ctx.run_ui(
+        egui::RawInput {
+            time: Some(t),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 900.0))),
+            events: all,
+            ..Default::default()
+        },
+        |ui| a.draw_ui(ui),
+    );
+    out.textures_delta.clear();
+    let mut out = ctx.run_ui(
+        egui::RawInput {
+            time: Some(t + 0.001),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 900.0))),
+            events: vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)],
+            ..Default::default()
+        },
+        |ui| a.draw_ui(ui),
+    );
+    out.textures_delta.clear();
+}
+
+fn right_click(pos: Pos2) -> Vec<egui::Event> {
+    vec![
+        egui::Event::PointerMoved(pos),
+        egui::Event::PointerButton {
+            pos,
+            button: PointerButton::Secondary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        },
+        egui::Event::PointerButton {
+            pos,
+            button: PointerButton::Secondary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        },
+    ]
+}
+
+fn key_mod(k: egui::Key, m: egui::Modifiers) -> Vec<egui::Event> {
+    vec![
+        egui::Event::Key {
+            key: k,
+            physical_key: Some(k),
+            pressed: true,
+            repeat: false,
+            modifiers: m,
+        },
+        egui::Event::Key {
+            key: k,
+            physical_key: Some(k),
+            pressed: false,
+            repeat: false,
+            modifiers: m,
+        },
+    ]
+}
+
+/// App com um retângulo selecionado na vista Superior, enquadrado em escala 5.
+fn app_com_retangulo() -> (App, egui::Context, Rect, View2D) {
+    let mut a = app();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.views[ViewKind::Top.index()] = View2D {
+        pan: Vec2::new(10.0, 5.0),
+        zoom: 5.0,
+    };
+    a.snap = 1.0;
+    a.add_shape(
+        ViewKind::Top,
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::new(20.0, 10.0),
+                corner: Corner::default(),
+            },
+            Op::Cut,
+        ),
+    );
+    a.set_tool(Tool::Select);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let area = a.layout_area;
+    let vw = a.views[ViewKind::Top.index()];
+    (a, ctx, area, vw)
+}
+
+/// Arrastar uma alça do canto redimensiona a forma; desfazer volta de uma vez.
+#[test]
+fn alca_do_canto_redimensiona_e_desfaz_de_uma_vez() {
+    let (mut a, ctx, area, vw) = app_com_retangulo();
+    assert_eq!(a.selected, Some((ViewKind::Top, 0)));
+    assert!(a.can_handle(ViewKind::Top, 0));
+    let canto = to_screen(area, vw, Vec2::new(20.0, 10.0));
+    let alvo = to_screen(area, vw, Vec2::new(30.0, 16.0));
+    let _ = frame_at(&ctx, &mut a, 0.0, vec![egui::Event::PointerMoved(canto)]);
+    let (_, cursor) = frame_at(&ctx, &mut a, 0.05, vec![egui::Event::PointerMoved(canto)]);
+    assert_eq!(
+        cursor,
+        egui::CursorIcon::ResizeNeSw,
+        "cursor de redimensionar sobre a alça"
+    );
+    let _ = frame_at(&ctx, &mut a, 0.1, vec![press(canto, true)]);
+    let mut p = canto;
+    for k in 1..=10 {
+        p = canto + (alvo - canto) * (k as f32 / 10.0);
+        let _ = frame_at(
+            &ctx,
+            &mut a,
+            0.1 + k as f64 * 0.02,
+            vec![egui::Event::PointerMoved(p)],
+        );
+    }
+    let _ = frame_at(&ctx, &mut a, 0.5, vec![press(p, false)]);
+    // o egui informa o fim do arrasto um quadro depois de soltar o botão
+    let _ = frame_at(&ctx, &mut a, 0.55, vec![]);
+    assert_eq!(a.sk.view(ViewKind::Top)[0].size(), Some((30.0, 16.0)));
+    assert!(a.drag_handle.is_none(), "alça solta");
+    // o canto oposto não se mexeu
+    match &a.sk.view(ViewKind::Top)[0].geom {
+        Geometry::Rect { min, .. } => assert!(min.length() < 1e-4, "{min:?}"),
+        _ => panic!(),
+    }
+    a.do_undo();
+    assert_eq!(
+        a.sk.view(ViewKind::Top)[0].size(),
+        Some((20.0, 10.0)),
+        "um Ctrl+Z desfaz todo o arrasto"
+    );
+}
+
+/// Texto agrupado e peça gerada não oferecem alças.
+#[test]
+fn recursos_agrupados_e_pecas_geradas_nao_tem_alcas() {
+    let (mut a, _ctx, _area, _vw) = app_com_retangulo();
+    a.sk.view_mut(ViewKind::Top)[0].group = 3;
+    assert!(!a.can_handle(ViewKind::Top, 0));
+    a.sk.view_mut(ViewKind::Top)[0].group = 0;
+    a.sk.view_mut(ViewKind::Top)[0].auto = true;
+    assert!(!a.can_handle(ViewKind::Top, 0));
+    a.edit_auto = Some((ViewKind::Top, 0));
+    assert!(
+        a.can_handle(ViewKind::Top, 0),
+        "liberado por 'Editar mesmo assim'"
+    );
+}
+
+/// Ctrl+D duplica, setas movem (Shift = ×10) e várias setas são um só desfazer.
+#[test]
+fn ctrl_d_e_setas() {
+    let (mut a, ctx, _area, _vw) = app_com_retangulo();
+    let n0 = a.sk.view(ViewKind::Top).len();
+    frame_mods(
+        &ctx,
+        &mut a,
+        0.0,
+        egui::Modifiers::COMMAND,
+        key_mod(egui::Key::D, egui::Modifiers::COMMAND),
+    );
+    assert_eq!(a.sk.view(ViewKind::Top).len(), n0 + 1, "{}", a.status);
+    assert_eq!(
+        a.selected,
+        Some((ViewKind::Top, n0)),
+        "a cópia fica selecionada"
+    );
+    assert_eq!(
+        a.sk.view(ViewKind::Top)[n0].group,
+        0,
+        "forma solta continua solta"
+    );
+    a.do_undo();
+    assert_eq!(a.sk.view(ViewKind::Top).len(), n0);
+
+    // setas
+    a.selected = Some((ViewKind::Top, 0));
+    let c0 = a.sk.view(ViewKind::Top)[0].center();
+    let undo0 = a.undo.len();
+    let _ = frame_at(
+        &ctx,
+        &mut a,
+        10.0,
+        key_mod(egui::Key::ArrowRight, egui::Modifiers::NONE),
+    );
+    let _ = frame_at(
+        &ctx,
+        &mut a,
+        10.1,
+        key_mod(egui::Key::ArrowRight, egui::Modifiers::NONE),
+    );
+    let _ = frame_at(
+        &ctx,
+        &mut a,
+        10.2,
+        key_mod(egui::Key::ArrowUp, egui::Modifiers::NONE),
+    );
+    let c = a.sk.view(ViewKind::Top)[0].center();
+    assert!(
+        (c - c0 - Vec2::new(2.0, 1.0)).length() < 1e-3,
+        "{c:?} vs {c0:?}"
+    );
+    assert_eq!(
+        a.undo.len(),
+        undo0 + 1,
+        "setas seguidas = um passo de desfazer"
+    );
+    frame_mods(
+        &ctx,
+        &mut a,
+        10.3,
+        egui::Modifiers::SHIFT,
+        key_mod(egui::Key::ArrowLeft, egui::Modifiers::SHIFT),
+    );
+    let c = a.sk.view(ViewKind::Top)[0].center();
+    assert!(
+        (c - c0 - Vec2::new(-8.0, 1.0)).length() < 1e-3,
+        "Shift = ×10: {c:?}"
+    );
+    // depois de uma pausa, nova sequência vira outro passo
+    let _ = frame_at(
+        &ctx,
+        &mut a,
+        12.0,
+        key_mod(egui::Key::ArrowDown, egui::Modifiers::NONE),
+    );
+    assert_eq!(a.undo.len(), undo0 + 2);
+    a.do_undo();
+    a.do_undo();
+    assert!(
+        (a.sk.view(ViewKind::Top)[0].center() - c0).length() < 1e-3,
+        "tudo volta ao original"
+    );
+}
+
+/// Setas movem um componente selecionado (visto de cima) e Ctrl+D o duplica
+/// sem levar as ligações elétricas do original.
+#[test]
+fn setas_e_duplicar_para_componentes() {
+    let mut a = app();
+    let mut m = PlacedMold::new(mold::custom_component("Placa", Vec3::new(40.0, 10.0, 25.0)));
+    m.instance = "u1".into();
+    a.molds.push(m);
+    a.sel_mold = Some(0);
+    a.nudge_selected(3.0, 2.0, 0.0);
+    assert_eq!(
+        a.molds[0].pos,
+        Vec3::new(3.0, 0.0, -2.0),
+        "direita +x, cima = -z"
+    );
+    a.duplicate_selected();
+    assert_eq!(a.molds.len(), 2);
+    assert_eq!(a.sel_mold, Some(1));
+    assert!(a.molds[1].comp.name.contains("(cópia)"));
+    assert!(
+        a.molds[1].instance.is_empty(),
+        "a cópia não herda a instância do Fritzing"
+    );
+    a.do_undo();
+    assert_eq!(a.molds.len(), 1);
+}
+
+/// Botão direito sobre uma forma a seleciona e abre o menu com as ações.
+#[test]
+fn menu_de_contexto_seleciona_e_oferece_acoes() {
+    let (mut a, ctx, area, vw) = app_com_retangulo();
+    a.selected = None;
+    let dentro = to_screen(area, vw, Vec2::new(8.0, 4.0));
+    let _ = frame_at(&ctx, &mut a, 0.0, right_click(dentro));
+    assert_eq!(
+        a.selected,
+        Some((ViewKind::Top, 0)),
+        "botão direito seleciona"
+    );
+    let (t, _) = frame_at(&ctx, &mut a, 0.1, vec![]);
+    let t = t.join("\n");
+    assert!(
+        t.contains("Duplicar    Ctrl+D") && t.contains("Excluir    Del"),
+        "{t}"
+    );
+
+    // fora de qualquer forma: só enquadrar
+    let (mut b, ctx, area, vw) = app_com_retangulo();
+    let fora = to_screen(area, vw, Vec2::new(-30.0, -20.0));
+    let _ = frame_at(&ctx, &mut b, 0.0, right_click(fora));
+    assert!(b.selected.is_none());
+    let (t, _) = frame_at(&ctx, &mut b, 0.1, vec![]);
+    assert!(has(&t, "Enquadrar tudo"), "{t:?}");
+}
+
+/// Duplo clique numa forma abre as propriedades dela.
+#[test]
+fn duplo_clique_abre_as_propriedades() {
+    let (mut a, ctx, _, _) = app_com_retangulo();
+    a.selected = None;
+    a.select_ribbon_tab(RibbonTab::Enclosure);
+    // trocar de aba esconde o painel de formas e muda o tamanho das vistas
+    let _ = frame_at(&ctx, &mut a, -1.0, vec![]);
+    let p = to_screen(
+        a.layout_area,
+        a.views[ViewKind::Top.index()],
+        Vec2::new(8.0, 4.0),
+    );
+    let _ = frame_at(&ctx, &mut a, 0.0, vec![egui::Event::PointerMoved(p)]);
+    for (t, evs) in [
+        (0.10, vec![press(p, true)]),
+        (0.15, vec![press(p, false)]),
+        (0.20, vec![press(p, true)]),
+        (0.25, vec![press(p, false)]),
+    ] {
+        let _ = frame_at(&ctx, &mut a, t, evs);
+    }
+    assert_eq!(a.selected, Some((ViewKind::Top, 0)));
+    assert_eq!(
+        a.ribbon,
+        RibbonTab::Sketch,
+        "abre a aba de esboço com as propriedades"
+    );
+}
+
+/// Durante o arrasto de uma alça a forma acompanha o mouse passo a passo, sem
+/// grudar na própria quina antiga (snap a objetos).
+#[test]
+fn alca_acompanha_o_mouse_sem_grudar_na_propria_quina() {
+    let (mut a, ctx, area, vw) = app_com_retangulo();
+    assert!(a.obj_snap, "o snap a objetos está ligado por padrão");
+    let canto = to_screen(area, vw, Vec2::new(20.0, 10.0));
+    let _ = frame_at(&ctx, &mut a, 0.0, vec![egui::Event::PointerMoved(canto)]);
+    let _ = frame_at(&ctx, &mut a, 0.05, vec![press(canto, true)]);
+    let mut tamanhos = vec![];
+    for k in 1..=12 {
+        let p = canto + egui::vec2(k as f32 * 2.5, k as f32 * 1.25); // 0,5 mm por passo
+        let _ = frame_at(
+            &ctx,
+            &mut a,
+            0.05 + k as f64 * 0.02,
+            vec![egui::Event::PointerMoved(p)],
+        );
+        tamanhos.push(a.sk.view(ViewKind::Top)[0].size().unwrap().0);
+    }
+    // largura cresce de forma regular: nunca fica parada por vários quadros
+    // (ignora os quadros iniciais, antes de o egui considerar que é um arrasto)
+    let inicio = tamanhos
+        .iter()
+        .position(|t| *t != 20.0)
+        .expect("a forma mudou");
+    let paradas = tamanhos[inicio..]
+        .windows(3)
+        .filter(|w| w[0] == w[1] && w[1] == w[2])
+        .count();
+    assert_eq!(paradas, 0, "a forma travou na própria quina: {tamanhos:?}");
+    assert!(tamanhos.last().unwrap() >= &24.0, "{tamanhos:?}");
 }

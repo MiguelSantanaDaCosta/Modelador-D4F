@@ -4,7 +4,7 @@ use super::layout::PANES;
 use super::*;
 
 /// Atalhos de teclado (tecla, o que faz).
-pub(crate) const SHORTCUTS: [(&str, &str); 9] = [
+pub(crate) const SHORTCUTS: [(&str, &str); 11] = [
     ("Ctrl+Z", "Desfazer"),
     ("Ctrl+Y  ou  Ctrl+Shift+Z", "Refazer"),
     ("Ctrl+S", "Salvar o projeto"),
@@ -13,6 +13,14 @@ pub(crate) const SHORTCUTS: [(&str, &str); 9] = [
         "Excluir a seleção (forma, recurso ou linha de construção)",
     ),
     ("R", "Girar 90° a forma selecionada"),
+    (
+        "Ctrl+D",
+        "Duplicar a seleção (forma, recurso, componente ou linha)",
+    ),
+    (
+        "Setas",
+        "Mover a seleção pelo passo do snap (Shift: passo ×10)",
+    ),
     ("Enter", "Fechar a polilinha em desenho"),
     (
         "Esc",
@@ -23,13 +31,25 @@ pub(crate) const SHORTCUTS: [(&str, &str); 9] = [
 ];
 
 /// Uso do mouse (onde, o que faz).
-pub(crate) const MOUSE: [(&str, &str); 6] = [
+pub(crate) const MOUSE: [(&str, &str); 9] = [
     (
         "Vistas 2D · arrastar",
         "Desenha com a ferramenta ativa ou move a seleção",
     ),
     ("Vistas 2D · botão direito ou do meio", "Desloca a vista"),
     ("Vistas 2D · roda", "Zoom"),
+    (
+        "Vistas 2D · alças brancas",
+        "Arraste para redimensionar a forma selecionada",
+    ),
+    (
+        "Vistas 2D · botão direito (sem arrastar)",
+        "Menu com as ações do que está sob o mouse",
+    ),
+    (
+        "Vistas 2D · duplo clique",
+        "Abre as propriedades do que está sob o mouse",
+    ),
     ("3D · arrastar no vazio", "Orbita a câmera"),
     ("3D · Shift+arrastar ou botão direito", "Desloca a câmera"),
     ("3D · roda", "Zoom"),
