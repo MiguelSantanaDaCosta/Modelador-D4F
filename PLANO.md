@@ -104,6 +104,51 @@ termos técnicos). Português com termos do CAD; ícones desenhados em código
   - [x] Atalhos visíveis.
   - [x] Dicas ao passar o mouse e tela de ajuda rápida.
 
+## Revisão de usabilidade (uso das ferramentas, fluxo e edição)
+Achados da revisão visual das telas (todas as abas, projeto com 2 componentes):
+
+**Painel esquerdo lotado**
+- A árvore ocupa ~45% da altura e lista as peças geradas ("Recurso 1 · 2 formas",
+  "Polígono (4 pontos)") que não dizem nada ao usuário e escondem o que importa.
+- Selecionar uma peça gerada abre um editor avançado longo (copiar em matriz,
+  espelhar, raio/chanfro) que empurra as configurações da aba para fora da tela.
+- Muito texto pequeno e cinza (dicas de 9–10 px) e campos soltos sem agrupamento.
+- O painel direito "Formas" fica aberto em todas as abas, mesmo onde não serve.
+
+**Sem caminho claro**
+- Nada indica a ordem de trabalho (componentes → caixa → detalhes → imprimir) nem
+  o que falta; o estado vazio do 3D ainda cita "1 Componentes" (nome antigo).
+
+**Edição pouco direta**
+- Nas vistas não há alças para redimensionar/girar; a caixa de dimensões aparece
+  até para recursos agrupados (texto) e cobre a base das vistas.
+- Sem menu de contexto (botão direito), sem duplicar (Ctrl+D), sem mover com setas.
+
+**Visual das vistas**
+- Cada forma gerada escreve seu rótulo ("cego Y-3→16", "une X89→81"); os textos
+  se sobrepõem num borrão vermelho (55 formas do texto gravado).
+- Os "✕" ao lado de cada vista parecem fechar a janela; na verdade só ocultam.
+
+**Ferramentas sem retorno**
+- A mensagem da barra de status fica velha ("Texto aplicado...") enquanto outra
+  ferramenta está ativa; não há dica do que fazer com a ferramenta escolhida.
+
+Pacotes propostos (cada um com testes e commit):
+- **U1 – Painel limpo:** árvore só com o que é do usuário (gerado fica recolhido
+  num único item); propriedades compactas e recolhíveis; textos legíveis; painel
+  Formas só nas abas de desenho.
+- **U2 – Fluxo guiado + livre:** faixa de etapas (Componentes → Caixa → Detalhes →
+  Imprimir) com o que já está feito, botão "Próximo passo" e estados vazios; as
+  abas livres continuam acessíveis.
+- **U3 – Retorno das ferramentas:** faixa de dica da ferramenta ativa (o que
+  fazer, Esc cancela), cursor por ferramenta, mensagens que expiram, Esc volta a
+  Selecionar.
+- **U4 – Edição direta:** alças de redimensionar nas formas simples, menu de
+  contexto, Ctrl+D, setas movem, duplo clique edita; caixa de dimensões só onde
+  faz sentido.
+- **U5 – Vistas legíveis:** rótulos só na seleção/passagem do mouse e agrupados,
+  legenda de cores, ocultar vistas pelo menu Layout em vez de "✕".
+
 ## Próximas implementações
 Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
 
