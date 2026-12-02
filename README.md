@@ -431,13 +431,29 @@ Valores de perfil são pontos de partida editáveis, não calibração automáti
 
 ## Organização do código
 
-- `src/app/`: estado da interface, vistas 2D/3D, painéis, ações e interação.
-- `src/features/printing/`: perfil de impressão e exportação STL/3MF.
-- `src/features/enclosure/`: geração da caixa/tampa e aba correspondente.
+Camadas: `core/` e `scene/` são geometria pura (sem egui e sem depender de
+`app/`); `render/` desenha; `features/` e `app/` são a interface.
+
+- `src/core/`: `sketch`, `solid`, `circuit`, `printcheck` (verificações e
+  orientação de impressão), `thickness`, `handles`.
+- `src/scene/`: moldes, picking, cortes, acabamentos e os **objetos 3D**
+  (`objects` leitura e transformação, `objedit` edição não destrutiva,
+  `combine` caixa × objeto).
+- `src/render/`: rasterizador por software, vista 3D e `ViewState` (câmera,
+  imagem em cache e montagem).
+- `src/features/enclosure/`: geração da caixa e tampa, dividida em `params`,
+  `box_layout`, `generate`, `openings`, `mechanical` (postes, orelhas, reforços,
+  dobradiça), `features` (recursos colocados pelo clique), `ui` e `tests/`.
+- `src/features/printing/`: perfil, verificação (`check`), exportação STL/3MF e
+  `PrintState` (face na mesa, escopo, relatório e espessura).
 - `src/features/fritzing/`: biblioteca, importação e aba de componentes.
-- `src/scene/`: moldes e picking, sem dependência de egui.
-- `src/core/`: `sketch`, `solid` e `circuit`, sem dependência de egui.
-- `src/render/`: rasterizador por software e vista 3D.
+- `src/app/`: o `App` e a interface. O estado é agrupado por assunto:
+  `App.obj` (`ObjectsState`), `App.print` (`PrintState`) e `App.view3d`
+  (`ViewState`), cada um com as regras de invalidação dos próprios caches.
+  Arquivos por assunto: `object_ui/` (seleção, importação, transformação, edição,
+  combinação, painel), `interaction/` (projeto, formas, colocação, mouse no 3D,
+  montagem), `panels/` (painel lateral por aba), além de `ribbon`, `flow`,
+  `views`, `layout`, `tree` e `e2e_tests`.
 
 ## Verificar
 
