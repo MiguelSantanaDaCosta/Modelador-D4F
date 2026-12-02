@@ -182,7 +182,10 @@ fn projetos_reais_atravessam_o_fluxo_completo() {
         let stl = s.to_stl();
         let tris = u32::from_le_bytes(stl[80..84].try_into().unwrap()) as usize;
         assert!(tris > 0 && stl.len() == 84 + 50 * tris, "{nome}: STL");
-        assert!(export::to_3mf(s, "e2e").is_ok(), "{nome}: 3MF");
+        assert!(
+            export::to_3mf(s, "e2e", Some([1, 2, 3])).is_ok(),
+            "{nome}: 3MF"
+        );
 
         // 6. salvar e abrir devolvem o mesmo desenho
         a.project_path = tmp.join("p.json").to_string_lossy().into();
@@ -760,6 +763,16 @@ fn inspecao_visual_da_interface() {
     a.set_tool(Tool::Select);
     a.select_ribbon_tab(RibbonTab::Sketch);
     rasterize_ui(&mut a, 1500, 900, &format!("{dir}/ui_alcas.rgb"));
+
+    // aba Imprimir com o relatório da verificação (janela alta para ver tudo)
+    a.mark_on_box();
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    a.solid_version += 1;
+    a.dirty = false;
+    a.enc.fit = 0.05;
+    a.run_print_check();
+    a.select_ribbon_tab(RibbonTab::Print);
+    rasterize_ui(&mut a, 1500, 1500, &format!("{dir}/ui_verificacao.rgb"));
 }
 
 /// Clicar numa forma do painel e depois na vista 2D coloca a forma; arrastar
@@ -1485,7 +1498,7 @@ fn faixa_de_etapas_sugere_o_proximo_passo() {
     a.solid = solid::build(&a.sk, BuildOpts::default());
     a.solid_version += 1;
     let (t, _) = frame_at(&ctx, &mut a, 0.2, vec![]);
-    assert!(has(&t, "Próximo: Analisar e exportar"), "{t:?}");
+    assert!(has(&t, "Próximo: Verificar e exportar"), "{t:?}");
 
     let tmp = std::env::temp_dir().join(format!("etapas-{}", std::process::id()));
     a.file = tmp.to_string_lossy().into();
@@ -1968,4 +1981,249 @@ fn alca_acompanha_o_mouse_sem_grudar_na_propria_quina() {
         .count();
     assert_eq!(paradas, 0, "a forma travou na própria quina: {tamanhos:?}");
     assert!(tamanhos.last().unwrap() >= &24.0, "{tamanhos:?}");
+}
+
+/// Lê o maior Z (altura de impressão) e o tamanho em X e Y de um STL binário.
+fn stl_extent(bytes: &[u8]) -> (Vec3, Vec3) {
+    let n = u32::from_le_bytes(bytes[80..84].try_into().unwrap()) as usize;
+    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for t in 0..n {
+        let base = 84 + t * 50 + 12; // pula a normal
+        for v in 0..3 {
+            let o = base + v * 12;
+            let f =
+                |k: usize| f32::from_le_bytes(bytes[o + k * 4..o + k * 4 + 4].try_into().unwrap());
+            let p = Vec3::new(f(0), f(1), f(2));
+            lo = lo.min(p);
+            hi = hi.max(p);
+        }
+    }
+    (lo, hi)
+}
+
+fn app_com_caixa() -> App {
+    let mut a = app();
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa teste",
+        Vec3::new(60.0, 12.0, 40.0),
+    )));
+    a.mark_on_box();
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    a.solid_version += 1;
+    // o sólido já está montado: sem isso o primeiro quadro o reconstruiria
+    a.dirty = false;
+    a
+}
+
+/// A verificação roda na caixa gerada, aponta a montagem sem interferência,
+/// envelhece quando o sólido muda e aparece na aba Imprimir.
+#[test]
+fn verificacao_de_impressao_na_caixa_gerada() {
+    let mut a = app_com_caixa();
+    a.run_print_check();
+    let r = a.print_report.as_ref().expect("relatório");
+    assert_eq!(r.version, a.solid_version);
+    assert_eq!(
+        r.interference.map(|v| v < 0.01),
+        Some(true),
+        "{:?}",
+        r.interference
+    );
+    assert_eq!(r.ranking.len(), 6, "as seis faces avaliadas");
+    assert!(
+        !r.gaps.is_empty() && r.gaps.iter().all(|g| g.ok()),
+        "{:?}",
+        r.gaps
+    );
+    assert!(a.thick.is_some(), "a espessura também roda");
+
+    // a tela mostra os resultados
+    a.select_ribbon_tab(RibbonTab::Print);
+    let ctx = egui::Context::default();
+    let alta = |a: &mut App, t: f64| {
+        // janela alta: o egui não desenha o que fica fora da área visível
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                time: Some(t),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 3200.0))),
+                ..Default::default()
+            },
+            |ui| a.draw_ui(ui),
+        );
+        out.textures_delta.clear();
+        texts_in(&out.shapes)
+    };
+    let _ = alta(&mut a, 0.0);
+    let t = alta(&mut a, 0.1);
+    for esperado in [
+        "Verificação de impressão",
+        "Balanços",
+        "Detalhes",
+        "Caixa e tampa montadas não se sobrepõem",
+        "Orientação",
+    ] {
+        assert!(has(&t, esperado), "falta '{esperado}': {t:?}");
+    }
+    // mudou o sólido: o relatório fica velho
+    a.solid_version += 1;
+    let _ = alta(&mut a, 0.2);
+    let t = alta(&mut a, 0.3);
+    assert!(
+        has(&t, "O sólido mudou desde a última verificação"),
+        "{t:?}"
+    );
+}
+
+/// Furo pequeno, folga apertada e peça em T aparecem como pontos de atenção, e
+/// a orientação sugerida resolve o balanço.
+#[test]
+fn verificacao_aponta_problemas_e_sugere_orientacao() {
+    let mut a = app();
+    let rect = |lo: (f32, f32), hi: (f32, f32)| {
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(lo.0, lo.1),
+                max: Vec2::new(hi.0, hi.1),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        )
+    };
+    // "T" com balanço longo (15 mm de cada lado) e um furo de Ø0,6
+    a.sk.view_mut(ViewKind::Front).push(Shape::new(
+        Geometry::Poly {
+            pts: vec![
+                Vec2::new(15.0, 0.0),
+                Vec2::new(25.0, 0.0),
+                Vec2::new(25.0, 20.0),
+                Vec2::new(40.0, 20.0),
+                Vec2::new(40.0, 24.0),
+                Vec2::new(0.0, 24.0),
+                Vec2::new(0.0, 20.0),
+                Vec2::new(15.0, 20.0),
+            ],
+            corners: vec![Corner::default(); 8],
+        },
+        Op::Add,
+    ));
+    a.sk.view_mut(ViewKind::Top)
+        .push(rect((0.0, -10.0), (40.0, 0.0)));
+    a.sk.view_mut(ViewKind::Front).push(Shape::new(
+        Geometry::Circle {
+            center: Vec2::new(20.0, 10.0),
+            radius: 0.3,
+        },
+        Op::Cut,
+    ));
+    a.enc.fit = 0.02;
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    a.solid_version += 1;
+    a.run_print_check();
+    let r = a.print_report.clone().unwrap();
+    assert!(r.overhang.support_area > 100.0, "{:?}", r.overhang);
+    assert!(
+        r.small.iter().any(|f| (f.size - 0.6).abs() < 1e-3),
+        "{:?}",
+        r.small
+    );
+    assert!(r.gaps.iter().any(|g| !g.ok()));
+    assert!(
+        r.interference.is_none(),
+        "sem tampa gerada não mede interferência"
+    );
+    assert!(r.warnings() >= 3, "{}", r.warnings());
+    // desenha com as marcas de balanço ligadas (3D visível)
+    let ctx = egui::Context::default();
+    a.show_overhangs = true;
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![]);
+    let r = a.print_report.clone().unwrap();
+    let sug = r.suggestion().expect("deve sugerir girar a peça");
+    // o T em pé precisa de apoio; qualquer face que o deite ou vire resolve
+    assert!(sug.support_area < 1.0, "{sug:?}");
+    assert_ne!(sug.face.down(false), -Vec3::Y);
+
+    // aplicar a sugestão resolve o balanço
+    a.print_face = sug.face;
+    a.run_print_check();
+    let r = a.print_report.as_ref().unwrap();
+    assert!(r.overhang.support_area < 1.0, "{:?}", r.overhang);
+    assert!(r.suggestion().is_none(), "já é a melhor");
+}
+
+/// A face escolhida vale na exportação: o STL sai girado e apoiado em Z = 0.
+#[test]
+fn exportacao_usa_a_face_escolhida_na_mesa() {
+    let mut a = app_com_caixa();
+    let (lo, hi) = a.solid.as_ref().unwrap().bounds();
+    let dim = hi - lo; // x, y (altura), z (profundidade) do modelo
+    let tmp = std::env::temp_dir().join(format!("face-{}", std::process::id()));
+    a.file = tmp.to_string_lossy().into();
+    a.profile.apply_on_export = false;
+    let ler = |a: &mut App| {
+        a.export(false);
+        let b = std::fs::read(format!("{}.stl", a.file)).unwrap();
+        let _ = std::fs::remove_file(format!("{}.stl", a.file));
+        stl_extent(&b)
+    };
+    // padrão: fundo para baixo; a altura de impressão (Z do STL) é a do modelo
+    let (l0, h0) = ler(&mut a);
+    // (a exportação padrão não encosta em Z=0: isso é feito pelo fatiador)
+    assert!(((h0.z - l0.z) - dim.y).abs() < 0.01, "{l0:?} {h0:?}");
+    // lado direito para baixo: a altura passa a ser a largura (X) do modelo
+    a.print_face = printcheck::PrintFace::Right;
+    let (l1, h1) = ler(&mut a);
+    assert!(l1.z.abs() < 1e-3, "apoiado em Z=0: {l1:?}");
+    assert!(
+        (h1.z - dim.x).abs() < 0.01,
+        "altura {} vs largura {}",
+        h1.z,
+        dim.x
+    );
+    // topo para baixo equivale a virar 180°: mesma altura, apoiado em 0
+    a.print_face = printcheck::PrintFace::Top;
+    let (l2, h2) = ler(&mut a);
+    assert!(l2.z.abs() < 1e-3 && (h2.z - dim.y).abs() < 0.01);
+    // a opção automática continua seguindo "virar ao exportar"
+    a.print_face = printcheck::PrintFace::Auto;
+    a.flip_print = true;
+    let (l3, h3) = ler(&mut a);
+    assert!(l3.z.abs() < 1e-3 && (h3.z - dim.y).abs() < 0.01);
+}
+
+/// A face na mesa é salva no projeto; projetos antigos abrem com Automática.
+#[test]
+fn face_na_mesa_vai_para_o_projeto() {
+    let mut a = app();
+    a.print_face = printcheck::PrintFace::Back;
+    let json = serde_json::to_string(&a.project()).unwrap();
+    let mut b = app();
+    b.restore_project(serde_json::from_str(&json).unwrap());
+    assert_eq!(b.print_face, printcheck::PrintFace::Back);
+    let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    v.as_object_mut().unwrap().remove("print_face");
+    let mut c = app();
+    c.restore_project(serde_json::from_value(v).unwrap());
+    assert_eq!(c.print_face, printcheck::PrintFace::Auto);
+}
+
+/// O 3MF exportado leva a cor da aparência só quando a opção está ligada.
+#[test]
+fn exportar_3mf_com_e_sem_cor() {
+    let mut a = app_com_caixa();
+    a.material.color = [10, 200, 30];
+    let tmp = std::env::temp_dir().join(format!("cor-{}", std::process::id()));
+    a.file = tmp.to_string_lossy().into();
+    let ler = |a: &mut App| {
+        a.export(true);
+        let b = std::fs::read(format!("{}.3mf", a.file)).unwrap();
+        let _ = std::fs::remove_file(format!("{}.3mf", a.file));
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
+        let mut m = String::new();
+        std::io::Read::read_to_string(&mut z.by_name("3D/3dmodel.model").unwrap(), &mut m).unwrap();
+        m
+    };
+    assert!(ler(&mut a).contains("displaycolor=\"#0AC81E\""));
+    a.export_color = false;
+    assert!(!ler(&mut a).contains("basematerials"));
 }

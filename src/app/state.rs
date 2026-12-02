@@ -65,6 +65,9 @@ pub(crate) struct Project {
     pub(crate) enc_part: enclosure::Part,
     #[serde(default)]
     pub(crate) flip_print: bool,
+    /// Face apoiada na mesa ao imprimir (Automática segue `flip_print`).
+    #[serde(default)]
+    pub(crate) print_face: printcheck::PrintFace,
     #[serde(default)]
     pub(crate) nets: Vec<circuit::Net>,
     #[serde(default)]
@@ -161,6 +164,12 @@ pub(crate) struct App {
     /// Ponto e normal da face sob o mouse na vista 3D (pré-visualização).
     pub(crate) cut_hover: Option<(Vec3, Vec3)>,
     pub(crate) flip_print: bool,
+    pub(crate) print_face: printcheck::PrintFace,
+    /// Inclui a cor da aparência no 3MF.
+    pub(crate) export_color: bool,
+    /// Última verificação de impressão (vale enquanto o sólido não muda).
+    pub(crate) print_report: Option<check::PrintReport>,
+    pub(crate) show_overhangs: bool,
     pub(crate) focus: [bool; 3],
     /// Linhas-guia das formas manuais das outras vistas.
     pub(crate) show_projections: bool,
@@ -298,6 +307,10 @@ impl App {
             finish: finish::FinishSpec::default(),
             cut_hover: None,
             flip_print: false,
+            print_face: printcheck::PrintFace::Auto,
+            export_color: true,
+            print_report: None,
+            show_overhangs: true,
             focus: [false; 3],
             show_projections: true,
             fz_index: fritzing::Index::default(),
@@ -676,11 +689,11 @@ impl App {
             BuildOpts {
                 clearance: self.profile.clearance,
                 scale: 1.0 + self.profile.shrink_pct / 100.0,
-                flip: self.flip_print,
+                flip: self.flip_print && self.print_face == printcheck::PrintFace::Auto,
             }
         } else {
             BuildOpts {
-                flip: self.flip_print,
+                flip: self.flip_print && self.print_face == printcheck::PrintFace::Auto,
                 ..BuildOpts::default()
             }
         }

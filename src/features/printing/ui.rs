@@ -1,10 +1,251 @@
 use crate::app::App;
+use crate::check::{self, PrintReport};
 use crate::egui;
+use crate::printcheck::PrintFace;
 use crate::profile::{Material, NOZZLES, Printer};
+use crate::solid::{self, BuildOpts};
 use crate::thickness;
 use eframe::egui::Color32;
 
 impl App {
+    /// Roda todas as verificações de impressão no sólido atual: balanços na
+    /// orientação escolhida, detalhes pequenos, folgas, interferência entre
+    /// caixa e tampa, orientação sugerida e espessura de parede.
+    pub(crate) fn run_print_check(&mut self) {
+        let report = {
+            let Some(solid) = self.solid.as_ref() else {
+                self.status = "Sem sólido para verificar: desenhe ou gere a caixa primeiro.".into();
+                return;
+            };
+            // a outra peça serve para medir a interferência da montagem
+            let other = if self.other_sk.views.iter().flatten().next().is_some() {
+                solid::build(&self.other_sk, BuildOpts::default())
+            } else {
+                None
+            };
+            let (base, lid) = match self.enc_part {
+                crate::enclosure::Part::Base => (Some(solid), other.as_ref()),
+                crate::enclosure::Part::Lid => (other.as_ref(), Some(solid)),
+            };
+            check::run(
+                self.solid_version,
+                solid,
+                self.print_face,
+                self.flip_print,
+                base,
+                lid,
+                [&self.sk, &self.other_sk],
+                &self.enc,
+                &self.profile,
+            )
+        };
+        let n = report.warnings();
+        self.status = if n == 0 {
+            "Verificação de impressão: nada a corrigir.".into()
+        } else {
+            format!("Verificação de impressão: {n} ponto(s) de atenção (veja a aba Imprimir).")
+        };
+        self.print_report = Some(report);
+        self.show_overhangs = true;
+        self.run_thickness();
+    }
+
+    /// Mostra o resultado da verificação com os avisos e a orientação.
+    fn print_check_controls(&mut self, ui: &mut egui::Ui) {
+        ui.label(egui::RichText::new("Verificação de impressão").strong());
+        ui.horizontal(|ui| {
+            if ui
+                .button("Verificar tudo")
+                .on_hover_text("Balanços, detalhes pequenos, folgas, interferência e espessura")
+                .clicked()
+            {
+                self.run_print_check();
+            }
+            ui.checkbox(&mut self.show_overhangs, "Marcar balanços no 3D");
+        });
+        ui.label("Face na mesa");
+        egui::ComboBox::from_id_salt("print_face")
+            .width(260.0)
+            .selected_text(self.print_face.label())
+            .show_ui(ui, |ui| {
+                for f in PrintFace::ALL {
+                    ui.selectable_value(&mut self.print_face, f, f.label());
+                }
+            });
+        ui.checkbox(
+            &mut self.export_color,
+            "Incluir a cor da aparência no 3MF",
+        )
+        .on_hover_text("Visualizadores padrão mostram a cor; o Bambu Studio pode usar o filamento escolhido nele");
+        let ok = Color32::from_rgb(110, 200, 130);
+        let warn = Color32::from_rgb(235, 170, 70);
+        match &self.print_report {
+            None => {
+                ui.weak("Clique em Verificar tudo para analisar o sólido atual.");
+            }
+            Some(r) if r.version != self.solid_version => {
+                ui.colored_label(
+                    warn,
+                    "O sólido mudou desde a última verificação. Verifique de novo.",
+                );
+            }
+            Some(r) => {
+                let r: PrintReport = r.clone();
+                self.print_report_lines(ui, &r, ok, warn);
+            }
+        }
+    }
+
+    fn print_report_lines(
+        &mut self,
+        ui: &mut egui::Ui,
+        r: &PrintReport,
+        ok: Color32,
+        warn: Color32,
+    ) {
+        let o = &r.overhang;
+        let need: Vec<_> = o.regions.iter().filter(|x| x.needs_support).collect();
+        if need.is_empty() {
+            ui.colored_label(
+                ok,
+                format!(
+                    "Balanços: nenhum precisa de apoio ({:.0} mm² de pontes curtas)",
+                    o.bridge_area
+                ),
+            );
+        } else {
+            let worst = need.iter().map(|x| x.worst_angle).fold(0.0, f32::max);
+            ui.colored_label(
+                warn,
+                format!(
+                    "Balanços: {} região(ões) precisam de apoio ({:.0} mm², ângulo até {:.0}°)",
+                    need.len(),
+                    o.support_area,
+                    worst
+                ),
+            );
+            for x in need.iter().take(3) {
+                ui.weak(format!(
+                    "{} de {:.0} mm² (vão {:.0} mm, ângulo {:.0}°)",
+                    match x.kind {
+                        crate::printcheck::OverhangKind::Bridge => "Ponte longa",
+                        crate::printcheck::OverhangKind::Slope => "Parte inclinada",
+                    },
+                    x.area,
+                    x.extent,
+                    x.worst_angle
+                ));
+            }
+            ui.weak(format!(
+                "Limite sem apoio: {:.0}° da vertical; pontes de até {:.0} mm de vão.",
+                check::MAX_ANGLE,
+                check::BRIDGE_LIMIT
+            ));
+        }
+        if r.small.is_empty() {
+            ui.colored_label(
+                ok,
+                format!(
+                    "Detalhes: nenhum furo ou pino abaixo de {:.1} mm",
+                    r.min_feature
+                ),
+            );
+        } else {
+            ui.colored_label(
+                warn,
+                format!(
+                    "Detalhes pequenos demais para o bico (mínimo {:.1} mm): {}",
+                    r.min_feature,
+                    r.small.len()
+                ),
+            );
+            // recursos com nome (texto, ventilação...) viram uma linha só
+            let mut grupos: Vec<(String, usize, f32)> = vec![];
+            let mut soltos = 0;
+            for f in &r.small {
+                if f.name.is_empty() {
+                    if soltos < 3 {
+                        ui.weak(format!(
+                            "{} de {:.2} mm na vista {} em ({:.1}, {:.1})",
+                            match f.kind {
+                                crate::printcheck::FeatureKind::Hole => "Furo/fenda",
+                                crate::printcheck::FeatureKind::Pin => "Pino",
+                            },
+                            f.size,
+                            f.view.name(),
+                            f.center.x,
+                            f.center.y
+                        ));
+                    }
+                    soltos += 1;
+                } else if let Some(g) = grupos.iter_mut().find(|g| g.0 == f.name) {
+                    g.1 += 1;
+                    g.2 = g.2.min(f.size);
+                } else {
+                    grupos.push((f.name.clone(), 1, f.size));
+                }
+            }
+            if soltos > 3 {
+                ui.weak(format!("... e mais {} detalhe(s) soltos", soltos - 3));
+            }
+            for (nome, n, menor) in grupos {
+                ui.weak(format!(
+                    "{nome}: {n} traço(s) de até {menor:.2} mm. Aumente o tamanho do recurso."
+                ));
+            }
+        }
+        for g in &r.gaps {
+            ui.colored_label(
+                if g.ok() { ok } else { warn },
+                format!(
+                    "{}: {:.2} mm (recomendado {:.2}–{:.2})",
+                    g.name, g.value, g.min, g.max
+                ),
+            );
+        }
+        match r.interference {
+            Some(v) if v > 0.01 => {
+                ui.colored_label(
+                    warn,
+                    format!("Caixa e tampa montadas se sobrepõem em {v:.1} mm³"),
+                );
+            }
+            Some(_) => {
+                ui.colored_label(ok, "Caixa e tampa montadas não se sobrepõem");
+            }
+            None => {
+                ui.weak("Interferência: gere a caixa e a tampa para verificar a montagem.");
+            }
+        }
+        ui.label(egui::RichText::new("Orientação (menos apoio primeiro)").strong());
+        for (i, f) in r.ranking.iter().take(3).enumerate() {
+            ui.weak(format!(
+                "{}. {}: apoio {:.0} mm², contato {:.0} mm², altura {:.0} mm",
+                i + 1,
+                f.face.label(),
+                f.support_area,
+                f.bed_contact,
+                f.height
+            ));
+        }
+        match r.suggestion() {
+            Some(best) => {
+                if ui
+                    .button(format!("Aplicar: {}", best.face.label()))
+                    .on_hover_text("Define a face na mesa; o STL/3MF exportado já sai girado")
+                    .clicked()
+                {
+                    self.print_face = best.face;
+                    self.status = format!("Orientação de impressão: {}.", best.face.label());
+                    self.run_print_check();
+                }
+            }
+            None => {
+                ui.colored_label(ok, "A orientação atual já é a melhor entre as seis faces.");
+            }
+        }
+    }
+
     /// Análise de espessura mínima de parede.
     fn thickness_controls(&mut self, ui: &mut egui::Ui) {
         ui.label("Espessura de parede");
@@ -218,6 +459,7 @@ impl App {
             }
         });
         ui.separator();
+        self.print_check_controls(ui);
         ui.separator();
         self.thickness_controls(ui);
         ui.separator();

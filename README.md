@@ -100,6 +100,33 @@ o mouse fica em negrito, e o snap adere às bordas das guias. Formas geradas
 automaticamente pela caixa/tampa não entram. Desligue a opção para limpar as
 vistas; o snap volta a usar só pontos e a grade.
 
+## Verificação de impressão
+
+Na aba **Imprimir** (ou pelo botão **Verificar** da aba Avaliar), **Verificar
+tudo** analisa o sólido atual:
+
+- **Balanços sem apoio:** partes inclinadas além de 45° da vertical e pontes com
+  vão maior que 10 mm. Cada região aparece como um círculo laranja na vista 3D
+  (opção "Marcar balanços no 3D"). Pontes curtas e o fundo apoiado na mesa não
+  contam.
+- **Detalhes pequenos:** furos, fendas e pinos menores que o limite do bico
+  (2 larguras de linha, nunca menos de 1 mm). Recursos como um texto aparecem
+  agrupados ("Texto "ECHOES": 55 traços de até 0,86 mm").
+- **Folgas:** a folga do encaixe da tampa e a da dobradiça contra a faixa
+  recomendada para o perfil.
+- **Interferência:** o volume em que a caixa e a tampa montadas se sobrepõem
+  (deve ser zero).
+- **Espessura de parede:** a análise de espessura roda junto.
+- **Orientação:** as seis faces são comparadas (menos apoio primeiro, depois mais
+  contato com a mesa). A face escolhida em **Face na mesa** vale na exportação:
+  o STL/3MF sai girado e apoiado em Z = 0. **Aplicar** adota a sugestão quando
+  ela é claramente melhor. A opção "Automática" mantém o comportamento antigo
+  (tampa virada).
+
+O 3MF leva a cor da aparência como material base (`displaycolor`), que
+visualizadores padrão mostram; o Bambu Studio pode preferir o filamento
+escolhido nele. A caixa "Incluir a cor da aparência no 3MF" desliga isso.
+
 ## Espessura de parede
 
 Na aba **Imprimir**, defina a espessura **Mínimo** e clique em **Analisar**. O

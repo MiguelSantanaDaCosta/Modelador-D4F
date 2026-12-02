@@ -21,6 +21,7 @@ pub(crate) use ribbon::RibbonTab;
 pub(crate) use state::{App, DragPayload, Project, Tab, Tool, View2D};
 pub(crate) use views::{to_screen, to_world};
 
+use crate::check;
 use crate::circuit;
 use crate::cuts;
 use crate::enclosure::{self, EncParams, Feature};
@@ -32,6 +33,7 @@ use crate::mold::{self, Component, MarkGroup, PlacedMold, view_point, view_rect,
 use crate::picking;
 use crate::ports::{self, PortKind};
 use crate::primitives;
+use crate::printcheck;
 use crate::profile::Profile;
 use crate::render;
 use crate::sketch::{Corner, Geometry, Op, Shape, Sketches, ViewKind, is_convex, regular_polygon};

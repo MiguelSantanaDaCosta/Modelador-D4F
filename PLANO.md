@@ -188,10 +188,12 @@ Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
      tampa gira até 90° sem interferência, verificado por rotação).
    - [x] Reforços de canto (cotovelos triangulares dentro da caixa; o tamanho se
      reduz para não tocar nos componentes nem na borda da tampa).
-   - [ ] Análises extras: balanços sem apoio, furos pequenos para o bico e folga
-     entre caixa e tampa.
-   - [ ] Cor no 3MF.
-   - [ ] Orientação de impressão sugerida.
+   - [x] Análises extras na aba Imprimir ("Verificar tudo"): balanços sem apoio
+     (pontes até 10 mm e 45° da vertical), furos/pinos pequenos para o bico,
+     folgas do encaixe e da dobradiça e interferência entre caixa e tampa.
+   - [x] Cor no 3MF (material base com `displaycolor`; opção ligada por padrão).
+   - [x] Orientação de impressão sugerida entre as seis faces, aplicada na
+     exportação (STL e 3MF saem girados e apoiados em Z = 0).
 3. **Edição no 3D**
    - [ ] Rotação do contorno de corte e acabamento antes do clique; texto em ângulo.
    - [ ] Arrastar um corte já criado pelo 3D.

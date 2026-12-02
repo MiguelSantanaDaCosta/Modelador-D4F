@@ -476,6 +476,15 @@ impl App {
                 self.run_thickness();
             }
         });
+        group(ui, "Impressão", |ui| {
+            if command_button(ui, Icon::Mark, "Verificar", false, self.solid.is_some())
+                .on_hover_text("Balanços sem apoio, detalhes pequenos, folgas, interferência, espessura e orientação")
+                .clicked()
+            {
+                self.run_print_check();
+                self.select_ribbon_tab(RibbonTab::Print);
+            }
+        });
         group(ui, "Exibição", |ui| {
             if command_button(ui, Icon::Wireframe, "Arame", self.wireframe, true)
                 .on_hover_text("Mostra só as arestas no 3D")

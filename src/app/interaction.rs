@@ -25,6 +25,7 @@ impl App {
             guides: self.guides.clone(),
             enc_part: self.enc_part,
             flip_print: self.flip_print,
+            print_face: self.print_face,
             nets: self.nets.clone(),
             material: self.material,
         }
@@ -49,6 +50,7 @@ impl App {
         self.enc = p.enc;
         self.enc_part = p.enc_part;
         self.flip_print = p.flip_print;
+        self.print_face = p.print_face;
         self.selected = None;
         self.sel_mold = None;
         self.sel_guide = None;

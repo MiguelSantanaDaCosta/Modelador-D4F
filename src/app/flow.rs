@@ -62,7 +62,9 @@ impl Step {
             Step::Details => {
                 "Opcional: cortes, textos, ventilação, bordas redondas, orelhas e dobradiça."
             }
-            Step::Print => "Confira a espessura das paredes e exporte em STL ou 3MF.",
+            Step::Print => {
+                "Verifique a impressão (apoios, detalhes, folgas, espessura) e exporte em STL ou 3MF."
+            }
         }
     }
 }
@@ -116,7 +118,7 @@ fn action_label(step: Step) -> &'static str {
         Step::Components => "Adicionar componentes",
         Step::Enclosure => "Gerar caixa e tampa",
         Step::Details => "Ver detalhes",
-        Step::Print => "Analisar e exportar",
+        Step::Print => "Verificar e exportar",
     }
 }
 
@@ -216,7 +218,7 @@ impl App {
             Step::Details => {}
             Step::Print => {
                 if self.solid.is_some() {
-                    self.run_thickness();
+                    self.run_print_check();
                 } else {
                     self.status = "Gere a caixa antes de analisar e exportar.".into();
                 }

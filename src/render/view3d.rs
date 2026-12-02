@@ -214,6 +214,23 @@ impl App {
             }
         }
 
+        // Regiões de balanço que precisam de apoio (verificação de impressão)
+        if let (true, Some(r)) = (self.show_overhangs, &self.print_report) {
+            if r.version == self.solid_version {
+                for x in r.overhang.regions.iter().filter(|x| x.needs_support) {
+                    if let Some(p) = project(x.center) {
+                        let rad = (x.area.sqrt() * 0.25).clamp(5.0, 14.0);
+                        painter.circle_stroke(
+                            p,
+                            rad,
+                            Stroke::new(2.5, Color32::from_rgb(255, 160, 40)),
+                        );
+                        painter.circle_filled(p, 2.5, Color32::from_rgb(255, 160, 40));
+                    }
+                }
+            }
+        }
+
         painter.rect_stroke(
             rect,
             0.0,

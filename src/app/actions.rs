@@ -7,13 +7,22 @@ impl App {
             self.status = "Nada para exportar: desenhe uma forma 'Base'.".into();
             return;
         };
+        // face escolhida para a mesa (o modo automático já virou a peça no build)
+        let s = if self.print_face == printcheck::PrintFace::Auto {
+            s
+        } else {
+            printcheck::reorient(&s, self.print_face.down(false))
+        };
         let base = self
             .file
             .trim_end_matches(".stl")
             .trim_end_matches(".3mf")
             .to_string();
         let (path, bytes) = if three_mf {
-            (format!("{base}.3mf"), export::to_3mf(&s, &base))
+            (
+                format!("{base}.3mf"),
+                export::to_3mf(&s, &base, self.export_color.then_some(self.material.color)),
+            )
         } else {
             (format!("{base}.stl"), Ok(s.to_stl()))
         };
