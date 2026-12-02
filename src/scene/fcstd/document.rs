@@ -1,7 +1,15 @@
 //! Contêiner `.FCStd` (um zip) e seu `Document.xml`: lista os objetos com
 //! rótulo, visibilidade e o arquivo da forma (`*.brp`).
 
+use glam::{DMat4, DQuat, DVec3};
 use std::io::Read;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct FcLink {
+    pub file: Option<String>,
+    pub object: String,
+    pub subelement: bool,
+}
 
 /// Um objeto do documento FreeCAD.
 #[derive(Clone, Debug, PartialEq)]
@@ -15,6 +23,51 @@ pub struct FcObject {
     pub visible: bool,
     /// Arquivo do BREP dentro do zip, se o objeto tem forma.
     pub shape_file: Option<String>,
+    pub placement: DMat4,
+    pub group: Vec<String>,
+    pub link: Option<FcLink>,
+    pub link_transform: bool,
+    pub scale: DVec3,
+    pub element_count: usize,
+}
+
+impl FcObject {
+    pub fn is_container(&self) -> bool {
+        matches!(
+            self.type_name.as_str(),
+            "App::Part"
+                | "Assembly::AssemblyObject"
+                | "App::DocumentObjectGroup"
+                | "PartDesign::Body"
+        )
+    }
+}
+
+fn placement(n: roxmltree::Node<'_, '_>) -> Result<DMat4, String> {
+    let num = |key, default| -> Result<f64, String> {
+        let v = n
+            .attribute(key)
+            .map_or(Ok(default), str::parse::<f64>)
+            .map_err(|_| format!("posição inválida: {key}"))?;
+        if v.is_finite() {
+            Ok(v)
+        } else {
+            Err(format!("posição não finita: {key}"))
+        }
+    };
+    let q = DQuat::from_xyzw(
+        num("Q0", 0.0)?,
+        num("Q1", 0.0)?,
+        num("Q2", 0.0)?,
+        num("Q3", 1.0)?,
+    );
+    if q.length_squared() < 1e-20 {
+        return Err("rotação inválida no documento".into());
+    }
+    Ok(DMat4::from_rotation_translation(
+        q.normalize(),
+        DVec3::new(num("Px", 0.0)?, num("Py", 0.0)?, num("Pz", 0.0)?),
+    ))
 }
 
 /// Lê os objetos de um `Document.xml`.
@@ -45,6 +98,15 @@ pub fn parse_document(xml: &str) -> Result<Vec<FcObject>, String> {
         let mut label = name.to_string();
         let mut visible = true;
         let mut shape_file = None;
+        let mut transform = DMat4::IDENTITY;
+        let mut link_placement = None;
+        let mut group = vec![];
+        let mut link = None;
+        // Em FreeCAD, `linkTransform()` vale true quando a propriedade não existe.
+        let mut link_transform = true;
+        let mut scale = 1.0;
+        let mut scale_vector = None;
+        let mut element_count = 0;
         let props = o.children().find(|n| n.has_tag_name("Properties"));
         for p in props
             .iter()
@@ -67,7 +129,7 @@ pub fn parse_document(xml: &str) -> Result<Vec<FcObject>, String> {
                         .find(|n| n.has_tag_name("Bool"))
                         .and_then(|n| n.attribute("value"))
                     {
-                        visible = v == "true";
+                        visible = v == "true" || v == "1";
                     }
                 }
                 Some("Shape") => {
@@ -78,6 +140,85 @@ pub fn parse_document(xml: &str) -> Result<Vec<FcObject>, String> {
                         .filter(|f| !f.is_empty())
                         .map(str::to_string);
                 }
+                Some("Placement" | "LinkPlacement") => {
+                    if let Some(n) = p.children().find(|n| n.has_tag_name("PropertyPlacement")) {
+                        let t = placement(n)?;
+                        if p.attribute("name") == Some("LinkPlacement") {
+                            link_placement = Some(t);
+                        } else {
+                            transform = t;
+                        }
+                    }
+                }
+                Some("Group") => {
+                    group = p
+                        .descendants()
+                        .filter(|n| n.has_tag_name("Link"))
+                        .filter_map(|n| n.attribute("value"))
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string)
+                        .collect();
+                }
+                Some("LinkedObject") => {
+                    if let Some(n) = p
+                        .children()
+                        .find(|n| n.has_tag_name("Link") || n.has_tag_name("XLink"))
+                    {
+                        if let Some(name) = n
+                            .attribute("value")
+                            .or_else(|| n.attribute("name"))
+                            .filter(|s| !s.is_empty())
+                        {
+                            link = Some(FcLink {
+                                file: n
+                                    .attribute("file")
+                                    .filter(|s| !s.is_empty())
+                                    .map(str::to_string),
+                                object: name.to_string(),
+                                subelement: n.descendants().any(|s| {
+                                    s.has_tag_name("Sub")
+                                        && s.attribute("value").is_some_and(|v| !v.is_empty())
+                                }),
+                            });
+                        }
+                    }
+                }
+                Some("LinkTransform") => {
+                    link_transform = p.children().any(|n| {
+                        n.has_tag_name("Bool") && matches!(n.attribute("value"), Some("true" | "1"))
+                    });
+                }
+                Some("Scale") => {
+                    if let Some(v) = p
+                        .children()
+                        .find(|n| n.has_tag_name("Float"))
+                        .and_then(|n| n.attribute("value"))
+                    {
+                        scale = v.parse::<f64>().map_err(|_| "escala inválida")?;
+                    }
+                }
+                Some("ScaleVector") => {
+                    if let Some(n) = p.children().find(|n| n.has_tag_name("PropertyVector")) {
+                        let mut v = [1.0; 3];
+                        for (i, key) in ["valueX", "valueY", "valueZ"].into_iter().enumerate() {
+                            v[i] = n
+                                .attribute(key)
+                                .unwrap_or("1")
+                                .parse::<f64>()
+                                .map_err(|_| "escala inválida")?;
+                        }
+                        scale_vector = Some(DVec3::from_array(v));
+                    }
+                }
+                Some("ElementCount") => {
+                    element_count = p
+                        .children()
+                        .find(|n| n.has_tag_name("Integer"))
+                        .and_then(|n| n.attribute("value"))
+                        .unwrap_or("0")
+                        .parse()
+                        .map_err(|_| "quantidade inválida de instâncias")?;
+                }
                 _ => {}
             }
         }
@@ -87,6 +228,16 @@ pub fn parse_document(xml: &str) -> Result<Vec<FcObject>, String> {
             label,
             visible,
             shape_file,
+            placement: if link_transform {
+                link_placement.unwrap_or(transform)
+            } else {
+                transform
+            },
+            group,
+            link,
+            link_transform,
+            scale: scale_vector.unwrap_or(DVec3::splat(scale)),
+            element_count,
         });
     }
     Ok(out)
@@ -110,7 +261,32 @@ impl FcStd {
             f.read_to_string(&mut s).map_err(|e| e.to_string())?;
             s
         };
-        let objects = parse_document(&xml)?;
+        let mut objects = parse_document(&xml)?;
+        // Documentos antigos guardam Visibility apenas no GuiDocument.xml.
+        if let Ok(mut gui) = zip.by_name("GuiDocument.xml") {
+            let mut text = String::new();
+            gui.read_to_string(&mut text).map_err(|e| e.to_string())?;
+            let doc = roxmltree::Document::parse(&text)
+                .map_err(|e| format!("GuiDocument.xml inválido: {e}"))?;
+            for vp in doc.descendants().filter(|n| n.has_tag_name("ViewProvider")) {
+                if let Some(o) = objects
+                    .iter_mut()
+                    .find(|o| Some(o.name.as_str()) == vp.attribute("name"))
+                {
+                    for p in vp.descendants().filter(|n| {
+                        n.has_tag_name("Property") && n.attribute("name") == Some("Visibility")
+                    }) {
+                        if let Some(v) = p
+                            .children()
+                            .find(|n| n.has_tag_name("Bool"))
+                            .and_then(|n| n.attribute("value"))
+                        {
+                            o.visible = matches!(v, "true" | "1");
+                        }
+                    }
+                }
+            }
+        }
         Ok(FcStd { zip, objects })
     }
 
@@ -132,6 +308,8 @@ impl FcStd {
     }
 
     /// Objetos visíveis que têm forma.
+    /// Usado pelos diagnósticos de BREP isolado; a importação resolve a hierarquia.
+    #[cfg(test)]
     pub fn visible_shapes(&self) -> Vec<&FcObject> {
         self.objects
             .iter()
@@ -207,6 +385,147 @@ mod tests {
         let v = f.visible_shapes();
         assert_eq!(v.len(), 1);
         assert_eq!(v[0].name, "Cut");
+    }
+
+    const XML_HIERARQUIA: &str = r#"<?xml version='1.0' encoding='utf-8'?>
+<Document SchemaVersion="4">
+  <Objects Count="4">
+    <Object type="App::Part" name="Conjunto" id="1"/>
+    <Object type="App::Link" name="Copia" id="2"/>
+    <Object type="Part::Box" name="Origem" id="3"/>
+    <Object type="Part::Box" name="Solto" id="4"/>
+  </Objects>
+  <ObjectData Count="4">
+    <Object name="Conjunto"><Properties Count="3">
+      <Property name="Label" type="App::PropertyString"><String value="Conjunto"/></Property>
+      <Property name="Placement" type="App::PropertyPlacement">
+        <PropertyPlacement Px="10" Py="20" Pz="30" Q0="0" Q1="0" Q2="0.7071067811865476" Q3="0.7071067811865476"/>
+      </Property>
+      <Property name="Group" type="App::PropertyLinkList">
+        <LinkList count="2"><Link value="Copia"/><Link value="Origem"/></LinkList>
+      </Property>
+    </Properties></Object>
+    <Object name="Copia"><Properties Count="5">
+      <Property name="Label" type="App::PropertyString"><String value="Cópia"/></Property>
+      <Property name="Placement" type="App::PropertyPlacement">
+        <PropertyPlacement Px="1" Py="2" Pz="3"/>
+      </Property>
+      <Property name="LinkPlacement" type="App::PropertyPlacement">
+        <PropertyPlacement Px="5" Py="6" Pz="7" Q0="0" Q1="0" Q2="0" Q3="1"/>
+      </Property>
+      <Property name="LinkedObject" type="App::PropertyXLink">
+        <XLink file="pecas.FCStd" value="Origem" stamp="abc"><Sub value="Face1"/></XLink>
+      </Property>
+      <Property name="LinkTransform" type="App::PropertyBool"><Bool value="true"/></Property>
+    </Properties></Object>
+    <Object name="Origem"><Properties Count="2">
+      <Property name="Label" type="App::PropertyString"><String value="Origem"/></Property>
+      <Property name="Scale" type="App::PropertyFloat"><Float value="2.5"/></Property>
+      <Property name="ScaleVector" type="App::PropertyVector">
+        <PropertyVector valueX="2" valueY="3" valueZ="4"/>
+      </Property>
+      <Property name="ElementCount" type="App::PropertyInteger"><Integer value="3"/></Property>
+    </Properties></Object>
+    <Object name="Solto"><Properties Count="1">
+      <Property name="Label" type="App::PropertyString"><String value="Solto"/></Property>
+    </Properties></Object>
+  </ObjectData>
+</Document>"#;
+
+    #[test]
+    fn le_placement_link_escala_grupo_e_instancias() {
+        let o = parse_document(XML_HIERARQUIA).unwrap();
+        let conjunto = &o[0];
+        assert!(conjunto.is_container());
+        assert_eq!(conjunto.group, ["Copia", "Origem"]);
+        let p = conjunto.placement.transform_point3(glam::DVec3::X);
+        assert!((p - glam::DVec3::new(10.0, 21.0, 30.0)).length() < 1e-9);
+
+        let copia = &o[1];
+        assert!(!copia.is_container());
+        // LinkPlacement substitui o Placement da instância.
+        assert_eq!(
+            copia.placement.transform_point3(glam::DVec3::ZERO),
+            glam::DVec3::new(5.0, 6.0, 7.0)
+        );
+        let link = copia.link.as_ref().unwrap();
+        assert_eq!(link.file.as_deref(), Some("pecas.FCStd"));
+        assert_eq!(link.object, "Origem");
+        assert!(link.subelement);
+        assert!(copia.link_transform);
+
+        let origem = &o[2];
+        assert_eq!(origem.scale, glam::DVec3::new(2.0, 3.0, 4.0));
+        assert_eq!(origem.element_count, 3);
+        // A escala vetorial tem prioridade sobre a escala uniforme.
+        assert_eq!(origem.placement, glam::DMat4::IDENTITY);
+        assert_eq!(o[3].scale, glam::DVec3::ONE);
+        assert_eq!(o[3].element_count, 0);
+        assert!(o[3].link.is_none());
+    }
+
+    #[test]
+    fn link_transform_decide_entre_placement_e_link_placement() {
+        // Sem a propriedade, o FreeCAD considera LinkTransform verdadeiro.
+        let sem = XML_HIERARQUIA.replace(
+            r#"<Property name="LinkTransform" type="App::PropertyBool"><Bool value="true"/></Property>"#,
+            "",
+        );
+        let copia = &parse_document(&sem).unwrap()[1];
+        assert!(copia.link_transform);
+        assert_eq!(
+            copia.placement.transform_point3(glam::DVec3::ZERO),
+            glam::DVec3::new(5.0, 6.0, 7.0)
+        );
+
+        let falso = XML_HIERARQUIA.replace(r#"<Bool value="true"/>"#, r#"<Bool value="false"/>"#);
+        let copia = &parse_document(&falso).unwrap()[1];
+        assert!(!copia.link_transform);
+        assert_eq!(
+            copia.placement.transform_point3(glam::DVec3::ZERO),
+            glam::DVec3::new(1.0, 2.0, 3.0)
+        );
+    }
+
+    #[test]
+    fn recusa_placement_invalido() {
+        let xml = XML_HIERARQUIA.replace(r#"Px="10""#, r#"Px="nan""#);
+        assert!(parse_document(&xml).unwrap_err().contains("não finita"));
+        let xml = XML_HIERARQUIA.replace(
+            r#"Q0="0" Q1="0" Q2="0.7071067811865476" Q3="0.7071067811865476""#,
+            r#"Q0="0" Q1="0" Q2="0" Q3="0""#,
+        );
+        assert!(parse_document(&xml).unwrap_err().contains("rotação"));
+    }
+
+    #[test]
+    fn gui_document_complementa_a_visibilidade() {
+        let gui = r#"<?xml version='1.0' encoding='utf-8'?>
+<Document SchemaVersion="1">
+  <ViewProviderData Count="2">
+    <ViewProvider name="Box"><Properties Count="1">
+      <Property name="Visibility" type="App::PropertyBool"><Bool value="true"/></Property>
+    </Properties></ViewProvider>
+    <ViewProvider name="Cut"><Properties Count="1">
+      <Property name="Visibility" type="App::PropertyBool"><Bool value="false"/></Property>
+    </Properties></ViewProvider>
+  </ViewProviderData>
+</Document>"#;
+        let f =
+            FcStd::from_bytes(zip_com(&[("Document.xml", XML), ("GuiDocument.xml", gui)])).unwrap();
+        let visivel = |nome: &str| f.objects.iter().find(|o| o.name == nome).unwrap().visible;
+        assert!(
+            visivel("Box"),
+            "o GuiDocument mostra a caixa escondida no documento"
+        );
+        assert!(
+            !visivel("Cut"),
+            "o GuiDocument esconde o corte visível no documento"
+        );
+        assert!(
+            visivel("Sketch"),
+            "sem entrada no GuiDocument, mantém o documento"
+        );
     }
 
     #[test]

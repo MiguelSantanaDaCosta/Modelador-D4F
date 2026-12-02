@@ -35,7 +35,7 @@ impl App {
             let s = ui.input(|i| i.smooth_scroll_delta.y);
             if s != 0.0 {
                 let anchor = to_world(rect, vw, h);
-                vw.zoom = (vw.zoom * (1.0 + s * 0.002)).clamp(0.5, 200.0);
+                vw.zoom = (vw.zoom * (1.0 + s * 0.002)).clamp(0.01, 200.0);
                 vw.pan.x = anchor.x - (h.x - rect.center().x) / vw.zoom;
                 vw.pan.y = anchor.y + (h.y - rect.center().y) / vw.zoom;
             }
@@ -46,7 +46,7 @@ impl App {
                 let size = (b - a).max(Vec2::splat(1.0));
                 vw.zoom = (rect.width() / (size.x * 1.4))
                     .min(rect.height() / (size.y * 1.4))
-                    .clamp(0.5, 80.0);
+                    .clamp(0.01, 80.0);
                 vw.pan = (a + b) / 2.0;
             }
             self.focus[i] = false;

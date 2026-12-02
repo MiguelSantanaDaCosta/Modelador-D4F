@@ -154,9 +154,14 @@ continuam sendo só referência.
   guarda a peça e a tolerância e relê o `.FCStd` ao abrir. Medido contra o
   FreeCAD em arquivos reais: volumes entre 0,02% e 2% abaixo do exato com 0,1 mm
   (a malha é um polígono inscrito), 221 de 229 malhas fechadas (as abertas
-  avisam na importação, e furos e combinações podem falhar nelas). Fica de
-  fora por enquanto: montagens com `App::Link`, B-splines periódicas e BREP com
-  malha embutida. Esboços e objetos ocultos são ignorados.
+  avisam na importação, e furos e combinações podem falhar nelas).
+  Montagens também são lidas: a hierarquia de `App::Part`/`Body` posiciona os
+  filhos, e `App::Link` interno ou para outro `.FCStd` aplica posição, escala
+  (uniforme ou vetorial), reflexão e `LinkTransform`; cada instância mantém o
+  próprio nome, e o Body não duplica a operação final. A visibilidade do
+  `GuiDocument.xml` complementa a do documento. Ficam de fora por enquanto:
+  arrays e subelementos de link (`ElementCount`/`Sub`), B-splines periódicas e
+  BREP com malha embutida. Esboços e objetos ocultos são ignorados.
 - **Seleção:** clique no 3D ou na árvore; Ctrl+clique soma ou remove; "Todos".
   Mover (arrastando, setas ou números), girar 90°, escalar e assentar no plano
   valem para o conjunto selecionado. Ctrl+D duplica, Del exclui.

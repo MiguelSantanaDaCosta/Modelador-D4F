@@ -3609,5 +3609,34 @@ fn importacao_de_fcstd_reais_pelo_app() {
             tam.1.z - tam.0.z,
             tam.1.y - tam.0.y
         );
+        if std::env::var_os("FCSTD_DETALHES").is_some() {
+            for o in &a.obj.list {
+                let (b, n) = o.bounds().map_or(("sem limites".into(), 0), |(l, h)| {
+                    (
+                        format!(
+                            "{:.1}×{:.1}×{:.1} em ({:.1},{:.1},{:.1})",
+                            h.x - l.x,
+                            h.z - l.z,
+                            h.y - l.y,
+                            (l.x + h.x) / 2.0,
+                            (l.z + h.z) / 2.0,
+                            (l.y + h.y) / 2.0
+                        ),
+                        o.mesh.as_ref().map_or(0, |m| m.tris.len()),
+                    )
+                });
+                let estado = if o.to_solid().is_some_and(|s| {
+                    crate::scene::fcstd::tessellate::is_closed(&crate::mold::MeshData {
+                        verts: s.verts.clone(),
+                        tris: s.tris.clone(),
+                    })
+                }) {
+                    "fechada"
+                } else {
+                    "ABERTA"
+                };
+                println!("  {} [{estado}]: {n} tri, {b}", o.name);
+            }
+        }
     }
 }

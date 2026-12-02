@@ -42,6 +42,8 @@ impl App {
                 self.sel_mold = None;
                 self.sel_guide = None;
                 self.tab = Tab::Objects;
+                self.set_tool(Tool::Select);
+                self.focus_content();
                 self.status = format!(
                     "Objeto importado: {name} ({:.1} × {:.1} × {:.1} mm, {tris} triângulos).",
                     size.x, size.z, size.y
@@ -151,6 +153,8 @@ impl App {
         self.sel_mold = None;
         self.sel_guide = None;
         self.tab = Tab::Objects;
+        self.set_tool(Tool::Select);
+        self.focus_content();
         self.status = msg;
     }
 
@@ -164,7 +168,9 @@ impl App {
             if o.mesh.is_some() {
                 continue;
             }
-            let antigo = old.iter().find(|x| x.id == o.id && x.source == o.source);
+            let antigo = old.iter().find(|x| {
+                x.id == o.id && x.source == o.source && x.part == o.part && x.tess_tol == o.tess_tol
+            });
             if let Some(orig) = antigo.and_then(|x| x.original.clone()) {
                 o.original = Some(orig);
                 let mesmas = antigo.is_some_and(|x| {

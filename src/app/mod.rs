@@ -9,6 +9,7 @@ mod help;
 mod icons;
 mod interaction;
 mod layout;
+mod native;
 mod object_ui;
 mod panels;
 mod projections;
@@ -21,6 +22,7 @@ mod views;
 pub(crate) use dialogs::DialogTarget;
 pub(crate) use flow::tool_cursor;
 pub(crate) use layout::{Layout, Pane, legend_color};
+pub(crate) use native::run;
 pub(crate) use ribbon::RibbonTab;
 pub(crate) use state::{App, DragPayload, Project, Tab, Tool, View2D};
 pub(crate) use views::{to_screen, to_world};
@@ -239,16 +241,4 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.draw_ui(ui);
     }
-}
-
-pub(crate) fn run() -> eframe::Result {
-    let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1500, 900].map(|v| v as f32)),
-        ..Default::default()
-    };
-    eframe::run_native(
-        "Modelador 3D",
-        opts,
-        Box::new(|_cc| Ok(Box::new(App::new()))),
-    )
 }

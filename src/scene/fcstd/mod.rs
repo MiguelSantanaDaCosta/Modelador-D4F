@@ -2,6 +2,7 @@
 //! lê o documento e o BREP de cada objeto visível e o transforma em malha.
 //! Sem egui.
 
+mod assembly;
 pub(crate) mod brep;
 pub(crate) mod document;
 pub(crate) mod geom;
@@ -32,67 +33,7 @@ pub(crate) struct FcRead {
 /// Lê um `.FCStd` e transforma em malha os objetos visíveis que têm sólidos ou
 /// faces. Esboços e objetos sem geometria são ignorados e aparecem nos avisos.
 pub(crate) fn read_file(path: &str, p: &TessParams) -> Result<FcRead, String> {
-    let mut f = document::FcStd::open(path)?;
-    let visiveis: Vec<(String, String, String)> = f
-        .visible_shapes()
-        .iter()
-        .map(|o| {
-            (
-                o.name.clone(),
-                o.label.clone(),
-                o.shape_file.clone().unwrap_or_default(),
-            )
-        })
-        .collect();
-    if visiveis.is_empty() {
-        return Err(
-            "o arquivo não tem objetos visíveis com forma (no FreeCAD, deixe visível o que quer importar)"
-                .into(),
-        );
-    }
-    let (mut parts, mut notes) = (vec![], vec![]);
-    for (name, label, arquivo) in visiveis {
-        let texto = f.read_text(&arquivo)?;
-        if texto.trim().is_empty() {
-            notes.push(format!("{label}: sem geometria"));
-            continue;
-        }
-        let brep = match brep::parse(&texto) {
-            Ok(b) => b,
-            Err(e) => {
-                notes.push(format!("{label}: {e}"));
-                continue;
-            }
-        };
-        match tessellate::tessellate(&brep, p) {
-            Ok(t) => {
-                if !t.skipped.is_empty() {
-                    notes.push(format!(
-                        "{label}: {} face(s) não puderam ser trianguladas",
-                        t.skipped.len()
-                    ));
-                }
-                let closed = tessellate::is_closed(&t.mesh);
-                parts.push(FcPart {
-                    name,
-                    label,
-                    mesh: t.mesh,
-                    closed,
-                });
-            }
-            Err(e) if e.contains("não tem faces") => {
-                notes.push(format!("{label}: só linhas (esboço), ignorado"))
-            }
-            Err(e) => notes.push(format!("{label}: {e}")),
-        }
-    }
-    if parts.is_empty() {
-        return Err(format!(
-            "nenhum objeto visível pôde virar malha ({})",
-            notes.first().cloned().unwrap_or_default()
-        ));
-    }
-    Ok(FcRead { parts, notes })
+    assembly::read(path, p)
 }
 
 #[cfg(test)]

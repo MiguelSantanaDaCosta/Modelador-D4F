@@ -261,7 +261,11 @@ impl App {
             FontId::proportional(11.0),
             Color32::from_gray(125),
         );
-        if self.solid.is_none() && self.molds.is_empty() && rect.width() > 170.0 {
+        if self.solid.is_none()
+            && self.molds.is_empty()
+            && self.obj.list.is_empty()
+            && rect.width() > 170.0
+        {
             let width = (rect.width() - 30.0).clamp(150.0, 360.0);
             let title = painter.layout(
                 "Comece pela aba Componentes".into(),

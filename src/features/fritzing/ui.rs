@@ -18,7 +18,11 @@ impl App {
         let Some(rx) = &self.fz_rx else { return };
         match rx.try_recv() {
             Ok(idx) => {
-                self.status = format!("Biblioteca Fritzing pronta: {} peças", idx.parts.len());
+                if self.status == "Indexando a biblioteca Fritzing…"
+                    || self.status == "A indexação da biblioteca já está em andamento."
+                {
+                    self.status = format!("Biblioteca Fritzing pronta: {} peças", idx.parts.len());
+                }
                 self.fz_index = idx;
                 self.preview_cache.clear();
                 self.preview_large = None;

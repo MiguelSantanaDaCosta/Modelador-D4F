@@ -730,6 +730,17 @@ impl App {
             hi = hi.max(b);
             any = true;
         }
+        for (a, b) in self
+            .obj
+            .list
+            .iter()
+            .filter(|o| o.visible)
+            .filter_map(|o| o.bounds())
+        {
+            lo = lo.min(a);
+            hi = hi.max(b);
+            any = true;
+        }
         if let Some(s) = &self.solid {
             let (a, b) = s.bounds();
             lo = lo.min(a);

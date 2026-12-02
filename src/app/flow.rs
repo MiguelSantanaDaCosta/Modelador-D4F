@@ -169,7 +169,11 @@ pub(crate) fn esc_action(app: &App) -> EscAction {
         EscAction::CancelDrawing
     } else if app.tool != Tool::Select {
         EscAction::BackToSelect
-    } else if app.selected.is_some() || app.sel_guide.is_some() || app.sel_mold.is_some() {
+    } else if app.selected.is_some()
+        || app.sel_guide.is_some()
+        || app.sel_mold.is_some()
+        || !app.obj.selected.is_empty()
+    {
         EscAction::ClearSelection
     } else {
         EscAction::Nothing
@@ -195,6 +199,7 @@ impl App {
                 self.selected = None;
                 self.sel_guide = None;
                 self.sel_mold = None;
+                self.obj.selected.clear();
             }
             EscAction::Nothing => {}
         }
@@ -247,6 +252,17 @@ impl App {
 
     /// Faixa de etapas com o botão do próximo passo.
     pub(crate) fn flow_bar(&mut self, ui: &mut egui::Ui) {
+        if self.tab == Tab::Objects && !self.obj.list.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.weak("Objetos 3D");
+                ui.label("Selecione uma peça para mover, editar ou abrir furos.");
+                if ui.button("Verificar e exportar").clicked() {
+                    self.select_ribbon_tab(RibbonTab::Print);
+                    self.run_print_check();
+                }
+            });
+            return;
+        }
         let st = states(self);
         let next = next_required(self);
         ui.horizontal(|ui| {
