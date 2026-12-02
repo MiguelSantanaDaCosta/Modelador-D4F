@@ -118,6 +118,7 @@ impl App {
             self.assembly_key,
             self.explosion.to_bits(),
             self.show_nets,
+            self.object_key(),
         )
             .hash(&mut h);
         serde_json::to_string(&self.material)

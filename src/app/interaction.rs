@@ -19,6 +19,7 @@ impl App {
         Project {
             sk: self.sk.clone(),
             molds: self.molds.clone(),
+            objects: self.objects.clone(),
             profile: self.profile.clone(),
             enc: self.enc.clone(),
             other_sk: self.other_sk.clone(),
@@ -44,6 +45,9 @@ impl App {
         self.other_sk = p.other_sk;
         self.guides = p.guides;
         self.molds = p.molds;
+        let old = std::mem::replace(&mut self.objects, p.objects);
+        self.attach_meshes(&old);
+        self.drag_obj = None;
         self.nets = p.nets;
         self.material = p.material;
         self.profile = p.profile;
@@ -524,7 +528,26 @@ impl App {
                 })
                 .min_by(|a, b| a.2.total_cmp(&b.2));
             let prefer_mold = matches!(self.tab, Tab::Molds | Tab::Fritz) || group_hit.is_none();
-            if let Some((i, t)) =
+            let obj_hit = self.pick_object(&start_ray);
+            let nearest = [mold_hit.map(|m| m.1), group_hit.map(|g| g.2)]
+                .into_iter()
+                .flatten()
+                .reduce(f32::min);
+            if let Some((id, t)) =
+                obj_hit.filter(|(_, t)| self.tab == Tab::Objects || nearest.is_none_or(|n| *t < n))
+            {
+                let ctrl = ui.input(|i| i.modifiers.command);
+                if ctrl {
+                    if resp.clicked_by(PointerButton::Primary) {
+                        self.select_object(id, true);
+                    }
+                } else if !self.is_object_selected(id) {
+                    self.select_object(id, false);
+                }
+                if resp.drag_started() && self.is_object_selected(id) {
+                    self.begin_object_drag(start_ray.origin + start_ray.dir * t);
+                }
+            } else if let Some((i, t)) =
                 mold_hit.filter(|(_, t)| prefer_mold || group_hit.is_none_or(|g| *t < g.2))
             {
                 self.sel_mold = Some(i);
@@ -551,6 +574,18 @@ impl App {
                         view: v,
                     });
                 }
+            }
+        }
+        if let Some(d) = &self.drag_obj {
+            let start = d.start;
+            if resp.dragged_by(PointerButton::Primary) {
+                if let Some(p) = ray.plane(1, start.y) {
+                    let delta = self.snap_pt(Vec2::new(p.x - start.x, p.z - start.z));
+                    self.drag_objects_to(delta);
+                }
+            }
+            if resp.drag_stopped() {
+                self.drag_obj = None;
             }
         }
         let mut edited = false;

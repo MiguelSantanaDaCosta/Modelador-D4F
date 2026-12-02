@@ -28,6 +28,7 @@ pub(crate) enum Tab {
     Enc,
     Print,
     Finish,
+    Objects,
 }
 
 #[derive(Clone, Copy)]
@@ -53,6 +54,8 @@ pub(crate) struct Project {
     pub(crate) sk: Sketches,
     #[serde(default)]
     pub(crate) molds: Vec<PlacedMold>,
+    #[serde(default)]
+    pub(crate) objects: Vec<crate::objects::Object3D>,
     #[serde(default)]
     pub(crate) profile: Profile,
     #[serde(default)]
@@ -108,6 +111,14 @@ pub(crate) struct App {
     pub(crate) copy_n: u32,
     pub(crate) mirror_vertical: bool,
     pub(crate) mirror_at: f32,
+    // objetos 3D importados
+    pub(crate) objects: Vec<crate::objects::Object3D>,
+    pub(crate) sel_objects: Vec<u32>,
+    pub(crate) next_object_id: u32,
+    pub(crate) obj_path: String,
+    pub(crate) obj_move: Vec3,
+    pub(crate) obj_scale_pct: f32,
+    pub(crate) drag_obj: Option<super::objects_ui::ObjDrag>,
     // moldes
     pub(crate) molds: Vec<PlacedMold>,
     pub(crate) library: Vec<Component>,
@@ -261,6 +272,13 @@ impl App {
             copy_n: 1,
             mirror_vertical: true,
             mirror_at: 0.0,
+            objects: vec![],
+            sel_objects: vec![],
+            next_object_id: 0,
+            obj_path: String::new(),
+            obj_move: Vec3::ZERO,
+            obj_scale_pct: 100.0,
+            drag_obj: None,
             molds: vec![],
             library,
             lib_idx: 0,
@@ -467,6 +485,13 @@ impl App {
     }
 
     pub(crate) fn delete_selected(&mut self) {
+        if self.sel_guide.is_none()
+            && self.selected.is_none()
+            && self.sel_mold.is_none()
+            && self.delete_objects()
+        {
+            return;
+        }
         if let Some((k, i)) = self.sel_guide.take() {
             if i < self.guides.view(k).len() {
                 self.push_undo();
@@ -624,6 +649,19 @@ impl App {
 
     pub(crate) fn ghosts(&self) -> Vec<render::Ghost> {
         let mut out = vec![];
+        for o in self.objects.iter().filter(|o| o.visible) {
+            if let Some(mesh) = &o.mesh {
+                let sel = self.sel_objects.contains(&o.id);
+                out.push(render::Ghost {
+                    verts: o.world_verts(),
+                    tris: mesh.tris.clone(),
+                    edges: vec![],
+                    color: if sel { [255, 190, 90] } else { [205, 170, 130] },
+                    alpha: 0.9,
+                    shade: true,
+                });
+            }
+        }
         for m in self.molds.iter().filter(|m| m.visible) {
             if let Some(mesh) = &m.comp.mesh {
                 out.push(render::Ghost {

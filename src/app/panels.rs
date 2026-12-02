@@ -39,6 +39,7 @@ impl App {
                     Tab::Fritz => self.tab_fritzing(ui),
                     Tab::Enc => self.tab_enclosure(ui),
                     Tab::Print => self.tab_print(ui),
+                    Tab::Objects => self.tab_objects(ui),
                 }
             });
         // Um gesto de edição no painel também inclui moldes, conexões e parâmetros.

@@ -4,6 +4,7 @@ pub(crate) mod cuts;
 pub(crate) mod finish;
 pub(crate) mod guides;
 pub(crate) mod mold;
+pub(crate) mod objects;
 pub(crate) mod picking;
 pub(crate) mod ports;
 pub(crate) mod primitives;

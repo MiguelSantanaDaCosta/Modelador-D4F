@@ -7,6 +7,7 @@ mod help;
 mod icons;
 mod interaction;
 mod layout;
+mod objects_ui;
 mod panels;
 mod projections;
 mod ribbon;
@@ -99,6 +100,7 @@ impl App {
                     self.fz_proj = path.to_string_lossy().to_string();
                     self.import_fz_project();
                 }
+                "stl" | "obj" => self.import_model(&path.to_string_lossy()),
                 "fzpz" => {
                     self.fz_path = path.to_string_lossy().to_string();
                     self.import_fz_part_file();

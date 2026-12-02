@@ -100,6 +100,7 @@ impl App {
         if let Some((k, i)) = self.selected.filter(|(k, i)| *i < self.sk.view(*k).len()) {
             self.copy_group(k, i, Vec2::new(off, -off), 1);
             self.status = "Cópia criada ao lado. Ctrl+Z desfaz.".into();
+        } else if self.sel_mold.is_none() && self.duplicate_objects() {
         } else if let Some(mi) = self.sel_mold.filter(|i| *i < self.molds.len()) {
             self.push_undo();
             let mut m = self.molds[mi].clone();
@@ -127,8 +128,10 @@ impl App {
     /// Move a seleção `(dx, dy)` unidades de tela (dy positivo = para cima).
     /// Várias setas seguidas viram um só passo de desfazer.
     pub(crate) fn nudge_selected(&mut self, dx: f32, dy: f32, now: f64) {
-        let nothing =
-            self.selected.is_none() && self.sel_mold.is_none() && self.sel_guide.is_none();
+        let nothing = self.selected.is_none()
+            && self.sel_mold.is_none()
+            && self.sel_guide.is_none()
+            && self.sel_objects.is_empty();
         if nothing || (dx == 0.0 && dy == 0.0) {
             return;
         }
@@ -145,6 +148,8 @@ impl App {
             };
             let items = self.group_shapes(k, i);
             self.move_shapes(&items, world);
+        } else if self.sel_mold.is_none() && !self.sel_objects.is_empty() {
+            self.move_objects(Vec3::new(dx, 0.0, -dy));
         } else if let Some(mi) = self.sel_mold.filter(|i| *i < self.molds.len()) {
             // visto de cima: direita = +x, para cima = -z
             self.molds[mi].pos += Vec3::new(dx, 0.0, -dy);

@@ -159,11 +159,11 @@ saídas pela paleta atual, corte por plano. A edição é não destrutiva: o obj
 guarda a malha original e uma lista de operações, reaplicadas com o Manifold.
 
 - **O1 – Importar, ver, selecionar e transformar**
-  - [ ] Leitura de STL (já existe para moldes) e OBJ; arrastar o arquivo para a janela.
-  - [ ] Objeto com posição, rotação e escala; desenhado no 3D e como silhueta nas vistas 2D.
-  - [ ] Seleção de um, vários (Ctrl) ou todos; árvore "Objetos 3D"; mover arrastando no 3D.
-  - [ ] Propriedades numéricas e ações em grupo (girar 90°, escalar, assentar no plano).
-  - [ ] Salvar no projeto (caminho do arquivo + transformação) e desfazer.
+  - [x] Leitura de STL (já existe para moldes) e OBJ; arrastar o arquivo para a janela.
+  - [x] Objeto com posição, rotação e escala; desenhado no 3D e como silhueta nas vistas 2D.
+  - [x] Seleção de um, vários (Ctrl) ou todos; árvore "Objetos 3D"; mover arrastando no 3D.
+  - [x] Propriedades numéricas e ações em grupo (girar 90°, escalar, assentar no plano).
+  - [x] Salvar no projeto (caminho do arquivo + transformação) e desfazer.
 - **O2 – Edição**: furos e saídas (USB, HDMI, RJ45...) clicando na face do objeto,
   corte por plano, lista de operações com desfazer/reordenar.
 - **O3 – Caixa × objeto**: detectar sobreposição (perímetro e área), pré-visualizar e

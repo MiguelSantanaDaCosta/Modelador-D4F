@@ -77,6 +77,7 @@ impl App {
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 self.tree_components(ui);
+                self.tree_objects(ui);
                 for part in [enclosure::Part::Base, enclosure::Part::Lid] {
                     self.tree_part(ui, part);
                 }

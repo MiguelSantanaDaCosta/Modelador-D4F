@@ -103,6 +103,27 @@ impl App {
             Color32::from_rgb(70, 160, 70),
         );
 
+        // Objetos 3D importados (caixa envolvente)
+        for o in self.objects.iter().filter(|o| o.visible) {
+            let Some((lo, hi)) = o.bounds() else { continue };
+            let (a, b) = view_rect(kind, lo, hi);
+            let r = Rect::from_two_pos(to_screen(rect, vw, a), to_screen(rect, vw, b));
+            let cor = if self.sel_objects.contains(&o.id) {
+                Color32::from_rgb(255, 190, 90)
+            } else {
+                Color32::from_rgb(190, 160, 120)
+            };
+            painter.rect_filled(r, 0.0, Color32::from_rgba_unmultiplied(205, 170, 130, 30));
+            painter.rect_stroke(r, 0.0, Stroke::new(1.0, cor), StrokeKind::Middle);
+            painter.text(
+                r.left_top() + egui::vec2(3.0, 2.0),
+                Align2::LEFT_TOP,
+                &o.name,
+                FontId::proportional(10.0),
+                cor,
+            );
+        }
+
         // Moldes (referência)
         for (mi, m) in self.molds.iter().enumerate().filter(|(_, m)| m.visible) {
             let sel = self.sel_mold == Some(mi);

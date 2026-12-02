@@ -2227,3 +2227,128 @@ fn exportar_3mf_com_e_sem_cor() {
     a.export_color = false;
     assert!(!ler(&mut a).contains("basematerials"));
 }
+
+// ---------- Objetos 3D importados ----------
+
+fn cubo_obj(dir: &std::path::Path, nome: &str, lado: f32) -> String {
+    let l = lado;
+    let txt = format!(
+        "v 0 0 0\nv {l} 0 0\nv {l} 0 {l}\nv 0 0 {l}\nv 0 {l} 0\nv {l} {l} 0\nv {l} {l} {l}\nv 0 {l} {l}\n\
+         f 1 4 3 2\nf 5 6 7 8\nf 1 2 6 5\nf 2 3 7 6\nf 3 4 8 7\nf 4 1 5 8\n"
+    );
+    let p = dir.join(nome);
+    std::fs::write(&p, txt).unwrap();
+    p.to_string_lossy().to_string()
+}
+
+fn pasta_temp(nome: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("modelador3d_{nome}_{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn importa_seleciona_e_transforma_objetos_em_grupo() {
+    let dir = pasta_temp("objetos");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&cubo_obj(&dir, "a.obj", 10.0));
+    a.import_model(&cubo_obj(&dir, "b.obj", 20.0));
+    assert_eq!(a.objects.len(), 2);
+    // o segundo entra ao lado do primeiro, sem sobrepor
+    let (_, h0) = a.objects[0].bounds().unwrap();
+    let (l1, _) = a.objects[1].bounds().unwrap();
+    assert!(l1.x >= h0.x + 9.9, "{l1:?} {h0:?}");
+    // o último importado fica selecionado; Todos seleciona os dois
+    assert_eq!(a.sel_objects, vec![a.objects[1].id]);
+    a.select_all_objects();
+    assert_eq!(a.sel_objects.len(), 2);
+    // escalar o conjunto por 2
+    let antes = a.objects[0].pos.distance(a.objects[1].pos);
+    a.scale_objects(2.0);
+    assert!((a.objects[0].pos.distance(a.objects[1].pos) - 2.0 * antes).abs() < 1e-3);
+    // desfazer volta à escala original
+    a.do_undo();
+    assert!((a.objects[0].scale - Vec3::ONE).length() < 1e-5);
+    assert!(
+        a.objects.iter().all(|o| o.mesh.is_some()),
+        "malhas reanexadas"
+    );
+    // selecionar só um e apoiar no plano
+    a.select_object(a.objects[0].id, false);
+    a.objects[0].pos.y = 8.0;
+    a.drop_objects_to_floor();
+    assert!(a.objects[0].bounds().unwrap().0.y.abs() < 1e-4);
+    // Ctrl alterna na seleção
+    let id1 = a.objects[1].id;
+    a.select_object(id1, true);
+    assert_eq!(a.sel_objects.len(), 2);
+    a.select_object(id1, true);
+    assert_eq!(a.sel_objects.len(), 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn objetos_duplicam_excluem_e_voltam_com_desfazer() {
+    let dir = pasta_temp("objetos_dup");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&cubo_obj(&dir, "c.obj", 10.0));
+    a.duplicate_selected();
+    assert_eq!(a.objects.len(), 2);
+    assert_ne!(a.objects[0].id, a.objects[1].id);
+    assert_eq!(a.sel_objects, vec![a.objects[1].id]);
+    a.delete_selected();
+    assert_eq!(a.objects.len(), 1);
+    a.do_undo();
+    assert_eq!(a.objects.len(), 2);
+    assert!(a.objects.iter().all(|o| o.mesh.is_some()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn objetos_vao_para_o_projeto_e_recarregam_a_malha() {
+    let dir = pasta_temp("objetos_proj");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&cubo_obj(&dir, "d.obj", 10.0));
+    a.objects[0].pos = Vec3::new(5.0, 1.0, 2.0);
+    a.objects[0].rot = Vec3::new(0.0, 30.0, 0.0);
+    let json = serde_json::to_string(&a.project()).unwrap();
+    let mut b = App::new();
+    b.fz_rx = None;
+    b.restore_project(serde_json::from_str(&json).unwrap());
+    assert_eq!(b.objects.len(), 1);
+    assert!(b.objects[0].mesh.is_some(), "relida do arquivo de origem");
+    assert!((b.objects[0].pos - Vec3::new(5.0, 1.0, 2.0)).length() < 1e-5);
+    assert!((b.objects[0].rot.y - 30.0).abs() < 1e-3);
+    // arquivo sumiu: o projeto abre e avisa
+    std::fs::remove_file(&a.objects[0].source).unwrap();
+    let mut c = App::new();
+    c.fz_rx = None;
+    c.restore_project(serde_json::from_str(&json).unwrap());
+    assert!(c.status.contains("sem arquivo de origem"), "{}", c.status);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn objetos_aparecem_na_arvore_no_3d_e_nas_vistas() {
+    let dir = pasta_temp("objetos_tela");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&cubo_obj(&dir, "e.obj", 10.0));
+    assert!(a.ghosts().iter().any(|g| g.alpha > 0.8), "objeto no 3D");
+    let k0 = a.object_key();
+    a.objects[0].pos.x += 1.0;
+    assert_ne!(a.object_key(), k0, "mexer no objeto invalida o quadro 3D");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let (t, _) = frame_at(&ctx, &mut a, 0.1, vec![]);
+    assert!(texts_in_has(&t, "Objetos 3D (1)"), "{t:?}");
+    assert!(texts_in_has(&t, "e"), "nome do objeto nas vistas/árvore");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+fn texts_in_has(t: &[String], s: &str) -> bool {
+    t.iter().any(|x| x.contains(s))
+}

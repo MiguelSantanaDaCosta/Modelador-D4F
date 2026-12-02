@@ -178,7 +178,7 @@ impl App {
             Tab::Draw => RibbonTab::Sketch,
             Tab::Finish => RibbonTab::Features,
             Tab::Enc => RibbonTab::Enclosure,
-            Tab::Fritz | Tab::Molds => RibbonTab::Components,
+            Tab::Fritz | Tab::Molds | Tab::Objects => RibbonTab::Components,
             Tab::Print => RibbonTab::Print,
         };
     }
@@ -457,6 +457,12 @@ impl App {
                 .clicked()
             {
                 self.tab = Tab::Molds;
+            }
+            if command_button(ui, Icon::Chip, "Objetos 3D", self.tab == Tab::Objects, true)
+                .on_hover_text("Importar STL/OBJ, selecionar e transformar objetos")
+                .clicked()
+            {
+                self.tab = Tab::Objects;
             }
         });
     }
