@@ -191,6 +191,7 @@ pub fn load_model(path: &str) -> Result<MeshData, String> {
 }
 
 /// Extensões aceitas na importação.
+#[cfg(test)]
 pub fn is_model_file(path: &str) -> bool {
     let p = path.to_ascii_lowercase();
     p.ends_with(".stl") || p.ends_with(".obj")
