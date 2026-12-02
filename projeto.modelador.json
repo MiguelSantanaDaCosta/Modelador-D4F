@@ -1,0 +1,2176 @@
+{
+  "sk": {
+    "views": [
+      [
+        {
+          "geom": {
+            "Poly": {
+              "pts": [
+                [
+                  -0.74869156,
+                  -5.0
+                ],
+                [
+                  66.748695,
+                  -5.0
+                ],
+                [
+                  66.748695,
+                  13.0
+                ],
+                [
+                  -0.74869156,
+                  13.0
+                ]
+              ],
+              "corners": [
+                {
+                  "size": 0.0,
+                  "chamfer": false
+                },
+                {
+                  "size": 0.0,
+                  "chamfer": false
+                },
+                {
+                  "size": 0.0,
+                  "chamfer": false
+                },
+                {
+                  "size": 0.0,
+                  "chamfer": false
+                }
+              ]
+            }
+          },
+          "op": "Add",
+          "span": null,
+          "fit": false,
+          "group": 0,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                7.651308,
+                -3.01
+              ],
+              "max": [
+                58.348694,
+                0.0
+              ],
+              "corner": {
+                "size": 0.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Join",
+          "span": [
+            0.9920244,
+            2.9920244
+          ],
+          "fit": false,
+          "group": 29,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                7.651308,
+                -3.01
+              ],
+              "max": [
+                58.348694,
+                0.0
+              ],
+              "corner": {
+                "size": 0.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Join",
+          "span": [
+            25.007977,
+            27.007977
+          ],
+          "fit": false,
+          "group": 29,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                41.745003,
+                -3.01
+              ],
+              "max": [
+                58.255,
+                0.0
+              ],
+              "corner": {
+                "size": 0.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Join",
+          "span": [
+            27.745,
+            29.745
+          ],
+          "fit": false,
+          "group": 30,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                41.745003,
+                -3.01
+              ],
+              "max": [
+                58.255,
+                0.0
+              ],
+              "corner": {
+                "size": 0.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Join",
+          "span": [
+            42.254997,
+            44.254997
+          ],
+          "fit": false,
+          "group": 30,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                23.5,
+                -3.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                26.5,
+                -3.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                29.5,
+                -3.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                32.5,
+                -3.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                35.5,
+                -3.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                38.5,
+                -3.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                41.5,
+                -3.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                44.5,
+                -3.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                23.5,
+                -0.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                26.5,
+                -0.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                29.5,
+                -0.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                32.5,
+                -0.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                35.5,
+                -0.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                38.5,
+                -0.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                41.5,
+                -0.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                44.5,
+                -0.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                23.5,
+                2.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                26.5,
+                2.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                29.5,
+                2.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                32.5,
+                2.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                35.5,
+                2.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                38.5,
+                2.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                41.5,
+                2.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                44.5,
+                2.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                23.5,
+                5.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                26.5,
+                5.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                29.5,
+                5.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                32.5,
+                5.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                35.5,
+                5.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                38.5,
+                5.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                41.5,
+                5.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                44.5,
+                5.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                23.5,
+                8.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                26.5,
+                8.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                29.5,
+                8.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                32.5,
+                8.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                35.5,
+                8.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                38.5,
+                8.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                41.5,
+                8.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                44.5,
+                8.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                23.5,
+                11.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                26.5,
+                11.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                29.5,
+                11.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                32.5,
+                11.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                35.5,
+                11.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                38.5,
+                11.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                41.5,
+                11.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                44.5,
+                11.5
+              ],
+              "radius": 0.8
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -4.0079746,
+            -2.5079746
+          ],
+          "fit": true,
+          "group": 31,
+          "auto": false,
+          "pre": false,
+          "name": "Textura de pontos"
+        }
+      ],
+      [
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                -0.74869156,
+                -48.254997
+              ],
+              "max": [
+                66.748695,
+                3.0079756
+              ],
+              "corner": {
+                "size": 3.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Add",
+          "span": null,
+          "fit": false,
+          "group": 0,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                1.2513084,
+                -46.254997
+              ],
+              "max": [
+                64.748695,
+                1.0079756
+              ],
+              "corner": {
+                "size": 1.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Cut",
+          "span": [
+            -3.0,
+            14.0
+          ],
+          "fit": false,
+          "group": 0,
+          "auto": true,
+          "pre": true
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                4.3513083,
+                -2.0920243
+              ],
+              "radius": 3.1
+            }
+          },
+          "op": "Join",
+          "span": [
+            -3.01,
+            13.0
+          ],
+          "fit": false,
+          "group": 25,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                4.3513083,
+                -2.0920243
+              ],
+              "radius": 1.2
+            }
+          },
+          "op": "Cut",
+          "span": [
+            5.0,
+            14.0
+          ],
+          "fit": false,
+          "group": 25,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                61.648697,
+                -2.0920243
+              ],
+              "radius": 3.1
+            }
+          },
+          "op": "Join",
+          "span": [
+            -3.01,
+            13.0
+          ],
+          "fit": false,
+          "group": 26,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                61.648697,
+                -2.0920243
+              ],
+              "radius": 1.2
+            }
+          },
+          "op": "Cut",
+          "span": [
+            5.0,
+            14.0
+          ],
+          "fit": false,
+          "group": 26,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                4.3513083,
+                -43.155
+              ],
+              "radius": 3.1
+            }
+          },
+          "op": "Join",
+          "span": [
+            -3.01,
+            13.0
+          ],
+          "fit": false,
+          "group": 27,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                4.3513083,
+                -43.155
+              ],
+              "radius": 1.2
+            }
+          },
+          "op": "Cut",
+          "span": [
+            5.0,
+            14.0
+          ],
+          "fit": false,
+          "group": 27,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                61.648697,
+                -43.155
+              ],
+              "radius": 3.1
+            }
+          },
+          "op": "Join",
+          "span": [
+            -3.01,
+            13.0
+          ],
+          "fit": false,
+          "group": 28,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                61.648697,
+                -43.155
+              ],
+              "radius": 1.2
+            }
+          },
+          "op": "Cut",
+          "span": [
+            5.0,
+            14.0
+          ],
+          "fit": false,
+          "group": 28,
+          "auto": true,
+          "pre": false
+        }
+      ],
+      [
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                -17.5,
+                0.29999995
+              ],
+              "max": [
+                -8.5,
+                3.7
+              ],
+              "corner": {
+                "size": 1.7,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Cut",
+          "span": [
+            60.748695,
+            67.748695
+          ],
+          "fit": true,
+          "group": 0,
+          "auto": false,
+          "pre": false,
+          "name": "Saída USB-C"
+        }
+      ]
+    ]
+  },
+  "molds": [
+    {
+      "comp": {
+        "name": "Heltec WiFi LoRa 32 V2",
+        "size": [
+          50.697384,
+          10.0,
+          26.015951
+        ],
+        "connectors": [],
+        "holes": [],
+        "stl_path": null,
+        "pins": [
+          {
+            "id": "connector35",
+            "name": "pin 36",
+            "x": 46.195232,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector34",
+            "name": "pin 35",
+            "x": 43.655582,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector33",
+            "name": "pin 34",
+            "x": 41.115932,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector32",
+            "name": "pin 33",
+            "x": 38.575577,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector31",
+            "name": "pin 32",
+            "x": 36.03628,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector30",
+            "name": "pin 31",
+            "x": 33.49663,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector29",
+            "name": "pin 30",
+            "x": 30.956276,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector28",
+            "name": "pin 29",
+            "x": 28.417334,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector27",
+            "name": "pin 28",
+            "x": 25.877682,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector26",
+            "name": "pin 27",
+            "x": 23.336271,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector25",
+            "name": "pin 26",
+            "x": 20.798033,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector24",
+            "name": "pin 25",
+            "x": 18.258383,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector23",
+            "name": "pin 24",
+            "x": 15.718027,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector22",
+            "name": "pin 23",
+            "x": 13.178025,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector21",
+            "name": "pin 22",
+            "x": 10.639082,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector20",
+            "name": "pin 21",
+            "x": 8.098726,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector19",
+            "name": "pin 20",
+            "x": 5.5597825,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector18",
+            "name": "GND",
+            "x": 3.020133,
+            "z": 24.476429,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector17",
+            "name": "GND",
+            "x": 3.020133,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector16",
+            "name": "pin 17",
+            "x": 5.5597825,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector15",
+            "name": "pin 16",
+            "x": 8.098726,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector14",
+            "name": "pin 15",
+            "x": 10.639082,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector13",
+            "name": "pin 14",
+            "x": 13.178025,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector12",
+            "name": "pin 13",
+            "x": 15.718027,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector11",
+            "name": "pin 12",
+            "x": 18.258383,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector10",
+            "name": "pin 11",
+            "x": 20.798033,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector9",
+            "name": "pin 10",
+            "x": 23.336271,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector8",
+            "name": "pin 9",
+            "x": 25.877682,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector7",
+            "name": "pin 8",
+            "x": 28.417334,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector6",
+            "name": "pin 7",
+            "x": 30.956276,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector5",
+            "name": "pin 6",
+            "x": 33.49663,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector4",
+            "name": "pin 5",
+            "x": 36.03628,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector3",
+            "name": "pin 4",
+            "x": 38.575577,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector2",
+            "name": "pin 3",
+            "x": 41.115932,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector1",
+            "name": "pin 2",
+            "x": 43.655582,
+            "z": 1.6174861,
+            "d": 1.1176009
+          },
+          {
+            "id": "connector0",
+            "name": "pin 1",
+            "x": 46.195232,
+            "z": 1.6174861,
+            "d": 1.1176009
+          }
+        ],
+        "buses": [
+          [
+            "connector17",
+            "connector18"
+          ],
+          [
+            "connector15",
+            "connector16"
+          ],
+          [
+            "connector20",
+            "connector21"
+          ]
+        ],
+        "source": "Heltec_WiFi_LoRa_32_V2",
+        "height_guessed": true,
+        "port": false,
+        "port_kind": "Generic"
+      },
+      "pos": [
+        7.651308,
+        0.0,
+        0.9920244
+      ],
+      "rot": 0,
+      "visible": true,
+      "in_box": true,
+      "instance": "",
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "comp": {
+        "name": "TOUCH",
+        "size": [
+          16.509998,
+          10.0,
+          16.509998
+        ],
+        "connectors": [],
+        "holes": [],
+        "stl_path": null,
+        "pins": [
+          {
+            "id": "connector0",
+            "name": "T1",
+            "x": 1.9049997,
+            "z": 8.254999,
+            "d": 0.85399985
+          },
+          {
+            "id": "connector1",
+            "name": "T2",
+            "x": 8.254999,
+            "z": 8.254999,
+            "d": 0.85399985
+          }
+        ],
+        "buses": [],
+        "source": "SparkFun-Sensors-TOUCH-",
+        "height_guessed": true,
+        "port": false,
+        "port_kind": "SensorSlot"
+      },
+      "pos": [
+        41.745003,
+        0.0,
+        27.745
+      ],
+      "rot": 0,
+      "visible": true,
+      "in_box": true,
+      "instance": "",
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  ],
+  "objects": [],
+  "box_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "export_scope": "Box",
+  "profile": {
+    "printer": "A1",
+    "nozzle": 0.4,
+    "material": "Pla",
+    "clearance": 0.1,
+    "shrink_pct": 0.2,
+    "min_wall": 1.26,
+    "volume": [
+      256.0,
+      256.0,
+      256.0
+    ],
+    "apply_on_export": true
+  },
+  "enc": {
+    "wall": 3.0,
+    "floor": 3.0,
+    "lid": 3.0,
+    "gap": 2.0,
+    "gap_top": 3.0,
+    "standoff_h": 3.0,
+    "corner_r": 10.0,
+    "lip_h": 3.0,
+    "lip_w": 1.2,
+    "fit": 0.2,
+    "corner_posts": true,
+    "screw_d": 3.0,
+    "screw_mode": "SelfTap",
+    "post_wall": 1.6,
+    "pilot_depth": 8.0,
+    "standoffs": true,
+    "cutouts": true,
+    "cutout_margin": 0.2,
+    "snap": "None",
+    "snap_per_side": 1,
+    "snap_w": 8.0,
+    "snap_prot": 0.5,
+    "edge_r": 5.5,
+    "edge_chamfer": false,
+    "lid_screws": [],
+    "ears": {
+      "layout": "None",
+      "len": 10.0,
+      "width": 12.0,
+      "thick": 3.0,
+      "hole": 4.2
+    },
+    "braces": {
+      "on": false,
+      "size": 8.0,
+      "height": 10.0
+    },
+    "hinge": {
+      "on": false,
+      "pin_d": 3.0,
+      "gap": 0.4,
+      "width": 40.0
+    }
+  },
+  "other_sk": {
+    "views": [
+      [
+        {
+          "geom": {
+            "Poly": {
+              "pts": [
+                [
+                  -0.74869156,
+                  13.0
+                ],
+                [
+                  66.748695,
+                  13.0
+                ],
+                [
+                  66.748695,
+                  15.0
+                ],
+                [
+                  -0.74869156,
+                  15.0
+                ]
+              ],
+              "corners": [
+                {
+                  "size": 0.0,
+                  "chamfer": false
+                },
+                {
+                  "size": 0.0,
+                  "chamfer": false
+                },
+                {
+                  "size": 0.0,
+                  "chamfer": false
+                },
+                {
+                  "size": 0.0,
+                  "chamfer": false
+                }
+              ]
+            }
+          },
+          "op": "Add",
+          "span": null,
+          "fit": false,
+          "group": 0,
+          "auto": true,
+          "pre": false
+        }
+      ],
+      [
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                -0.74869156,
+                -48.254997
+              ],
+              "max": [
+                66.748695,
+                3.0079756
+              ],
+              "corner": {
+                "size": 3.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Add",
+          "span": null,
+          "fit": false,
+          "group": 0,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                1.4513085,
+                -46.054996
+              ],
+              "max": [
+                64.5487,
+                0.8079756
+              ],
+              "corner": {
+                "size": 0.8,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Join",
+          "span": [
+            10.0,
+            13.01
+          ],
+          "fit": false,
+          "group": 0,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                2.6513085,
+                -44.854996
+              ],
+              "max": [
+                63.348698,
+                -0.39202446
+              ],
+              "corner": {
+                "size": 0.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Cut",
+          "span": [
+            9.0,
+            13.0
+          ],
+          "fit": false,
+          "group": 0,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                4.3513083,
+                -2.0920243
+              ],
+              "radius": 3.5
+            }
+          },
+          "op": "Cut",
+          "span": [
+            9.0,
+            13.0
+          ],
+          "fit": false,
+          "group": 15,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                4.3513083,
+                -2.0920243
+              ],
+              "radius": 1.7
+            }
+          },
+          "op": "Cut",
+          "span": [
+            12.5,
+            16.0
+          ],
+          "fit": false,
+          "group": 15,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                61.648697,
+                -2.0920243
+              ],
+              "radius": 3.5
+            }
+          },
+          "op": "Cut",
+          "span": [
+            9.0,
+            13.0
+          ],
+          "fit": false,
+          "group": 16,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                61.648697,
+                -2.0920243
+              ],
+              "radius": 1.7
+            }
+          },
+          "op": "Cut",
+          "span": [
+            12.5,
+            16.0
+          ],
+          "fit": false,
+          "group": 16,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                4.3513083,
+                -43.155
+              ],
+              "radius": 3.5
+            }
+          },
+          "op": "Cut",
+          "span": [
+            9.0,
+            13.0
+          ],
+          "fit": false,
+          "group": 17,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                4.3513083,
+                -43.155
+              ],
+              "radius": 1.7
+            }
+          },
+          "op": "Cut",
+          "span": [
+            12.5,
+            16.0
+          ],
+          "fit": false,
+          "group": 17,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                61.648697,
+                -43.155
+              ],
+              "radius": 3.5
+            }
+          },
+          "op": "Cut",
+          "span": [
+            9.0,
+            13.0
+          ],
+          "fit": false,
+          "group": 18,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Circle": {
+              "center": [
+                61.648697,
+                -43.155
+              ],
+              "radius": 1.7
+            }
+          },
+          "op": "Cut",
+          "span": [
+            12.5,
+            16.0
+          ],
+          "fit": false,
+          "group": 18,
+          "auto": true,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                2.0,
+                -38.0
+              ],
+              "max": [
+                62.0,
+                -8.0
+              ],
+              "corner": {
+                "size": 0.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Cut",
+          "span": [
+            10.998863,
+            15.998863
+          ],
+          "fit": true,
+          "group": 0,
+          "auto": false,
+          "pre": false,
+          "name": "Caixa"
+        }
+      ],
+      []
+    ]
+  },
+  "guides": {
+    "views": [
+      [],
+      [],
+      []
+    ]
+  },
+  "enc_part": "Base",
+  "flip_print": false,
+  "print_face": "Auto",
+  "nets": [],
+  "material": {
+    "color": [
+      125,
+      170,
+      235
+    ],
+    "pattern": "Smooth",
+    "scale": 0.6,
+    "strength": 0.35
+  }
+}

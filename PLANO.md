@@ -199,7 +199,7 @@ Delaunay com restrições (crate `spade`); tolerância configurável no painel.
 - **F2 – Geometria** (feito; validado em 29.163 pares aresta/curva 2D de arquivos reais, 99,97% coerentes): avaliar curvas e superfícies (reta, círculo, elipse,
   hipérbole, parábola, B-spline racional, recortada, deslocada; plano, cilindro,
   cone, esfera, toro, extrusão, revolução, B-spline, recortada).
-- **F3 – Malha**: discretizar arestas, ordenar os laços de cada face, triangular
+- **F3 – Malha** (feito; 221 de 229 malhas dos arquivos reais fecham, volumes a 0,02% a 2% do FreeCAD, 1 a 200 ms por objeto): discretizar arestas, ordenar os laços de cada face, triangular
   com restrições, soldar vértices e orientar para fora; verificar volume.
 - **F4 – Integração**: importar `.FCStd` (seletor e arrastar), um objeto por
   forma visível, tolerância no painel, salvar no projeto.
