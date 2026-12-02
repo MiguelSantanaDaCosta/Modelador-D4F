@@ -9,11 +9,11 @@ impl App {
             return false;
         };
         self.push_undo();
-        self.objects[i].ops.push(op);
-        match self.objects[i].rebuild() {
+        self.obj.list[i].ops.push(op);
+        match self.obj.list[i].rebuild() {
             Ok(()) => true,
             Err(e) => {
-                self.objects[i].ops.pop();
+                self.obj.list[i].ops.pop();
                 self.undo.pop();
                 self.status = format!("Não foi possível editar: {e}");
                 false
@@ -26,11 +26,11 @@ impl App {
         let Some(i) = self.object_index(id) else {
             return;
         };
-        let m = self.objects[i].matrix();
+        let m = self.obj.list[i].matrix();
         let inv = m.inverse();
         let origin = inv.transform_point3(p);
         let normal = m.transpose().transform_vector3(n).normalize_or_zero();
-        let s = self.objects[i].scale;
+        let s = self.obj.list[i].scale;
         let k = 3.0 / (s.x.abs() + s.y.abs() + s.z.abs()).max(1e-3);
         let kind = self.cut_spec.kind;
         let op = crate::objedit::ObjOp::Hole {
@@ -39,7 +39,7 @@ impl App {
             origin,
             normal,
             k,
-            depth: self.obj_cut_depth,
+            depth: self.obj.cut_depth,
             shift: Vec2::ZERO,
         };
         if self.push_object_op(id, op) {
@@ -62,7 +62,7 @@ impl App {
         nw[axis] = if remove_positive { 1.0 } else { -1.0 };
         let mut pw = Vec3::ZERO;
         pw[axis] = at;
-        let m = self.objects[i].matrix();
+        let m = self.obj.list[i].matrix();
         let inv = m.inverse();
         let op = crate::objedit::ObjOp::Plane {
             name: format!(
@@ -83,15 +83,15 @@ impl App {
         use crate::objedit::ObjOp;
         ui.separator();
         ui.label(
-            egui::RichText::new(format!("Operações ({})", self.objects[i].ops.len())).strong(),
+            egui::RichText::new(format!("Operações ({})", self.obj.list[i].ops.len())).strong(),
         );
-        if self.objects[i].ops.is_empty() {
+        if self.obj.list[i].ops.is_empty() {
             ui.small("Use a ferramenta Corte 3D na face do objeto ou corte por plano abaixo.");
         }
         let mut changed = false;
         let (mut swap, mut remove) = (None, None);
-        let n = self.objects[i].ops.len();
-        for (k, op) in self.objects[i].ops.iter_mut().enumerate() {
+        let n = self.obj.list[i].ops.len();
+        for (k, op) in self.obj.list[i].ops.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 ui.label(format!("{}. {}", k + 1, op.name()));
                 if ui.small_button("▲").on_hover_text("Subir").clicked() && k > 0 {
@@ -126,44 +126,46 @@ impl App {
             }
         }
         if let Some((a, b)) = swap {
-            self.objects[i].ops.swap(a, b);
+            self.obj.list[i].ops.swap(a, b);
             changed = true;
         }
         if let Some(k) = remove {
-            self.objects[i].ops.remove(k);
+            self.obj.list[i].ops.remove(k);
             changed = true;
         }
         if changed {
-            if let Err(e) = self.objects[i].rebuild() {
+            if let Err(e) = self.obj.list[i].rebuild() {
                 self.status = format!("Operação inválida: {e}");
             }
         }
         ui.separator();
         ui.label("Cortar por plano");
-        let (lo, hi) = self.objects[i].bounds().unwrap_or((Vec3::ZERO, Vec3::ZERO));
+        let (lo, hi) = self.obj.list[i]
+            .bounds()
+            .unwrap_or((Vec3::ZERO, Vec3::ZERO));
         ui.horizontal(|ui| {
             for (a, nome) in ["X", "Y", "Z"].iter().enumerate() {
-                ui.selectable_value(&mut self.obj_plane_axis, a, *nome);
+                ui.selectable_value(&mut self.obj.plane_axis, a, *nome);
             }
             ui.add(
-                egui::DragValue::new(&mut self.obj_plane_at)
+                egui::DragValue::new(&mut self.obj.plane_at)
                     .speed(0.2)
                     .suffix(" mm"),
             );
-            ui.checkbox(&mut self.obj_plane_flip, "manter o lado menor");
+            ui.checkbox(&mut self.obj.plane_flip, "manter o lado menor");
         });
         ui.small(format!(
             "Objeto vai de {:.1} a {:.1} mm neste eixo.",
-            lo[self.obj_plane_axis], hi[self.obj_plane_axis]
+            lo[self.obj.plane_axis], hi[self.obj.plane_axis]
         ));
         if ui.button("Cortar").clicked() {
-            let id = self.objects[i].id;
+            let id = self.obj.list[i].id;
             // "manter o lado menor" remove o lado maior (acima do plano)
             self.plane_cut_object(
                 id,
-                self.obj_plane_axis,
-                self.obj_plane_at,
-                self.obj_plane_flip,
+                self.obj.plane_axis,
+                self.obj.plane_at,
+                self.obj.plane_flip,
             );
         }
     }

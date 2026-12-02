@@ -32,7 +32,7 @@ impl App {
         };
         // `wray` está no mundo (objetos); `ray` no referencial da caixa, que pode
         // estar deslocada (esboços, componentes e o sólido da caixa).
-        let off = self.box_offset;
+        let off = self.obj.box_offset;
         let in_box = |r: Ray| Ray {
             origin: r.origin - off,
             dir: r.dir,
@@ -173,7 +173,7 @@ impl App {
             let prefer_mold = matches!(self.tab, Tab::Molds | Tab::Fritz) || group_hit.is_none();
             let obj_hit = self.pick_object(&wstart);
             // com "Arrastar a caixa", pegar o sólido da caixa (mais perto que um objeto) a move
-            let box_hit = if self.move_box && resp.drag_started() {
+            let box_hit = if self.obj.move_box && resp.drag_started() {
                 self.solid
                     .as_ref()
                     .and_then(|s| start_ray.solid(s))
@@ -235,7 +235,7 @@ impl App {
                 }
             }
         }
-        if let Some(d) = &self.drag_obj {
+        if let Some(d) = &self.obj.drag {
             let start = d.start;
             if resp.dragged_by(PointerButton::Primary) {
                 if let Some(p) = wray.plane(1, start.y) {
@@ -244,7 +244,7 @@ impl App {
                 }
             }
             if resp.drag_stopped() {
-                self.drag_obj = None;
+                self.obj.drag = None;
             }
         }
         let mut edited = false;
@@ -264,7 +264,7 @@ impl App {
                     Drag3D::Box { original, start } => {
                         if let Some(p) = wray.plane(1, start.y) {
                             let delta = self.snap_pt(Vec2::new(p.x - start.x, p.z - start.z));
-                            self.box_offset = *original + Vec3::new(delta.x, 0.0, delta.y);
+                            self.obj.box_offset = *original + Vec3::new(delta.x, 0.0, delta.y);
                         }
                     }
                     Drag3D::Group {

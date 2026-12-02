@@ -97,7 +97,7 @@ impl App {
                     ui.selectable_value(&mut self.export_scope, sc, sc.label());
                 }
             });
-        if self.export_scope != ExportScope::Box && self.objects.is_empty() {
+        if self.export_scope != ExportScope::Box && self.obj.list.is_empty() {
             ui.weak("Importe objetos na aba Objetos 3D para usar este modo.");
         }
         ui.label("Face na mesa");

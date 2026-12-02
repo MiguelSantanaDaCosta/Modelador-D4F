@@ -5,22 +5,22 @@ use super::*;
 impl App {
     /// Linha da árvore de recursos com os objetos importados.
     pub(crate) fn tree_objects(&mut self, ui: &mut egui::Ui) {
-        if self.objects.is_empty() {
+        if self.obj.list.is_empty() {
             return;
         }
         let ctrl = ui.input(|i| i.modifiers.command);
-        let title = format!("Objetos 3D ({})", self.objects.len());
+        let title = format!("Objetos 3D ({})", self.obj.list.len());
         egui::CollapsingHeader::new(egui::RichText::new(title).strong())
             .id_salt("tree_objects")
             .default_open(true)
             .show(ui, |ui| {
                 let mut pick = None;
-                for o in self.objects.iter_mut() {
+                for o in self.obj.list.iter_mut() {
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut o.visible, "")
                             .on_hover_text("Mostrar ou ocultar");
                         if ui
-                            .selectable_label(self.sel_objects.contains(&o.id), &o.name)
+                            .selectable_label(self.obj.selected.contains(&o.id), &o.name)
                             .on_hover_text("Clique para selecionar; Ctrl+clique soma à seleção")
                             .clicked()
                         {
@@ -39,33 +39,33 @@ impl App {
     pub(crate) fn tab_objects(&mut self, ui: &mut egui::Ui) {
         ui.label("Importar modelo 3D (STL ou OBJ)");
         ui.horizontal(|ui| {
-            ui.text_edit_singleline(&mut self.obj_path);
+            ui.text_edit_singleline(&mut self.obj.path);
             if ui.button("Importar").clicked() {
-                let p = self.obj_path.clone();
+                let p = self.obj.path.clone();
                 self.import_model(&p);
             }
         });
         ui.small("Ou arraste um arquivo .stl/.obj para a janela. Cada arquivo vira um objeto.");
         ui.separator();
-        if self.objects.is_empty() {
+        if self.obj.list.is_empty() {
             ui.label("Nenhum objeto importado ainda.");
             return;
         }
         ui.horizontal(|ui| {
             ui.label(format!(
                 "{} de {} selecionado(s)",
-                self.sel_objects.len(),
-                self.objects.len()
+                self.obj.selected.len(),
+                self.obj.list.len()
             ));
             if ui.small_button("Todos").clicked() {
                 self.select_all_objects();
             }
             if ui.small_button("Nenhum").clicked() {
-                self.sel_objects.clear();
+                self.obj.selected.clear();
             }
         });
         ui.small("Clique no 3D ou na árvore; Ctrl+clique soma ou remove da seleção.");
-        match self.sel_objects.len() {
+        match self.obj.selected.len() {
             0 => {}
             1 => self.object_props(ui),
             _ => self.group_props(ui),
@@ -75,15 +75,18 @@ impl App {
 
     pub(super) fn object_props(&mut self, ui: &mut egui::Ui) {
         let Some(i) = self
-            .sel_objects
+            .obj
+            .selected
             .first()
             .and_then(|id| self.object_index(*id))
         else {
             return;
         };
         ui.separator();
-        ui.text_edit_singleline(&mut self.objects[i].name);
-        let (lo, hi) = self.objects[i].bounds().unwrap_or((Vec3::ZERO, Vec3::ZERO));
+        ui.text_edit_singleline(&mut self.obj.list[i].name);
+        let (lo, hi) = self.obj.list[i]
+            .bounds()
+            .unwrap_or((Vec3::ZERO, Vec3::ZERO));
         let d = hi - lo;
         ui.small(format!(
             "{:.1} × {:.1} × {:.1} mm (L × P × A)",
@@ -94,21 +97,21 @@ impl App {
         };
         ui.label("Posição (mm)");
         ui.horizontal(|ui| {
-            let o = &mut self.objects[i];
+            let o = &mut self.obj.list[i];
             dv(ui, &mut o.pos.x, "X ", 0.2);
             dv(ui, &mut o.pos.y, "Y ", 0.2);
             dv(ui, &mut o.pos.z, "Z ", 0.2);
         });
         ui.label("Rotação (graus)");
         ui.horizontal(|ui| {
-            let o = &mut self.objects[i];
+            let o = &mut self.obj.list[i];
             dv(ui, &mut o.rot.x, "X ", 1.0);
             dv(ui, &mut o.rot.y, "Y ", 1.0);
             dv(ui, &mut o.rot.z, "Z ", 1.0);
         });
         ui.label("Escala");
         ui.horizontal(|ui| {
-            let o = &mut self.objects[i];
+            let o = &mut self.obj.list[i];
             let mut u = o.scale.x;
             if ui
                 .add(
@@ -124,7 +127,7 @@ impl App {
             }
         });
         ui.horizontal(|ui| {
-            let o = &mut self.objects[i];
+            let o = &mut self.obj.list[i];
             dv(ui, &mut o.scale.x, "X ", 0.01);
             dv(ui, &mut o.scale.y, "Y ", 0.01);
             dv(ui, &mut o.scale.z, "Z ", 0.01);
@@ -145,35 +148,35 @@ impl App {
         ui.label("Mover o conjunto (mm)");
         ui.horizontal(|ui| {
             ui.add(
-                egui::DragValue::new(&mut self.obj_move.x)
+                egui::DragValue::new(&mut self.obj.move_by.x)
                     .speed(0.5)
                     .prefix("X "),
             );
             ui.add(
-                egui::DragValue::new(&mut self.obj_move.y)
+                egui::DragValue::new(&mut self.obj.move_by.y)
                     .speed(0.5)
                     .prefix("Y "),
             );
             ui.add(
-                egui::DragValue::new(&mut self.obj_move.z)
+                egui::DragValue::new(&mut self.obj.move_by.z)
                     .speed(0.5)
                     .prefix("Z "),
             );
         });
         if ui.button("Mover").clicked() {
             self.push_undo();
-            let d = self.obj_move;
+            let d = self.obj.move_by;
             self.move_objects(d);
         }
         ui.label("Escalar o conjunto");
         ui.horizontal(|ui| {
             ui.add(
-                egui::DragValue::new(&mut self.obj_scale_pct)
+                egui::DragValue::new(&mut self.obj.scale_pct)
                     .range(1.0..=1000.0)
                     .suffix(" %"),
             );
             if ui.button("Aplicar").clicked() {
-                self.scale_objects(self.obj_scale_pct / 100.0);
+                self.scale_objects(self.obj.scale_pct / 100.0);
             }
         });
         self.object_actions(ui);

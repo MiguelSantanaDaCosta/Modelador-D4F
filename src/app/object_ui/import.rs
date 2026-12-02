@@ -14,11 +14,12 @@ impl App {
                     .unwrap_or("Objeto")
                     .to_string();
                 self.push_undo();
-                self.next_object_id += 1;
-                let mut o = Object3D::new(self.next_object_id, &name, &path, mesh);
+                self.obj.next_id += 1;
+                let mut o = Object3D::new(self.obj.next_id, &name, &path, mesh);
                 // novos objetos entram ao lado dos existentes (sem se sobrepor)
                 if let Some(hi) = self
-                    .objects
+                    .obj
+                    .list
                     .iter()
                     .filter_map(|o| o.bounds())
                     .map(|b| b.1.x)
@@ -31,8 +32,8 @@ impl App {
                 let size = hi - lo;
                 let tris = o.mesh.as_ref().map_or(0, |m| m.tris.len());
                 let id = o.id;
-                self.objects.push(o);
-                self.sel_objects = vec![id];
+                self.obj.list.push(o);
+                self.obj.selected = vec![id];
                 self.selected = None;
                 self.sel_mold = None;
                 self.sel_guide = None;
@@ -50,7 +51,7 @@ impl App {
     /// que já estavam na memória (mesmo id e origem) e relê as outras do disco.
     pub(crate) fn attach_meshes(&mut self, old: &[Object3D]) {
         let mut falhas = vec![];
-        for o in &mut self.objects {
+        for o in &mut self.obj.list {
             if o.mesh.is_some() {
                 continue;
             }
@@ -82,10 +83,8 @@ impl App {
         if !falhas.is_empty() {
             self.status = format!("Objeto(s) com problema: {}", falhas.join("; "));
         }
-        let ids: Vec<u32> = self.objects.iter().map(|o| o.id).collect();
-        self.sel_objects.retain(|i| ids.contains(i));
-        self.next_object_id = self
-            .next_object_id
-            .max(ids.iter().copied().max().unwrap_or(0));
+        let ids: Vec<u32> = self.obj.list.iter().map(|o| o.id).collect();
+        self.obj.selected.retain(|i| ids.contains(i));
+        self.obj.next_id = self.obj.next_id.max(ids.iter().copied().max().unwrap_or(0));
     }
 }

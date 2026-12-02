@@ -6,7 +6,10 @@ mod edit;
 mod import;
 mod panel;
 mod selection;
+mod state;
 mod transform;
+
+pub(crate) use state::ObjectsState;
 
 use super::interaction::Drag3D;
 use super::*;

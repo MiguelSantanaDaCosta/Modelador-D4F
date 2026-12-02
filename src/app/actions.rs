@@ -73,11 +73,12 @@ impl App {
     /// Objetos que invadem a caixa mas estão em modo Manter (as peças se
     /// interpenetrariam na impressão): nome e volume.
     pub(crate) fn keep_overlaps(&self) -> Vec<String> {
-        self.objects
+        self.obj
+            .list
             .iter()
             .filter(|o| o.visible && o.box_mode == crate::combine::BoxMode::Keep)
             .filter_map(|o| {
-                let ov = self.combined.overlaps.get(&o.id)?;
+                let ov = self.obj.combined.overlaps.get(&o.id)?;
                 Some(format!("{} ({:.0} mm³)", o.name, ov.volume))
             })
             .collect()

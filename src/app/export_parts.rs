@@ -31,10 +31,11 @@ impl App {
         let box_color = self.material.color;
         let no_box = || "Nada para exportar: desenhe uma forma 'Base'.".to_string();
         let objects = |only_selected: bool| -> Vec<(u32, BoxMode, Solid, String)> {
-            self.objects
+            self.obj
+                .list
                 .iter()
                 .filter(|o| o.visible)
-                .filter(|o| !only_selected || self.sel_objects.contains(&o.id))
+                .filter(|o| !only_selected || self.obj.selected.contains(&o.id))
                 .filter_map(|o| Some((o.id, o.box_mode, o.to_solid()?, o.name.clone())))
                 .collect()
         };
@@ -57,7 +58,7 @@ impl App {
                     .iter()
                     .map(|(id, m, s, _)| (*id, *m, s.clone_solid()))
                     .collect();
-                let c = combine::combine(&base, self.box_offset, &list);
+                let c = combine::combine(&base, self.obj.box_offset, &list);
                 let mut v = vec![];
                 let box_solid = match c.box_shown {
                     Some(s) => s,
@@ -84,7 +85,7 @@ impl App {
                 v
             }
             ExportScope::Objects => {
-                let sel = !self.sel_objects.is_empty();
+                let sel = !self.obj.selected.is_empty();
                 objects(sel)
                     .into_iter()
                     .enumerate()
@@ -119,12 +120,12 @@ impl App {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         (
             self.solid_version,
-            self.combined_key,
+            self.obj.combined_key,
             self.export_scope as u8,
         )
             .hash(&mut h);
         if self.export_scope == ExportScope::Objects {
-            self.sel_objects.hash(&mut h);
+            self.obj.selected.hash(&mut h);
         }
         h.finish() | 1
     }

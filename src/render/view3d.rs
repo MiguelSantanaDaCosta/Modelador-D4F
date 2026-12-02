@@ -46,7 +46,7 @@ impl App {
         let proj =
             glam::camera::rh::proj::opengl::perspective(45f32.to_radians(), aspect, 1.0, 20000.0);
         let vp: Mat4 = proj * view;
-        let off = self.box_offset;
+        let off = self.obj.box_offset;
         let project = |p: Vec3| -> Option<Pos2> {
             let c = vp * glam::Vec4::new(p.x, p.y, p.z, 1.0);
             if c.w <= 1.0 {
@@ -119,13 +119,13 @@ impl App {
             self.assembly_key,
             self.explosion.to_bits(),
             self.show_nets,
-            self.object_key(),
-            self.combined_key,
+            self.obj.visual_hash(),
+            self.obj.combined_key,
         )
             .hash(&mut h);
         (
-            self.combined_stale,
-            self.box_offset.to_array().map(f32::to_bits),
+            self.obj.combined_stale,
+            self.obj.box_offset.to_array().map(f32::to_bits),
         )
             .hash(&mut h);
         serde_json::to_string(&self.material)

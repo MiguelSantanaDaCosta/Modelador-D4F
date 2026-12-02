@@ -77,7 +77,7 @@ impl App {
             }
             ui.horizontal(|ui| {
                 ui.add(
-                    egui::DragValue::new(&mut self.obj_cut_depth)
+                    egui::DragValue::new(&mut self.obj.cut_depth)
                         .speed(0.1)
                         .range(0.0..=5000.0)
                         .prefix("Prof. em objetos ")

@@ -7,8 +7,8 @@ impl App {
         Project {
             sk: self.sk.clone(),
             molds: self.molds.clone(),
-            objects: self.objects.clone(),
-            box_offset: self.box_offset,
+            objects: self.obj.list.clone(),
+            box_offset: self.obj.box_offset,
             export_scope: self.export_scope,
             profile: self.profile.clone(),
             enc: self.enc.clone(),
@@ -35,11 +35,11 @@ impl App {
         self.other_sk = p.other_sk;
         self.guides = p.guides;
         self.molds = p.molds;
-        self.box_offset = p.box_offset;
+        self.obj.box_offset = p.box_offset;
         self.export_scope = p.export_scope;
-        let old = std::mem::replace(&mut self.objects, p.objects);
+        let old = std::mem::replace(&mut self.obj.list, p.objects);
         self.attach_meshes(&old);
-        self.drag_obj = None;
+        self.obj.drag = None;
         self.nets = p.nets;
         self.material = p.material;
         self.profile = p.profile;

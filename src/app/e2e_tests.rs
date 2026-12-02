@@ -2254,37 +2254,37 @@ fn importa_seleciona_e_transforma_objetos_em_grupo() {
     a.fz_rx = None;
     a.import_model(&cubo_obj(&dir, "a.obj", 10.0));
     a.import_model(&cubo_obj(&dir, "b.obj", 20.0));
-    assert_eq!(a.objects.len(), 2);
+    assert_eq!(a.obj.list.len(), 2);
     // o segundo entra ao lado do primeiro, sem sobrepor
-    let (_, h0) = a.objects[0].bounds().unwrap();
-    let (l1, _) = a.objects[1].bounds().unwrap();
+    let (_, h0) = a.obj.list[0].bounds().unwrap();
+    let (l1, _) = a.obj.list[1].bounds().unwrap();
     assert!(l1.x >= h0.x + 9.9, "{l1:?} {h0:?}");
     // o último importado fica selecionado; Todos seleciona os dois
-    assert_eq!(a.sel_objects, vec![a.objects[1].id]);
+    assert_eq!(a.obj.selected, vec![a.obj.list[1].id]);
     a.select_all_objects();
-    assert_eq!(a.sel_objects.len(), 2);
+    assert_eq!(a.obj.selected.len(), 2);
     // escalar o conjunto por 2
-    let antes = a.objects[0].pos.distance(a.objects[1].pos);
+    let antes = a.obj.list[0].pos.distance(a.obj.list[1].pos);
     a.scale_objects(2.0);
-    assert!((a.objects[0].pos.distance(a.objects[1].pos) - 2.0 * antes).abs() < 1e-3);
+    assert!((a.obj.list[0].pos.distance(a.obj.list[1].pos) - 2.0 * antes).abs() < 1e-3);
     // desfazer volta à escala original
     a.do_undo();
-    assert!((a.objects[0].scale - Vec3::ONE).length() < 1e-5);
+    assert!((a.obj.list[0].scale - Vec3::ONE).length() < 1e-5);
     assert!(
-        a.objects.iter().all(|o| o.mesh.is_some()),
+        a.obj.list.iter().all(|o| o.mesh.is_some()),
         "malhas reanexadas"
     );
     // selecionar só um e apoiar no plano
-    a.select_object(a.objects[0].id, false);
-    a.objects[0].pos.y = 8.0;
+    a.select_object(a.obj.list[0].id, false);
+    a.obj.list[0].pos.y = 8.0;
     a.drop_objects_to_floor();
-    assert!(a.objects[0].bounds().unwrap().0.y.abs() < 1e-4);
+    assert!(a.obj.list[0].bounds().unwrap().0.y.abs() < 1e-4);
     // Ctrl alterna na seleção
-    let id1 = a.objects[1].id;
+    let id1 = a.obj.list[1].id;
     a.select_object(id1, true);
-    assert_eq!(a.sel_objects.len(), 2);
+    assert_eq!(a.obj.selected.len(), 2);
     a.select_object(id1, true);
-    assert_eq!(a.sel_objects.len(), 1);
+    assert_eq!(a.obj.selected.len(), 1);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -2295,14 +2295,14 @@ fn objetos_duplicam_excluem_e_voltam_com_desfazer() {
     a.fz_rx = None;
     a.import_model(&cubo_obj(&dir, "c.obj", 10.0));
     a.duplicate_selected();
-    assert_eq!(a.objects.len(), 2);
-    assert_ne!(a.objects[0].id, a.objects[1].id);
-    assert_eq!(a.sel_objects, vec![a.objects[1].id]);
+    assert_eq!(a.obj.list.len(), 2);
+    assert_ne!(a.obj.list[0].id, a.obj.list[1].id);
+    assert_eq!(a.obj.selected, vec![a.obj.list[1].id]);
     a.delete_selected();
-    assert_eq!(a.objects.len(), 1);
+    assert_eq!(a.obj.list.len(), 1);
     a.do_undo();
-    assert_eq!(a.objects.len(), 2);
-    assert!(a.objects.iter().all(|o| o.mesh.is_some()));
+    assert_eq!(a.obj.list.len(), 2);
+    assert!(a.obj.list.iter().all(|o| o.mesh.is_some()));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -2312,18 +2312,18 @@ fn objetos_vao_para_o_projeto_e_recarregam_a_malha() {
     let mut a = App::new();
     a.fz_rx = None;
     a.import_model(&cubo_obj(&dir, "d.obj", 10.0));
-    a.objects[0].pos = Vec3::new(5.0, 1.0, 2.0);
-    a.objects[0].rot = Vec3::new(0.0, 30.0, 0.0);
+    a.obj.list[0].pos = Vec3::new(5.0, 1.0, 2.0);
+    a.obj.list[0].rot = Vec3::new(0.0, 30.0, 0.0);
     let json = serde_json::to_string(&a.project()).unwrap();
     let mut b = App::new();
     b.fz_rx = None;
     b.restore_project(serde_json::from_str(&json).unwrap());
-    assert_eq!(b.objects.len(), 1);
-    assert!(b.objects[0].mesh.is_some(), "relida do arquivo de origem");
-    assert!((b.objects[0].pos - Vec3::new(5.0, 1.0, 2.0)).length() < 1e-5);
-    assert!((b.objects[0].rot.y - 30.0).abs() < 1e-3);
+    assert_eq!(b.obj.list.len(), 1);
+    assert!(b.obj.list[0].mesh.is_some(), "relida do arquivo de origem");
+    assert!((b.obj.list[0].pos - Vec3::new(5.0, 1.0, 2.0)).length() < 1e-5);
+    assert!((b.obj.list[0].rot.y - 30.0).abs() < 1e-3);
     // arquivo sumiu: o projeto abre e avisa
-    std::fs::remove_file(&a.objects[0].source).unwrap();
+    std::fs::remove_file(&a.obj.list[0].source).unwrap();
     let mut c = App::new();
     c.fz_rx = None;
     c.restore_project(serde_json::from_str(&json).unwrap());
@@ -2341,9 +2341,13 @@ fn objetos_aparecem_na_arvore_no_3d_e_nas_vistas() {
         a.ghosts(false).iter().any(|g| g.alpha > 0.8),
         "objeto no 3D"
     );
-    let k0 = a.object_key();
-    a.objects[0].pos.x += 1.0;
-    assert_ne!(a.object_key(), k0, "mexer no objeto invalida o quadro 3D");
+    let k0 = a.obj.visual_hash();
+    a.obj.list[0].pos.x += 1.0;
+    assert_ne!(
+        a.obj.visual_hash(),
+        k0,
+        "mexer no objeto invalida o quadro 3D"
+    );
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     let (t, _) = frame_at(&ctx, &mut a, 0.1, vec![]);
@@ -2357,7 +2361,7 @@ fn texts_in_has(t: &[String], s: &str) -> bool {
 }
 
 fn volume_do_objeto(a: &App, i: usize) -> f32 {
-    a.objects[i].to_solid().unwrap().volume().abs()
+    a.obj.list[i].to_solid().unwrap().volume().abs()
 }
 
 #[test]
@@ -2367,7 +2371,7 @@ fn clicar_no_objeto_com_o_corte_3d_fura_o_objeto() {
     a.fz_rx = None;
     a.import_model(&cubo_obj(&dir, "f.obj", 20.0));
     a.dirty = false;
-    let (lo, hi) = a.objects[0].bounds().unwrap();
+    let (lo, hi) = a.obj.list[0].bounds().unwrap();
     a.target = (lo + hi) / 2.0;
     a.dist = 80.0;
     a.layout.focus = Some(Pane::Iso);
@@ -2376,7 +2380,7 @@ fn clicar_no_objeto_com_o_corte_3d_fura_o_objeto() {
     a.pitch = 0.0;
     a.set_tool(Tool::Cut3d);
     a.cut_spec.diameter = 4.0;
-    a.obj_cut_depth = 0.0;
+    a.obj.cut_depth = 0.0;
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     let center = a.layout_area.center();
@@ -2386,19 +2390,19 @@ fn clicar_no_objeto_com_o_corte_3d_fura_o_objeto() {
     let antes = volume_do_objeto(&a, 0);
     frame(&ctx, &mut a, vec![press(center, true)]);
     frame(&ctx, &mut a, vec![press(center, false)]);
-    assert_eq!(a.objects[0].ops.len(), 1, "{}", a.status);
+    assert_eq!(a.obj.list[0].ops.len(), 1, "{}", a.status);
     assert!(
         volume_do_objeto(&a, 0) < antes - 100.0,
         "o furo tirou volume: {antes} -> {} {:?}",
         volume_do_objeto(&a, 0),
-        a.objects[0].ops
+        a.obj.list[0].ops
     );
     // desfazer devolve o objeto inteiro
     a.do_undo();
-    assert!(a.objects[0].ops.is_empty());
+    assert!(a.obj.list[0].ops.is_empty());
     assert!((volume_do_objeto(&a, 0) - antes).abs() < 0.5);
     a.do_redo();
-    assert_eq!(a.objects[0].ops.len(), 1);
+    assert_eq!(a.obj.list[0].ops.len(), 1);
     assert!(
         volume_do_objeto(&a, 0) < antes - 100.0,
         "refazer reaplica o furo"
@@ -2412,11 +2416,11 @@ fn furo_acompanha_o_objeto_girado_e_vai_para_o_projeto() {
     let mut a = App::new();
     a.fz_rx = None;
     a.import_model(&cubo_obj(&dir, "g.obj", 20.0));
-    let id = a.objects[0].id;
+    let id = a.obj.list[0].id;
     // gira 90° em X e fura a face que ficou virada para cima
-    a.objects[0].rot = Vec3::new(90.0, 0.0, 0.0);
+    a.obj.list[0].rot = Vec3::new(90.0, 0.0, 0.0);
     a.cut_spec.diameter = 6.0;
-    let (lo, hi) = a.objects[0].bounds().unwrap();
+    let (lo, hi) = a.obj.list[0].bounds().unwrap();
     let topo = Vec3::new((lo.x + hi.x) / 2.0, hi.y, (lo.z + hi.z) / 2.0);
     a.cut_object_face(id, topo, Vec3::Y);
     let v1 = volume_do_objeto(&a, 0);
@@ -2425,14 +2429,14 @@ fn furo_acompanha_o_objeto_girado_e_vai_para_o_projeto() {
         "{v1}"
     );
     // mover o objeto leva o furo junto
-    a.objects[0].pos += Vec3::new(50.0, 0.0, 0.0);
+    a.obj.list[0].pos += Vec3::new(50.0, 0.0, 0.0);
     assert!((volume_do_objeto(&a, 0) - v1).abs() < 1.0);
     // o projeto guarda as operações e a malha é refeita ao abrir
     let json = serde_json::to_string(&a.project()).unwrap();
     let mut b = App::new();
     b.fz_rx = None;
     b.restore_project(serde_json::from_str(&json).unwrap());
-    assert_eq!(b.objects[0].ops.len(), 1);
+    assert_eq!(b.obj.list[0].ops.len(), 1);
     assert!(
         (volume_do_objeto(&b, 0) - v1).abs() < 0.5,
         "{}",
@@ -2447,31 +2451,31 @@ fn corte_por_plano_e_lista_de_operacoes() {
     let mut a = App::new();
     a.fz_rx = None;
     a.import_model(&cubo_obj(&dir, "h.obj", 20.0));
-    let id = a.objects[0].id;
-    a.objects[0].pos = Vec3::new(10.0, 0.0, 0.0);
+    let id = a.obj.list[0].id;
+    a.obj.list[0].pos = Vec3::new(10.0, 0.0, 0.0);
     // remove tudo acima de y = 15 e depois tudo à direita de x = 10
     a.plane_cut_object(id, 1, 15.0, true);
     a.plane_cut_object(id, 0, 10.0, true);
-    let (lo, hi) = a.objects[0].bounds().unwrap();
+    let (lo, hi) = a.obj.list[0].bounds().unwrap();
     assert!(
         (hi.y - 15.0).abs() < 1e-3 && (hi.x - 10.0).abs() < 1e-3,
         "{lo:?} {hi:?}"
     );
     assert!((volume_do_objeto(&a, 0) - 10.0 * 15.0 * 20.0).abs() < 1.0);
     // um corte que apagaria tudo é recusado e nada muda
-    let antes = a.objects[0].ops.len();
+    let antes = a.obj.list[0].ops.len();
     a.plane_cut_object(id, 1, -5.0, true);
-    assert_eq!(a.objects[0].ops.len(), antes);
+    assert_eq!(a.obj.list[0].ops.len(), antes);
     assert!(a.status.contains("Não foi possível"), "{}", a.status);
     // a lista aparece na aba e remover um item reaplica o resto
-    a.sel_objects = vec![id];
+    a.obj.selected = vec![id];
     a.tab = Tab::Objects;
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     let (t, _) = frame_at(&ctx, &mut a, 0.1, vec![]);
     assert!(t.iter().any(|x| x.contains("Operações (2)")), "{t:?}");
-    a.objects[0].ops.remove(0);
-    a.objects[0].rebuild().unwrap();
+    a.obj.list[0].ops.remove(0);
+    a.obj.list[0].rebuild().unwrap();
     assert!((volume_do_objeto(&a, 0) - 10.0 * 20.0 * 20.0).abs() < 1.0);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -2484,7 +2488,7 @@ fn caixa_e_cubo(dir: &std::path::Path) -> App {
     let (lo, hi) = a.solid.as_ref().unwrap().bounds();
     a.import_model(&cubo_obj(dir, "x.obj", 20.0));
     // cubo centrado em Z, com 8 mm para dentro da lateral direita
-    a.objects[0].pos = Vec3::new(hi.x + 2.0, lo.y, (lo.z + hi.z) / 2.0);
+    a.obj.list[0].pos = Vec3::new(hi.x + 2.0, lo.y, (lo.z + hi.z) / 2.0);
     a.update_combined();
     a
 }
@@ -2493,40 +2497,40 @@ fn caixa_e_cubo(dir: &std::path::Path) -> App {
 fn sobreposicao_aparece_e_cada_modo_muda_o_resultado() {
     let dir = pasta_temp("cx_modos");
     let mut a = caixa_e_cubo(&dir);
-    let id = a.objects[0].id;
+    let id = a.obj.list[0].id;
     let caixa = a.solid.as_ref().unwrap().volume().abs();
-    let ov = a.combined.overlaps[&id];
+    let ov = a.obj.combined.overlaps[&id];
     assert!(
         ov.volume > 50.0 && ov.area > 5.0 && ov.perimeter > 5.0,
         "{ov:?}"
     );
     assert!(
-        a.combined.box_shown.is_none(),
+        a.obj.combined.box_shown.is_none(),
         "manter: a caixa fica como está"
     );
     // objeto fura a caixa: ela perde volume
-    a.objects[0].box_mode = crate::combine::BoxMode::CutBox;
+    a.obj.list[0].box_mode = crate::combine::BoxMode::CutBox;
     a.update_combined();
     let v = a.view_solid().unwrap().volume().abs();
     assert!(v < caixa - 10.0, "{v} vs {caixa}");
     // caixa fura o objeto: o objeto cortado aparece nos fantasmas
-    a.objects[0].box_mode = crate::combine::BoxMode::CutObject;
+    a.obj.list[0].box_mode = crate::combine::BoxMode::CutObject;
     a.update_combined();
-    let cortado = a.combined.cut_objects[&id].volume().abs();
+    let cortado = a.obj.combined.cut_objects[&id].volume().abs();
     assert!((cortado - (8000.0 - ov.volume)).abs() < 1.0, "{cortado}");
     // fundir: a caixa ganha o volume do objeto e ele some à parte
-    a.objects[0].box_mode = crate::combine::BoxMode::Fuse;
+    a.obj.list[0].box_mode = crate::combine::BoxMode::Fuse;
     a.update_combined();
-    assert!(a.combined.merged.contains(&id));
+    assert!(a.obj.combined.merged.contains(&id));
     assert!(a.view_solid().unwrap().volume().abs() > caixa + 100.0);
     // os modos e o deslocamento vão para o projeto
-    a.box_offset = Vec3::new(3.0, 0.0, 0.0);
+    a.obj.box_offset = Vec3::new(3.0, 0.0, 0.0);
     let json = serde_json::to_string(&a.project()).unwrap();
     let mut b = App::new();
     b.fz_rx = None;
     b.restore_project(serde_json::from_str(&json).unwrap());
-    assert_eq!(b.objects[0].box_mode, crate::combine::BoxMode::Fuse);
-    assert_eq!(b.box_offset, Vec3::new(3.0, 0.0, 0.0));
+    assert_eq!(b.obj.list[0].box_mode, crate::combine::BoxMode::Fuse);
+    assert_eq!(b.obj.box_offset, Vec3::new(3.0, 0.0, 0.0));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -2536,13 +2540,13 @@ fn deslocar_a_caixa_passa_a_sobrepor_e_volta() {
     let mut a = app_com_caixa();
     let (lo, hi) = a.solid.as_ref().unwrap().bounds();
     a.import_model(&cubo_obj(&dir, "y.obj", 20.0));
-    a.objects[0].pos = Vec3::new(hi.x + 40.0, lo.y, (lo.z + hi.z) / 2.0);
+    a.obj.list[0].pos = Vec3::new(hi.x + 40.0, lo.y, (lo.z + hi.z) / 2.0);
     a.update_combined();
-    assert!(a.combined.overlaps.is_empty(), "longe: nada a combinar");
-    a.box_offset = Vec3::new(35.0, 0.0, 0.0);
+    assert!(a.obj.combined.overlaps.is_empty(), "longe: nada a combinar");
+    a.obj.box_offset = Vec3::new(35.0, 0.0, 0.0);
     a.update_combined();
     assert!(
-        !a.combined.overlaps.is_empty(),
+        !a.obj.combined.overlaps.is_empty(),
         "a caixa foi arrastada sobre o objeto"
     );
     let shown = a.view_solid().unwrap().bounds().0;
@@ -2556,9 +2560,9 @@ fn deslocar_a_caixa_passa_a_sobrepor_e_volta() {
         g.iter().any(|g| g.verts.iter().any(|v| v.x > hi.x)),
         "componentes deslocados"
     );
-    a.box_offset = Vec3::ZERO;
+    a.obj.box_offset = Vec3::ZERO;
     a.update_combined();
-    assert!(a.combined.overlaps.is_empty() && a.combined.box_shown.is_none());
+    assert!(a.obj.combined.overlaps.is_empty() && a.obj.combined.box_shown.is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -2567,8 +2571,8 @@ fn arrastar_a_caixa_no_3d_move_so_com_a_opcao_ligada() {
     let dir = pasta_temp("cx_arrasto");
     let mut a = app_com_caixa();
     a.import_model(&cubo_obj(&dir, "z.obj", 10.0));
-    a.objects[0].pos = Vec3::new(500.0, 0.0, 500.0); // longe, fora do caminho
-    a.sel_objects.clear();
+    a.obj.list[0].pos = Vec3::new(500.0, 0.0, 500.0); // longe, fora do caminho
+    a.obj.selected.clear();
     let (lo, hi) = a.solid.as_ref().unwrap().bounds();
     a.target = (lo + hi) / 2.0;
     a.dist = (hi - lo).length() * 1.4;
@@ -2590,16 +2594,16 @@ fn arrastar_a_caixa_no_3d_move_so_com_a_opcao_ligada() {
         frame(&ctx, a, vec![press(fim, false)]);
         frame(&ctx, a, vec![]);
     };
-    a.move_box = false;
+    a.obj.move_box = false;
     arrastar(&mut a);
-    assert_eq!(a.box_offset, Vec3::ZERO, "sem a opção a caixa não anda");
-    a.move_box = true;
+    assert_eq!(a.obj.box_offset, Vec3::ZERO, "sem a opção a caixa não anda");
+    a.obj.move_box = true;
     arrastar(&mut a);
-    assert!(a.box_offset.x.abs() > 1.0, "{:?}", a.box_offset);
-    assert_eq!(a.box_offset.y, 0.0);
+    assert!(a.obj.box_offset.x.abs() > 1.0, "{:?}", a.obj.box_offset);
+    assert_eq!(a.obj.box_offset.y, 0.0);
     // desfazer devolve a caixa
     a.do_undo();
-    assert_eq!(a.box_offset, Vec3::ZERO);
+    assert_eq!(a.obj.box_offset, Vec3::ZERO);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -2666,13 +2670,13 @@ fn exportar_combinacao_leva_caixa_e_objetos_com_cores() {
     assert_eq!(m.matches("<base ").count(), 2, "uma cor por peça");
     assert!(a.status.contains("se interpenetram"), "{}", a.status);
     // caixa fura o objeto: continuam duas peças e o aviso some
-    a.objects[0].box_mode = BoxMode::CutObject;
+    a.obj.list[0].box_mode = BoxMode::CutObject;
     a.update_combined();
     let m = objetos_no_3mf(&mut a, "comb-corta");
     assert_eq!(m.matches("<object ").count(), 2);
     assert!(!a.status.contains("se interpenetram"), "{}", a.status);
     // fundir: vira uma peça só
-    a.objects[0].box_mode = BoxMode::Fuse;
+    a.obj.list[0].box_mode = BoxMode::Fuse;
     a.update_combined();
     assert_eq!(
         objetos_no_3mf(&mut a, "comb-funde")
@@ -2770,16 +2774,16 @@ fn verificacao_roda_sobre_a_combinacao_e_avisa_sobreposicao() {
     assert_eq!(r2.version, a.solid_version);
     // fundir resolve o aviso; mexer no objeto envelhece o relatório
     a.export_scope = ExportScope::Combination;
-    a.objects[0].box_mode = BoxMode::Fuse;
+    a.obj.list[0].box_mode = BoxMode::Fuse;
     a.update_combined();
     a.run_print_check();
     assert!(a.print_report.as_ref().unwrap().notes.is_empty());
     let v = a.check_stamp();
-    a.objects[0].pos.x += 1.0;
+    a.obj.list[0].pos.x += 1.0;
     a.update_combined();
     assert_ne!(a.check_stamp(), v);
     // o painel mostra o escopo e o aviso quando há
-    a.objects[0].box_mode = BoxMode::Keep;
+    a.obj.list[0].box_mode = BoxMode::Keep;
     a.update_combined();
     a.run_print_check();
     a.select_ribbon_tab(RibbonTab::Print);
@@ -2871,9 +2875,9 @@ fn medicao_do_arrasto_de_objeto() {
         let mut a = app_com_caixa();
         let (lo, hi) = a.solid.as_ref().unwrap().bounds();
         a.import_model(&esfera_obj(&dir, "esfera.obj", 25.0, seg));
-        let tris = a.objects[0].mesh.as_ref().unwrap().tris.len();
-        a.objects[0].box_mode = modo;
-        a.objects[0].pos = Vec3::new(hi.x - 5.0, lo.y, (lo.z + hi.z) / 2.0);
+        let tris = a.obj.list[0].mesh.as_ref().unwrap().tris.len();
+        a.obj.list[0].box_mode = modo;
+        a.obj.list[0].pos = Vec3::new(hi.x - 5.0, lo.y, (lo.z + hi.z) / 2.0);
         a.tab = Tab::Objects;
         a.target = (lo + hi) / 2.0;
         a.dist = (hi - lo).length() * 1.6;
@@ -2887,7 +2891,7 @@ fn medicao_do_arrasto_de_objeto() {
         }
         let c = a.layout_area.center();
         // acha um ponto da tela que acerta a esfera
-        let pos0 = a.objects[0].pos;
+        let pos0 = a.obj.list[0].pos;
         let mut alvo = c;
         'busca: for dy in (-120..=120).step_by(20) {
             for dx in (-120..=120).step_by(20) {
@@ -2899,10 +2903,10 @@ fn medicao_do_arrasto_de_objeto() {
                     let q = p + egui::vec2(3.0 * k as f32, 0.0);
                     frame(&ctx, &mut a, vec![egui::Event::PointerMoved(q)]);
                 }
-                let achou = a.drag_obj.is_some();
+                let achou = a.obj.drag.is_some();
                 frame(&ctx, &mut a, vec![press(p + egui::vec2(9.0, 0.0), false)]);
                 frame(&ctx, &mut a, vec![]);
-                a.objects[0].pos = pos0;
+                a.obj.list[0].pos = pos0;
                 if achou {
                     alvo = p;
                     break 'busca;
@@ -2911,7 +2915,7 @@ fn medicao_do_arrasto_de_objeto() {
         }
         frame(&ctx, &mut a, vec![egui::Event::PointerMoved(alvo)]);
         frame(&ctx, &mut a, vec![press(alvo, true)]);
-        let antes = a.objects[0].pos;
+        let antes = a.obj.list[0].pos;
         let mut tempos = vec![];
         for k in 1..=24 {
             let p = alvo + egui::vec2(k as f32 * 2.5, 0.0);
@@ -2930,15 +2934,15 @@ fn medicao_do_arrasto_de_objeto() {
         tempos.sort_by(|x, y| x.total_cmp(y));
         println!(
             "movimento {:?} (arrasto ativo ao soltar? {})",
-            a.objects[0].pos - antes,
-            a.drag_obj.is_some()
+            a.obj.list[0].pos - antes,
+            a.obj.drag.is_some()
         );
         println!(
             "{:?}: {tris} triângulos · arrasto mediana {:.1} ms, pior {:.1} ms · quadro ao soltar {solto:.1} ms · posição {:?}",
             modo,
             tempos[tempos.len() / 2],
             tempos[tempos.len() - 1],
-            a.objects[0].pos
+            a.obj.list[0].pos
         );
     }
     let _ = std::fs::remove_dir_all(dir);
@@ -2953,7 +2957,7 @@ fn medicao_das_etapas_com_objeto_pesado() {
     let mut a = app_com_caixa();
     let (lo, hi) = a.solid.as_ref().unwrap().bounds();
     a.import_model(&esfera_obj(&dir, "esfera.obj", 25.0, 200));
-    a.objects[0].pos = Vec3::new(hi.x - 5.0, lo.y, (lo.z + hi.z) / 2.0);
+    a.obj.list[0].pos = Vec3::new(hi.x - 5.0, lo.y, (lo.z + hi.z) / 2.0);
     let t = |nome: &str, f: &mut dyn FnMut()| {
         let t0 = std::time::Instant::now();
         for _ in 0..5 {
@@ -2962,23 +2966,23 @@ fn medicao_das_etapas_com_objeto_pesado() {
         println!("{nome}: {:.2} ms", t0.elapsed().as_secs_f64() * 200.0);
     };
     t("object_key", &mut || {
-        std::hint::black_box(a.object_key());
+        std::hint::black_box(a.obj.visual_hash());
     });
     t("world_verts", &mut || {
-        std::hint::black_box(a.objects[0].world_verts());
+        std::hint::black_box(a.obj.list[0].world_verts());
     });
     t("to_solid", &mut || {
-        std::hint::black_box(a.objects[0].to_solid());
+        std::hint::black_box(a.obj.list[0].to_solid());
     });
     t("ghosts", &mut || {
         std::hint::black_box(a.ghosts(false));
     });
     for modo in [BoxMode::Keep, BoxMode::CutBox, BoxMode::CutObject] {
-        a.objects[0].box_mode = modo;
+        a.obj.list[0].box_mode = modo;
         let mut n = 0.0;
         t(&format!("update_combined {modo:?}"), &mut || {
             n += 0.1;
-            a.objects[0].pos.x += n;
+            a.obj.list[0].pos.x += n;
             a.update_combined();
         });
     }
@@ -2990,7 +2994,7 @@ fn medicao_das_etapas_com_objeto_pesado() {
     let mut n = 0.0;
     t("quadro completo (3D)", &mut || {
         n += 0.1;
-        b.objects[0].pos.z += n;
+        b.obj.list[0].pos.z += n;
         frame(&ctx, b, vec![]);
     });
     let _ = std::fs::remove_dir_all(dir);
@@ -3002,7 +3006,7 @@ fn malha_pesada_vira_caixa_so_durante_o_movimento() {
     let mut a = App::new();
     a.fz_rx = None;
     a.import_model(&esfera_obj(&dir, "e.obj", 20.0, 200));
-    let tris = a.objects[0].mesh.as_ref().unwrap().tris.len();
+    let tris = a.obj.list[0].mesh.as_ref().unwrap().tris.len();
     assert!(tris > super::state::HEAVY_MESH_TRIS);
     let parado = a.ghosts(false);
     let movendo = a.ghosts(true);
@@ -3027,30 +3031,30 @@ fn arrastar_objeto_adia_a_combinacao_e_ao_soltar_ela_sai_exata() {
     use crate::combine::BoxMode;
     let dir = pasta_temp("prev_adiada");
     let mut a = caixa_e_cubo(&dir);
-    let id = a.objects[0].id;
-    a.objects[0].box_mode = BoxMode::CutBox;
+    let id = a.obj.list[0].id;
+    a.obj.list[0].box_mode = BoxMode::CutBox;
     a.update_combined();
     let caixa = a.solid.as_ref().unwrap().volume().abs();
     let cortada = a.view_solid().unwrap().volume().abs();
     assert!(cortada < caixa - 10.0);
     // começa a arrastar: o objeto anda, mas o resultado exato espera
     a.begin_object_drag(Vec3::ZERO);
-    a.objects[0].pos.x += 30.0;
+    a.obj.list[0].pos.x += 30.0;
     a.update_combined();
-    assert!(a.combined_stale);
+    assert!(a.obj.combined_stale);
     assert!(
         (a.view_solid().unwrap().volume().abs() - caixa).abs() < 0.5,
         "prévia: caixa inteira"
     );
     assert!(
-        a.combined.overlaps.contains_key(&id),
+        a.obj.combined.overlaps.contains_key(&id),
         "a sobreposição anterior continua visível"
     );
     // soltar recalcula (o cubo saiu da parede: sem corte e sem sobreposição)
-    a.drag_obj = None;
+    a.obj.drag = None;
     a.update_combined();
-    assert!(!a.combined_stale);
-    assert!(a.combined.overlaps.is_empty());
+    assert!(!a.obj.combined_stale);
+    assert!(a.obj.combined.overlaps.is_empty());
     assert!((a.view_solid().unwrap().volume().abs() - caixa).abs() < 0.5);
     let _ = std::fs::remove_dir_all(dir);
 }

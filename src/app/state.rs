@@ -116,26 +116,8 @@ pub(crate) struct App {
     pub(crate) copy_n: u32,
     pub(crate) mirror_vertical: bool,
     pub(crate) mirror_at: f32,
-    // objetos 3D importados
-    pub(crate) objects: Vec<crate::objects::Object3D>,
-    pub(crate) sel_objects: Vec<u32>,
-    pub(crate) box_offset: Vec3,
-    pub(crate) move_box: bool,
-    pub(crate) combined: crate::combine::Combined,
-    pub(crate) combined_key: u64,
-    /// Durante o arrasto a combinação exata é adiada (prévia simplificada).
-    pub(crate) combined_stale: bool,
-    pub(crate) stale_box: Option<Solid>,
-    pub(crate) next_object_id: u32,
-    pub(crate) obj_path: String,
-    pub(crate) obj_move: Vec3,
-    /// Profundidade dos furos feitos em objetos (0 = passante).
-    pub(crate) obj_cut_depth: f32,
-    pub(crate) obj_plane_axis: usize,
-    pub(crate) obj_plane_at: f32,
-    pub(crate) obj_plane_flip: bool,
-    pub(crate) obj_scale_pct: f32,
-    pub(crate) drag_obj: Option<super::object_ui::ObjDrag>,
+    // objetos 3D importados e combinação com a caixa
+    pub(crate) obj: super::object_ui::ObjectsState,
     // moldes
     pub(crate) molds: Vec<PlacedMold>,
     pub(crate) library: Vec<Component>,
@@ -293,23 +275,7 @@ impl App {
             copy_n: 1,
             mirror_vertical: true,
             mirror_at: 0.0,
-            objects: vec![],
-            sel_objects: vec![],
-            box_offset: Vec3::ZERO,
-            move_box: false,
-            combined: Default::default(),
-            combined_key: 0,
-            combined_stale: false,
-            stale_box: None,
-            next_object_id: 0,
-            obj_path: String::new(),
-            obj_move: Vec3::ZERO,
-            obj_cut_depth: 0.0,
-            obj_plane_axis: 1,
-            obj_plane_at: 0.0,
-            obj_plane_flip: false,
-            obj_scale_pct: 100.0,
-            drag_obj: None,
+            obj: super::object_ui::ObjectsState::new(),
             molds: vec![],
             library,
             lib_idx: 0,
@@ -683,16 +649,17 @@ impl App {
     /// com malha pesada aparecem só como a caixa envolvente, para o quadro fluir.
     pub(crate) fn ghosts(&self, simple: bool) -> Vec<render::Ghost> {
         let mut out = vec![];
-        let off = self.box_offset;
+        let off = self.obj.box_offset;
         for o in self
-            .objects
+            .obj
+            .list
             .iter()
-            .filter(|o| o.visible && !self.combined.merged.contains(&o.id))
+            .filter(|o| o.visible && !self.obj.combined.merged.contains(&o.id))
         {
             if let Some(mesh) = &o.mesh {
-                let sel = self.sel_objects.contains(&o.id);
+                let sel = self.obj.selected.contains(&o.id);
                 // objeto cortado pela caixa aparece já com o corte
-                let cut = self.combined.cut_objects.get(&o.id);
+                let cut = self.obj.combined.cut_objects.get(&o.id);
                 let n_tris = cut.map_or(mesh.tris.len(), |s| s.tris.len());
                 if simple && n_tris > HEAVY_MESH_TRIS {
                     let (lo, hi) = o.bounds().unwrap_or((Vec3::ZERO, Vec3::ZERO));

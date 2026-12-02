@@ -131,7 +131,7 @@ impl App {
         let nothing = self.selected.is_none()
             && self.sel_mold.is_none()
             && self.sel_guide.is_none()
-            && self.sel_objects.is_empty();
+            && self.obj.selected.is_empty();
         if nothing || (dx == 0.0 && dy == 0.0) {
             return;
         }
@@ -148,7 +148,7 @@ impl App {
             };
             let items = self.group_shapes(k, i);
             self.move_shapes(&items, world);
-        } else if self.sel_mold.is_none() && !self.sel_objects.is_empty() {
+        } else if self.sel_mold.is_none() && !self.obj.selected.is_empty() {
             self.move_objects(Vec3::new(dx, 0.0, -dy));
         } else if let Some(mi) = self.sel_mold.filter(|i| *i < self.molds.len()) {
             // visto de cima: direita = +x, para cima = -z
