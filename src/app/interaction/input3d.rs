@@ -10,8 +10,8 @@ impl App {
         rect: Rect,
         resp: &egui::Response,
     ) -> bool {
-        let eye = self.target + self.dist * self.cam_dir();
-        let view = glam::camera::rh::view::look_at_mat4(eye, self.target, Vec3::Y);
+        let eye = self.view3d.target + self.view3d.dist * self.cam_dir();
+        let view = glam::camera::rh::view::look_at_mat4(eye, self.view3d.target, Vec3::Y);
         let proj = glam::camera::rh::proj::opengl::perspective(
             45f32.to_radians(),
             (rect.width() / rect.height().max(1.0)).max(0.01),

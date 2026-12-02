@@ -2,9 +2,11 @@
 //! Gera uma imagem que a interface mostra como textura.
 
 mod material;
+mod state;
 mod view3d;
 
 pub use material::{COLORS, Material, Pattern};
+pub(crate) use state::ViewState;
 
 use crate::solid::Solid;
 use eframe::egui::ColorImage;

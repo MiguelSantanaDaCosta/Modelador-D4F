@@ -11,7 +11,7 @@ impl App {
         let fwd = -self.cam_dir();
         let right = fwd.cross(Vec3::Y).normalize();
         let up = right.cross(fwd);
-        self.target += (-right * d.x + up * d.y) * self.dist * 0.002;
+        self.view3d.target += (-right * d.x + up * d.y) * self.view3d.dist * 0.002;
     }
 
     pub(crate) fn view3d(&mut self, ui: &mut egui::Ui, rect: Rect) {
@@ -28,8 +28,8 @@ impl App {
             if ui.input(|i| i.modifiers.shift) {
                 self.pan3d(d);
             } else {
-                self.yaw -= d.x * 0.01;
-                self.pitch = (self.pitch + d.y * 0.01).clamp(-1.55, 1.55);
+                self.view3d.yaw -= d.x * 0.01;
+                self.view3d.pitch = (self.view3d.pitch + d.y * 0.01).clamp(-1.55, 1.55);
             }
         }
         if resp.dragged_by(PointerButton::Middle) || resp.dragged_by(PointerButton::Secondary) {
@@ -37,11 +37,11 @@ impl App {
         }
         if resp.hovered() {
             let s = ui.input(|i| i.smooth_scroll_delta.y);
-            self.dist = (self.dist * (1.0 - s * 0.002)).clamp(5.0, 5000.0);
+            self.view3d.dist = (self.view3d.dist * (1.0 - s * 0.002)).clamp(5.0, 5000.0);
         }
 
-        let eye = self.target + self.dist * self.cam_dir();
-        let view = glam::camera::rh::view::look_at_mat4(eye, self.target, Vec3::Y);
+        let eye = self.view3d.target + self.view3d.dist * self.cam_dir();
+        let view = glam::camera::rh::view::look_at_mat4(eye, self.view3d.target, Vec3::Y);
         let aspect = rect.width() / rect.height().max(1.0);
         let proj =
             glam::camera::rh::proj::opengl::perspective(45f32.to_radians(), aspect, 1.0, 20000.0);
@@ -99,25 +99,16 @@ impl App {
             || (resp.hovered() && ui.input(|i| i.smooth_scroll_delta.y.abs() > 0.5));
         let mut h = std::collections::hash_map::DefaultHasher::new();
         moving.hash(&mut h);
-        for f in [
-            self.yaw,
-            self.pitch,
-            self.dist,
-            self.target.x,
-            self.target.y,
-            self.target.z,
-        ] {
-            f.to_bits().hash(&mut h);
-        }
+        self.view3d.hash_camera(&mut h);
         (
             pw,
             ph,
             self.solid_version,
             self.mold_key(),
-            self.wireframe,
-            self.assembly,
-            self.assembly_key,
-            self.explosion.to_bits(),
+            self.view3d.wireframe,
+            self.view3d.assembly,
+            self.view3d.assembly_key,
+            self.view3d.explosion.to_bits(),
             self.show_nets,
             self.obj.visual_hash(),
             self.obj.combined_key,
@@ -135,7 +126,7 @@ impl App {
             .unwrap_or_default()
             .hash(&mut h);
         let key = h.finish();
-        if self.tex.is_none() || key != self.tex_key {
+        if self.view3d.needs_redraw(key) {
             let ghosts = self.ghosts(moving);
             let img = super::render_ss(
                 pw,
@@ -144,28 +135,18 @@ impl App {
                 eye,
                 self.view_solid(),
                 &ghosts,
-                self.wireframe,
+                self.view3d.wireframe,
                 &self.material,
                 if moving { 1 } else { 2 },
             );
-            match &mut self.tex {
-                Some(t) => t.set(img, egui::TextureOptions::LINEAR),
-                None => {
-                    self.tex = Some(ui.ctx().load_texture(
-                        "cena3d",
-                        img,
-                        egui::TextureOptions::LINEAR,
-                    ))
-                }
-            }
-            self.tex_key = key;
+            self.view3d.store_image(ui.ctx(), img, key);
             if moving {
                 // garante o quadro final com suavização depois que o movimento parar
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_millis(120));
             }
         }
-        if let Some(t) = &self.tex {
+        if let Some(t) = &self.view3d.tex {
             painter.image(
                 t.id(),
                 rect,
@@ -317,10 +298,6 @@ impl App {
     }
 
     pub(crate) fn cam_dir(&self) -> Vec3 {
-        Vec3::new(
-            self.pitch.cos() * self.yaw.sin(),
-            self.pitch.sin(),
-            self.pitch.cos() * self.yaw.cos(),
-        )
+        self.view3d.cam_dir()
     }
 }

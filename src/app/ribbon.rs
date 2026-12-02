@@ -429,11 +429,11 @@ impl App {
             }
         });
         group(ui, "Visualizar", |ui| {
-            if command_button(ui, Icon::Assembly, "Montagem", self.assembly, true)
+            if command_button(ui, Icon::Assembly, "Montagem", self.view3d.assembly, true)
                 .on_hover_text("Mostra caixa e tampa montadas")
                 .clicked()
             {
-                self.assembly = !self.assembly;
+                self.view3d.assembly = !self.view3d.assembly;
             }
         });
     }
@@ -492,11 +492,11 @@ impl App {
             }
         });
         group(ui, "Exibição", |ui| {
-            if command_button(ui, Icon::Wireframe, "Arame", self.wireframe, true)
+            if command_button(ui, Icon::Wireframe, "Arame", self.view3d.wireframe, true)
                 .on_hover_text("Mostra só as arestas no 3D")
                 .clicked()
             {
-                self.wireframe = !self.wireframe;
+                self.view3d.wireframe = !self.view3d.wireframe;
             }
             if command_button(
                 ui,

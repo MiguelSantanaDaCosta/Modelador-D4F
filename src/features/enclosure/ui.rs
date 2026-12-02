@@ -100,7 +100,7 @@ impl App {
             0
         };
         self.dirty = true;
-        self.assembly_key = 0;
+        self.view3d.assembly_key = 0;
         self.status = format!(
             "Peça ativa: {}. Recortes manuais e exportação vão para este desenho.",
             if part == Part::Base { "caixa" } else { "tampa" }
@@ -202,7 +202,7 @@ impl App {
                 self.print.flip = part == Part::Lid;
                 self.enc_key = self.enc_state_key();
                 self.dirty = true;
-                self.assembly_key = 0;
+                self.view3d.assembly_key = 0;
                 if let Ok(l) = layout(&self.molds, &self.enc) {
                     let d = l.out_max - l.out_min;
                     let h = if part == Part::Lid {
@@ -239,7 +239,7 @@ impl App {
         self.selected = None;
         self.sel_guide = None;
         self.dirty = true;
-        self.assembly = false;
+        self.view3d.assembly = false;
     }
 
     pub(crate) fn place_feature_at(&mut self, kind: ViewKind, at: Vec2) {
@@ -316,10 +316,11 @@ impl App {
             &mut self.enc_auto,
             "Atualizar sozinha ao mover componentes ou mudar medidas",
         );
-        ui.checkbox(&mut self.assembly, "Ver caixa e tampa montadas");
-        if self.assembly {
+        ui.checkbox(&mut self.view3d.assembly, "Ver caixa e tampa montadas");
+        if self.view3d.assembly {
             ui.add(
-                egui::Slider::new(&mut self.explosion, 0.0..=80.0).text("Separação da tampa (mm)"),
+                egui::Slider::new(&mut self.view3d.explosion, 0.0..=80.0)
+                    .text("Separação da tampa (mm)"),
             );
         }
         ui.small("Caixa e tampa têm desenhos separados. Exportação: peça ativa. Regenerar substitui as formas automáticas.");

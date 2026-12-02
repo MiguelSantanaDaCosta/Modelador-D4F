@@ -4,7 +4,7 @@ use super::*;
 
 impl App {
     pub(crate) fn update_assembly(&mut self) {
-        if !self.assembly {
+        if !self.view3d.assembly {
             return;
         }
         let mut hash = std::collections::hash_map::DefaultHasher::new();
@@ -14,7 +14,7 @@ impl App {
             .unwrap_or_default()
             .hash(&mut hash);
         let key = hash.finish();
-        if key == self.assembly_key {
+        if key == self.view3d.assembly_key {
             return;
         }
         let other = if self.enc_part == enclosure::Part::Base {
@@ -33,7 +33,7 @@ impl App {
                 }
             }
         }
-        self.assembly_solid = solid::build(&sk, BuildOpts::default());
-        self.assembly_key = key;
+        self.view3d.assembly_solid = solid::build(&sk, BuildOpts::default());
+        self.view3d.assembly_key = key;
     }
 }

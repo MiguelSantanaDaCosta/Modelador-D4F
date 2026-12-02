@@ -415,7 +415,7 @@ fn interface_com_caixa_e_tampa_em_todas_as_abas() {
     let mut a = app();
     a.generate_enclosure(enclosure::Part::Base, false);
     a.solid = solid::build(&a.sk, BuildOpts::default());
-    a.assembly = true;
+    a.view3d.assembly = true;
     let ctx = egui::Context::default();
     for tab in [
         Tab::Draw,
@@ -436,7 +436,7 @@ fn interface_com_caixa_e_tampa_em_todas_as_abas() {
         assert!(!out.shapes.is_empty());
         out.textures_delta.clear();
     }
-    assert!(a.assembly_solid.is_some());
+    assert!(a.view3d.assembly_solid.is_some());
 }
 
 #[test]

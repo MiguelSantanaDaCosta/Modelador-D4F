@@ -222,10 +222,10 @@ impl App {
                 self.status = "Sem sólido: desenhe ao menos uma forma 'Base'.".into();
             }
         }
-        let key = self.assembly_key;
+        let key = self.view3d.assembly_key;
         self.update_assembly();
         self.update_combined();
-        if self.assembly_key != key {
+        if self.view3d.assembly_key != key {
             ui.ctx().request_repaint();
         }
         self.preview_window(ui.ctx());

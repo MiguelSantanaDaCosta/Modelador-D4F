@@ -329,8 +329,8 @@ fn clicar_na_face_do_3d_cria_corte_e_acabamento() {
     a.solid = solid::build(&a.sk, BuildOpts::default());
     a.solid_version += 1;
     let (lo, hi) = a.solid.as_ref().unwrap().bounds();
-    a.target = (lo + hi) / 2.0;
-    a.dist = (hi - lo).length() * 1.2;
+    a.view3d.target = (lo + hi) / 2.0;
+    a.view3d.dist = (hi - lo).length() * 1.2;
     a.layout.focus = Some(Pane::Iso);
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
@@ -545,9 +545,9 @@ fn orbitar_a_camera_refaz_a_imagem_em_qualidade_cheia_ao_parar() {
     a.set_tool(Tool::Select);
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
-    let parado = a.tex_key;
+    let parado = a.view3d.tex_key;
     let c = a.layout_area.center();
-    let yaw = a.yaw;
+    let yaw = a.view3d.yaw;
     frame(
         &ctx,
         &mut a,
@@ -563,12 +563,15 @@ fn orbitar_a_camera_refaz_a_imagem_em_qualidade_cheia_ao_parar() {
         &mut a,
         vec![egui::Event::PointerMoved(c + egui::vec2(80.0, 0.0))],
     );
-    assert!((a.yaw - yaw).abs() > 0.1, "a câmera girou");
-    let em_movimento = a.tex_key;
+    assert!((a.view3d.yaw - yaw).abs() > 0.1, "a câmera girou");
+    let em_movimento = a.view3d.tex_key;
     assert_ne!(em_movimento, parado);
     frame(&ctx, &mut a, vec![press(c + egui::vec2(80.0, 0.0), false)]);
     frame(&ctx, &mut a, vec![]);
-    assert_ne!(a.tex_key, em_movimento, "ao parar, refaz com suavização");
+    assert_ne!(
+        a.view3d.tex_key, em_movimento,
+        "ao parar, refaz com suavização"
+    );
 }
 
 /// Rasterizador mínimo em software do que o egui desenha (triângulos com cor de
@@ -2372,12 +2375,12 @@ fn clicar_no_objeto_com_o_corte_3d_fura_o_objeto() {
     a.import_model(&cubo_obj(&dir, "f.obj", 20.0));
     a.dirty = false;
     let (lo, hi) = a.obj.list[0].bounds().unwrap();
-    a.target = (lo + hi) / 2.0;
-    a.dist = 80.0;
+    a.view3d.target = (lo + hi) / 2.0;
+    a.view3d.dist = 80.0;
     a.layout.focus = Some(Pane::Iso);
     // de frente: o centro da tela acerta o meio da face (na diagonal seria a quina)
-    a.yaw = 0.0;
-    a.pitch = 0.0;
+    a.view3d.yaw = 0.0;
+    a.view3d.pitch = 0.0;
     a.set_tool(Tool::Cut3d);
     a.cut_spec.diameter = 4.0;
     a.obj.cut_depth = 0.0;
@@ -2574,10 +2577,10 @@ fn arrastar_a_caixa_no_3d_move_so_com_a_opcao_ligada() {
     a.obj.list[0].pos = Vec3::new(500.0, 0.0, 500.0); // longe, fora do caminho
     a.obj.selected.clear();
     let (lo, hi) = a.solid.as_ref().unwrap().bounds();
-    a.target = (lo + hi) / 2.0;
-    a.dist = (hi - lo).length() * 1.4;
-    a.yaw = 0.0;
-    a.pitch = 0.0;
+    a.view3d.target = (lo + hi) / 2.0;
+    a.view3d.dist = (hi - lo).length() * 1.4;
+    a.view3d.yaw = 0.0;
+    a.view3d.pitch = 0.0;
     a.layout.focus = Some(Pane::Iso);
     a.set_tool(Tool::Select);
     let ctx = egui::Context::default();
@@ -2879,10 +2882,10 @@ fn medicao_do_arrasto_de_objeto() {
         a.obj.list[0].box_mode = modo;
         a.obj.list[0].pos = Vec3::new(hi.x - 5.0, lo.y, (lo.z + hi.z) / 2.0);
         a.tab = Tab::Objects;
-        a.target = (lo + hi) / 2.0;
-        a.dist = (hi - lo).length() * 1.6;
-        a.yaw = 0.6;
-        a.pitch = 0.5;
+        a.view3d.target = (lo + hi) / 2.0;
+        a.view3d.dist = (hi - lo).length() * 1.6;
+        a.view3d.yaw = 0.6;
+        a.view3d.pitch = 0.5;
         a.layout.focus = Some(Pane::Iso);
         a.set_tool(Tool::Select);
         let ctx = egui::Context::default();

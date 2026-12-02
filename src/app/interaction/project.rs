@@ -65,6 +65,6 @@ impl App {
         self.panel_edit_active = false;
         self.sidebar_edit = false;
         self.dirty = true;
-        self.assembly_key = 0;
+        self.view3d.assembly_key = 0;
     }
 }

@@ -128,15 +128,9 @@ pub(crate) struct App {
     // impressão
     pub(crate) profile: Profile,
     pub(crate) print: crate::features::printing::state::PrintState,
-    // câmera 3D
-    pub(crate) yaw: f32,
-    pub(crate) pitch: f32,
-    pub(crate) dist: f32,
-    pub(crate) target: Vec3,
-    pub(crate) wireframe: bool,
+    // vista 3D: câmera, imagem em cache e montagem
+    pub(crate) view3d: crate::render::ViewState,
     pub(crate) material: render::Material,
-    pub(crate) tex: Option<egui::TextureHandle>,
-    pub(crate) tex_key: u64,
     // arquivos
     pub(crate) file: String,
     pub(crate) project_path: String,
@@ -189,10 +183,6 @@ pub(crate) struct App {
     pub(crate) show_nets: bool,
     pub(crate) import_report: String,
     pub(crate) other_sk: Sketches,
-    pub(crate) assembly: bool,
-    pub(crate) explosion: f32,
-    pub(crate) assembly_solid: Option<Solid>,
-    pub(crate) assembly_key: u64,
     pub(crate) drag3d: Option<interaction::Drag3D>,
     pub(crate) history_epoch: u64,
     pub(crate) sidebar_edit: bool,
@@ -269,16 +259,10 @@ impl App {
             sel_mold: None,
             stl_path: String::new(),
             cut_depth: 6.0,
+            view3d: crate::render::ViewState::new(),
             print: crate::features::printing::state::PrintState::new(),
             profile: Profile::default(),
-            yaw: 0.7,
-            pitch: 0.5,
-            dist: 160.0,
-            target: Vec3::new(30.0, 10.0, -15.0),
-            wireframe: false,
             material: render::Material::default(),
-            tex: None,
-            tex_key: 0,
             file: "peca".into(),
             project_path: "projeto.modelador.json".into(),
             status: "Desenhe em qualquer vista. O 3D se monta sozinho.".into(),
@@ -324,10 +308,6 @@ impl App {
             show_nets: true,
             import_report: String::new(),
             other_sk: Sketches::default(),
-            assembly: false,
-            explosion: 15.0,
-            assembly_solid: None,
-            assembly_key: 0,
             drag3d: None,
             history_epoch: 0,
             sidebar_edit: false,
@@ -688,13 +668,11 @@ impl App {
                 out.push(render::Ghost::cuboid(lo, hi, [255, 170, 60], 0.28));
             }
         }
-        if self.assembly {
-            if let Some(s) = &self.assembly_solid {
-                let offset = if self.enc_part == enclosure::Part::Base {
-                    self.explosion
-                } else {
-                    -self.explosion
-                };
+        if self.view3d.assembly {
+            if let Some(s) = &self.view3d.assembly_solid {
+                let offset = self
+                    .view3d
+                    .explosion_offset(self.enc_part == enclosure::Part::Base);
                 out.push(render::Ghost {
                     verts: s
                         .verts
@@ -799,8 +777,8 @@ impl App {
     pub(crate) fn focus_content(&mut self) {
         self.focus = [true; 3];
         if let Some((lo, hi)) = self.content_box() {
-            self.target = (lo + hi) / 2.0;
-            self.dist = ((hi - lo).length() * 2.0).max(60.0);
+            self.view3d.target = (lo + hi) / 2.0;
+            self.view3d.dist = ((hi - lo).length() * 2.0).max(60.0);
         }
     }
 
