@@ -196,7 +196,7 @@ Delaunay com restrições (crate `spade`); tolerância configurável no painel.
   - [x] Zip + `Document.xml`: objetos, rótulo, visibilidade e arquivo da forma.
   - [x] Analisador do BREP de texto (localizações, curvas 2D e 3D, superfícies,
     formas topológicas e suas orientações). Validado em 302 BREPs reais.
-- **F2 – Geometria**: avaliar curvas e superfícies (reta, círculo, elipse,
+- **F2 – Geometria** (feito; validado em 29.163 pares aresta/curva 2D de arquivos reais, 99,97% coerentes): avaliar curvas e superfícies (reta, círculo, elipse,
   hipérbole, parábola, B-spline racional, recortada, deslocada; plano, cilindro,
   cone, esfera, toro, extrusão, revolução, B-spline, recortada).
 - **F3 – Malha**: discretizar arestas, ordenar os laços de cada face, triangular

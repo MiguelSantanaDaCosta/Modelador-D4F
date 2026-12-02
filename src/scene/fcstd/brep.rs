@@ -432,7 +432,9 @@ fn parse_location_table(sc: &mut Scan, n: usize) -> R<Vec<DAffine3>> {
                     .ok_or("localização composta aponta para uma ainda não lida")?;
                 let unit = if pow < 0 { base.inverse() } else { base };
                 for _ in 0..pow.unsigned_abs() {
-                    acc *= unit;
+                    // os itens seguintes entram pela esquerda (decidido contra
+                    // arquivos reais: é a ordem em que a geometria fecha)
+                    acc = unit * acc;
                 }
             }
             out.push(acc);
@@ -645,11 +647,16 @@ fn read_surface(sc: &mut Scan) -> R<Surface> {
             ax: sc.axes()?,
             r: sc.real()?,
         },
-        3 => Surface::Cone {
-            ax: sc.axes()?,
-            semi_angle: sc.real()?,
-            r: sc.real()?,
-        },
+        3 => {
+            // no arquivo vem o raio primeiro e o semi-ângulo depois
+            let ax = sc.axes()?;
+            let r = sc.real()?;
+            Surface::Cone {
+                ax,
+                semi_angle: sc.real()?,
+                r,
+            }
+        }
         4 => Surface::Sphere {
             ax: sc.axes()?,
             r: sc.real()?,
@@ -1085,6 +1092,32 @@ So
 
 +1 1 
 ";
+
+    #[test]
+    fn localizacao_composta_aplica_o_primeiro_item_primeiro() {
+        // L1 gira 90° em Z; L2 desloca 1 em X; "2 1 1 2 1 0" = L2 depois de L1
+        let txt = "1\n0 -1 0 0\n1 0 0 0\n0 0 1 0\n1\n1 0 0 1\n0 1 0 0\n0 0 1 0\n2  1 1 2 1 0\n2  2 1 1 -1 0";
+        let mut sc = Scan::new(txt);
+        let t = parse_location_table(&mut sc, 4).unwrap();
+        // (1,0,0) gira para (0,1,0) e depois desloca para (1,1,0)
+        let p = t[2].transform_point3(DVec3::X);
+        assert!((p - DVec3::new(1.0, 1.0, 0.0)).length() < 1e-12, "{p:?}");
+        // a outra ordem (L1^-1 depois de L2) é diferente da identidade
+        let q = t[3].transform_point3(DVec3::ZERO);
+        assert!((q - DVec3::new(0.0, -1.0, 0.0)).length() < 1e-12, "{q:?}");
+    }
+
+    #[test]
+    fn cone_grava_o_raio_antes_do_semi_angulo() {
+        let t = "3 0 0 0 0 0 1 1 0 0 0 1 0 25.0\n-0.8";
+        match read_surface(&mut Scan::new(t)).unwrap() {
+            Surface::Cone { r, semi_angle, .. } => {
+                assert_eq!(r, 25.0);
+                assert_eq!(semi_angle, -0.8);
+            }
+            s => panic!("{s:?}"),
+        }
+    }
 
     #[test]
     fn le_as_tabelas_do_cilindro() {
