@@ -204,10 +204,15 @@ dá para colocar no projeto sem desenhar:
 
 O painel esquerdo começa pela **árvore de recursos**: Componentes (com caixa de
 seleção para mostrar ou ocultar), Caixa e Tampa com os esboços de cada vista e
-as linhas de construção. Recursos com várias formas (texto, ventilação, postes)
-aparecem como uma linha só. Clicar num item o seleciona nas vistas; numa peça
+as linhas de construção. Só o que é seu aparece na lista: recursos com várias
+formas (texto, ventilação, furos) viram uma linha com o nome, como `Texto
+"ECHOES" · 55 formas`, e as peças geradas pela caixa ficam num item recolhido,
+**Gerado automaticamente**. Clicar num item o seleciona nas vistas; numa peça
 inativa, **Ativar esta peça** troca a peça ativa. Abaixo ficam as
-**Propriedades** da seleção e as configurações da aba escolhida na barra.
+**Propriedades** da seleção e as configurações da aba escolhida na barra. Uma
+peça gerada pela caixa avisa que as medidas se mudam na aba Caixa (com a opção
+**Editar mesmo assim**); um recurso agrupado mostra só o que vale para o
+conjunto (excluir, copiar e espelhar) e não pode ser girado forma a forma.
 
 Termos usados: **Base extrudada**, **Saliência extrudada** e **Corte
 extrudado** (antes Base, Une e Corta), **Ranhura** (slot), **Polilinha**,
@@ -223,7 +228,10 @@ A barra **Vistas** controla Superior, Frontal, Lateral e 3D:
 - Arraste o nome para cima de outra vista: soltar numa borda **encaixa** a vista
   ali (esquerda, direita, topo ou base); soltar no centro **troca** as duas de
   lugar. A zona de encaixe fica realçada em azul.
-- ✕ oculta uma vista (sempre sobra uma); o nome enfraquecido volta com um clique.
+- O menu **Layout** tem **Vistas visíveis** para ocultar ou mostrar cada vista
+  (sempre sobra uma); o nome enfraquecido na barra volta com um clique.
+- **Legenda** mostra o que cada cor das vistas significa. Os rótulos de
+  profundidade (cego/une) só aparecem na forma selecionada ou sob o mouse.
 - Arraste as divisórias para redimensionar; duplo clique restaura 50/50.
 - **Layout** oferece Grade 2×2, Em colunas e 3D grande.
 

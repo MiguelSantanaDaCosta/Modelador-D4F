@@ -1267,3 +1267,161 @@ fn caixa_so_em_volta_do_componente_escolhido() {
     a.select_ribbon_tab(RibbonTab::Enclosure);
     frame(&ctx, &mut a, vec![]);
 }
+
+/// Textos desenhados num quadro (percorre formas aninhadas do egui).
+fn texts_in(shapes: &[egui::epaint::ClippedShape]) -> Vec<String> {
+    fn walk(s: &egui::epaint::Shape, out: &mut Vec<String>) {
+        match s {
+            egui::epaint::Shape::Vec(v) => v.iter().for_each(|x| walk(x, out)),
+            egui::epaint::Shape::Text(t) => out.push(t.galley.text().to_string()),
+            _ => {}
+        }
+    }
+    let mut out = vec![];
+    for c in shapes {
+        walk(&c.shape, &mut out);
+    }
+    out
+}
+
+fn texts_of_frame(a: &mut App, ctx: &egui::Context) -> Vec<String> {
+    let mut out = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 900.0))),
+            ..Default::default()
+        },
+        |ui| a.draw_ui(ui),
+    );
+    out.textures_delta.clear();
+    texts_in(&out.shapes)
+}
+
+/// Um texto gravado (dezenas de formas) não enche a vista de rótulos: só a
+/// forma selecionada mostra "cego ...".
+#[test]
+fn rotulos_de_profundidade_so_na_selecao() {
+    let mut a = app();
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa teste",
+        Vec3::new(60.0, 12.0, 40.0),
+    )));
+    a.generate_enclosure(enclosure::Part::Base, false);
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    let (p, n) = top_hit(&a).unwrap();
+    let v = picking::face_view(n);
+    a.finish.text = "ECHOES TESTE".into();
+    a.place_finish_3d(
+        v,
+        view_point(v, p),
+        p[v.depth_axis()],
+        n[v.depth_axis()].signum(),
+    );
+    let n_formas =
+        a.sk.view(v)
+            .iter()
+            .filter(|s| !s.auto && s.group != 0)
+            .count();
+    assert!(n_formas > 30, "texto com muitas formas: {n_formas}");
+    a.layout.focus = Some(Pane::Flat(v));
+    let ctx = egui::Context::default();
+    let conta = |t: &[String]| {
+        t.iter()
+            .filter(|s| s.starts_with("cego") || s.starts_with("une"))
+            .count()
+    };
+
+    // com uma forma do texto selecionada: só o rótulo dela
+    assert!(a.selected.is_some());
+    let _ = texts_of_frame(&mut a, &ctx);
+    let com_selecao = conta(&texts_of_frame(&mut a, &ctx));
+    assert!(
+        com_selecao <= 1,
+        "{com_selecao} rótulos com uma forma selecionada"
+    );
+    // sem seleção e sem mouse sobre as formas: nenhum rótulo de profundidade
+    a.selected = None;
+    let _ = texts_of_frame(&mut a, &ctx);
+    let sem = conta(&texts_of_frame(&mut a, &ctx));
+    assert_eq!(sem, 0, "{sem} rótulos para {n_formas} formas de texto");
+}
+
+/// A legenda cobre as cores realmente usadas nas formas.
+#[test]
+fn legenda_usa_as_mesmas_cores_das_vistas() {
+    use crate::app::layout::LEGEND;
+    assert_eq!(legend_color(0), egui::Color32::from_rgb(80, 150, 255));
+    assert_eq!(legend_color(2), egui::Color32::from_rgb(255, 90, 90));
+    assert_eq!(LEGEND.len(), 9);
+    let nomes: Vec<_> = LEGEND.iter().map(|(n, _)| *n).collect();
+    assert!(nomes.iter().any(|n| n.contains("Corte")));
+    assert!(nomes.iter().any(|n| n.contains("construção")));
+}
+
+/// Recursos agrupados (texto) não giram e as propriedades dele não oferecem
+/// editar uma letra; formas soltas continuam girando.
+#[test]
+fn recurso_agrupado_nao_gira_e_forma_solta_gira() {
+    let mut a = app();
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa teste",
+        Vec3::new(60.0, 12.0, 40.0),
+    )));
+    a.generate_enclosure(enclosure::Part::Base, false);
+    a.solid = solid::build(&a.sk, BuildOpts::default());
+    let (p, n) = top_hit(&a).unwrap();
+    let v = picking::face_view(n);
+    a.finish.text = "AB".into();
+    a.place_finish_3d(
+        v,
+        view_point(v, p),
+        p[v.depth_axis()],
+        n[v.depth_axis()].signum(),
+    );
+    let antes = serde_json::to_string(a.sk.view(v)).unwrap();
+    a.rotate_selected();
+    assert_eq!(
+        serde_json::to_string(a.sk.view(v)).unwrap(),
+        antes,
+        "texto intacto"
+    );
+    assert!(a.status.contains("agrupados"), "{}", a.status);
+
+    a.add_shape(
+        v,
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::new(20.0, 10.0),
+                corner: Corner::default(),
+            },
+            Op::Cut,
+        ),
+    );
+    let tam = a.sk.view(v).last().unwrap().size();
+    a.rotate_selected();
+    let depois = a.sk.view(v).last().unwrap().size().unwrap();
+    assert_eq!(
+        tam.map(|t| (t.1, t.0)),
+        Some(depois),
+        "retângulo solto girou 90°"
+    );
+
+    // propriedades de um grupo desenham sem as medidas de uma letra
+    a.selected = Some((
+        v,
+        a.sk.view(v)
+            .iter()
+            .position(|s| s.group != 0 && !s.auto)
+            .unwrap(),
+    ));
+    a.select_ribbon_tab(RibbonTab::Sketch);
+    let ctx = egui::Context::default();
+    let _ = texts_of_frame(&mut a, &ctx);
+    let _ = texts_of_frame(&mut a, &ctx);
+    let t = texts_of_frame(&mut a, &ctx).join("\n");
+    assert!(t.contains("formas agrupadas"), "{t}");
+    assert!(
+        !t.contains("Larg"),
+        "não oferece editar a largura de uma letra"
+    );
+}

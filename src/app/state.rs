@@ -143,6 +143,9 @@ pub(crate) struct App {
     pub(crate) cut_spec: cuts::CutSpec,
     pub(crate) prim: primitives::PrimSpec,
     pub(crate) show_shapes: bool,
+    pub(crate) style_ready: bool,
+    /// Permite editar nas propriedades uma peça gerada automaticamente.
+    pub(crate) edit_auto: Option<(ViewKind, usize)>,
     pub(crate) show_help: bool,
     pub(crate) dim_edit: bool,
     pub(crate) finish: finish::FinishSpec,
@@ -272,6 +275,8 @@ impl App {
             cut_spec: cuts::CutSpec::default(),
             prim: primitives::PrimSpec::default(),
             show_shapes: true,
+            style_ready: false,
+            edit_auto: None,
             show_help: false,
             dim_edit: false,
             finish: finish::FinishSpec::default(),
@@ -552,6 +557,13 @@ impl App {
             return;
         };
         if i >= self.sk.view(k).len() {
+            return;
+        }
+        // cada forma gira em torno do próprio centro: num recurso agrupado isso
+        // embaralharia as peças (ex.: as letras de um texto)
+        if self.sk.view(k)[i].group != 0 && self.group_shapes(k, i).len() > 1 {
+            self.status =
+                "Girar não se aplica a recursos agrupados (texto, ventilação, postes).".into();
             return;
         }
         self.push_undo();

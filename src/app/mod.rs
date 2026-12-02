@@ -13,7 +13,7 @@ mod state;
 mod tree;
 mod views;
 
-pub(crate) use layout::{Layout, Pane};
+pub(crate) use layout::{Layout, Pane, legend_color};
 pub(crate) use ribbon::RibbonTab;
 pub(crate) use state::{App, DragPayload, Project, Tab, Tool, View2D};
 pub(crate) use views::{to_screen, to_world};
@@ -54,7 +54,31 @@ pub(crate) fn expand_path(p: &str) -> std::path::PathBuf {
 }
 
 impl App {
+    /// Textos um pouco maiores: as dicas pequenas eram difíceis de ler.
+    fn setup_style(&mut self, ctx: &egui::Context) {
+        if self.style_ready {
+            return;
+        }
+        self.style_ready = true;
+        ctx.global_style_mut(|s| {
+            use egui::TextStyle::*;
+            for (style, size) in [
+                (Small, 11.5),
+                (Body, 14.0),
+                (Button, 14.0),
+                (Monospace, 13.0),
+            ] {
+                if let Some(f) = s.text_styles.get_mut(&style) {
+                    f.size = size;
+                }
+            }
+            s.spacing.item_spacing = egui::vec2(8.0, 5.0);
+            s.spacing.button_padding = egui::vec2(8.0, 4.0);
+        });
+    }
+
     pub(crate) fn draw_ui(&mut self, ui: &mut egui::Ui) {
+        self.setup_style(ui.ctx());
         // Arrastar um arquivo do sistema para a janela: .fzz importa o projeto
         // inteiro; .fzpz acrescenta a peça à biblioteca.
         let dropped = ui.input(|i| i.raw.dropped_files.clone());
@@ -131,7 +155,8 @@ impl App {
             .resizable(true)
             .show(ui, |ui| self.side_panel(ui));
 
-        if self.show_shapes {
+        // O painel de formas só serve nas abas de desenho.
+        if self.show_shapes && matches!(self.ribbon, RibbonTab::Sketch | RibbonTab::Features) {
             egui::Panel::right("formas")
                 .default_size(230.0)
                 .min_size(200.0)

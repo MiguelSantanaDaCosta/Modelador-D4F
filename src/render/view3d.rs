@@ -234,7 +234,7 @@ impl App {
         if self.solid.is_none() && self.molds.is_empty() && rect.width() > 170.0 {
             let width = (rect.width() - 30.0).clamp(150.0, 360.0);
             let title = painter.layout(
-                "Comece em 1 Componentes".into(),
+                "Comece pela aba Componentes".into(),
                 FontId::proportional(if width < 250.0 { 15.0 } else { 18.0 }),
                 Color32::from_gray(228),
                 width - 20.0,

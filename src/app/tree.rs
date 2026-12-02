@@ -6,6 +6,9 @@ use crate::sketch::Shape;
 
 /// Texto curto de uma forma para a árvore.
 pub(crate) fn describe(s: &Shape) -> String {
+    if !s.name.is_empty() {
+        return s.name.clone();
+    }
     let what = match &s.geom {
         Geometry::Rect { min, max, .. } => {
             let d = (*max - *min).abs();
@@ -18,20 +21,44 @@ pub(crate) fn describe(s: &Shape) -> String {
     format!("{what} · {}", s.op.short())
 }
 
-/// Linhas visíveis de uma vista: formas soltas e um item por recurso agrupado.
-/// Devolve (índice da forma que representa a linha, formas na linha).
+/// Rótulo de uma linha da árvore: recursos de várias formas mostram a contagem.
+pub(crate) fn row_label(shapes: &[Shape], i: usize, n: usize) -> String {
+    let s = &shapes[i];
+    match (n > 1, s.name.is_empty()) {
+        (true, false) => format!("{} · {n} formas", s.name),
+        (true, true) => format!("Recurso {} · {n} formas", s.group),
+        _ => describe(s),
+    }
+}
+
+/// Linhas visíveis de uma vista: só formas do usuário (as geradas ficam num
+/// item recolhido), com um item por recurso agrupado. Devolve (índice da forma
+/// que representa a linha, formas na linha).
 pub(crate) fn rows(shapes: &[Shape]) -> Vec<(usize, usize)> {
     let mut seen: Vec<u32> = vec![];
     let mut out = vec![];
-    for (i, s) in shapes.iter().enumerate() {
+    for (i, s) in shapes.iter().enumerate().filter(|(_, s)| !s.auto) {
         if s.group == 0 {
             out.push((i, 1));
         } else if !seen.contains(&s.group) {
             seen.push(s.group);
-            out.push((i, shapes.iter().filter(|x| x.group == s.group).count()));
+            out.push((
+                i,
+                shapes
+                    .iter()
+                    .filter(|x| !x.auto && x.group == s.group)
+                    .count(),
+            ));
         }
     }
     out
+}
+
+/// (formas do usuário, formas geradas) de um conjunto de esboços.
+pub(crate) fn counts(sk: &crate::sketch::Sketches) -> (usize, usize) {
+    let all = sk.views.iter().flatten();
+    let auto = all.clone().filter(|s| s.auto).count();
+    (all.count() - auto, auto)
 }
 
 impl App {
@@ -43,7 +70,7 @@ impl App {
     }
 
     pub(crate) fn feature_tree(&mut self, ui: &mut egui::Ui) {
-        let height = (ui.available_height() * 0.42).clamp(150.0, 340.0);
+        let height = (ui.available_height() * 0.32).clamp(130.0, 300.0);
         egui::ScrollArea::vertical()
             .id_salt("arvore")
             .max_height(height)
@@ -99,15 +126,11 @@ impl App {
         } else {
             "Tampa"
         };
-        let count: usize = if active { &self.sk } else { &self.other_sk }
-            .views
-            .iter()
-            .map(Vec::len)
-            .sum();
+        let (mine, auto) = counts(if active { &self.sk } else { &self.other_sk });
         let title = if active {
-            format!("{name} (peça ativa) · {count} formas")
+            format!("{name} (peça ativa)")
         } else {
-            format!("{name} · {count} formas")
+            name.to_string()
         };
         let text = if active {
             egui::RichText::new(title)
@@ -121,6 +144,7 @@ impl App {
             .default_open(active)
             .show(ui, |ui| {
                 if !active {
+                    ui.label(format!("{mine} suas · {auto} geradas"));
                     if ui
                         .button("Ativar esta peça")
                         .on_hover_text("Recortes manuais e exportação passam a usar esta peça")
@@ -130,16 +154,31 @@ impl App {
                     }
                     return;
                 }
+                let mut any = false;
                 for view in ViewKind::ALL {
-                    self.tree_sketch(ui, view);
+                    any |= self.tree_sketch(ui, view);
+                }
+                if !any {
+                    ui.weak("Nada seu aqui ainda. Desenhe, use o painel Formas ou aplique um recurso.");
+                }
+                if auto > 0 {
+                    egui::CollapsingHeader::new(format!("Gerado automaticamente ({auto})"))
+                        .id_salt(("tree_auto", part as u8))
+                        .default_open(false)
+                        .show(ui, |ui| {
+                            ui.weak(
+                                "Cavidade, postes, suportes e recortes. Mude na aba Caixa; gerar de novo substitui.",
+                            );
+                        });
                 }
             });
     }
 
-    fn tree_sketch(&mut self, ui: &mut egui::Ui, view: ViewKind) {
+    /// Lista os esboços do usuário de uma vista; devolve se havia algum.
+    fn tree_sketch(&mut self, ui: &mut egui::Ui, view: ViewKind) -> bool {
         let list = rows(self.sk.view(view));
         if list.is_empty() {
-            return;
+            return false;
         }
         egui::CollapsingHeader::new(format!("Esboço {} ({})", view.name(), list.len()))
             .id_salt(("tree_sketch", view.index()))
@@ -147,14 +186,11 @@ impl App {
             .show(ui, |ui| {
                 let mut pick = None;
                 for (i, n) in &list {
-                    let s = &self.sk.view(view)[*i];
-                    let mut label = describe(s);
-                    if *n > 1 {
-                        label = format!("Recurso {} · {n} formas", s.group);
-                    }
+                    let shapes = self.sk.view(view);
+                    let label = row_label(shapes, *i, *n);
+                    let s = &shapes[*i];
                     let on = self.selected.is_some_and(|(v, j)| {
-                        v == view
-                            && (j == *i || (s.group != 0 && self.sk.view(view)[j].group == s.group))
+                        v == view && (j == *i || (s.group != 0 && shapes[j].group == s.group))
                     });
                     if ui.selectable_label(on, label).clicked() {
                         pick = Some(*i);
@@ -164,6 +200,7 @@ impl App {
                     self.select_shape_from_tree(view, i);
                 }
             });
+        true
     }
 
     fn tree_guides(&mut self, ui: &mut egui::Ui) {
@@ -219,6 +256,9 @@ mod tests {
     #[test]
     fn descricao_usa_termos_de_cad_e_a_operacao() {
         assert_eq!(describe(&rect(0, Op::Add)), "Retângulo 20.0×10.0 · Base");
+        let mut nomeada = rect(0, Op::Cut);
+        nomeada.name = "Texto \"OLA\"".into();
+        assert_eq!(describe(&nomeada), "Texto \"OLA\"");
         let c = Shape::new(
             Geometry::Circle {
                 center: Vec2::ZERO,
@@ -267,6 +307,28 @@ mod tests {
             assert!(!out.shapes.is_empty(), "{t:?}");
             out.textures_delta.clear();
         }
+    }
+
+    #[test]
+    fn formas_geradas_ficam_fora_da_lista_e_recursos_usam_o_nome() {
+        let mut gerada = rect(0, Op::Add);
+        gerada.auto = true;
+        let mut t1 = rect(4, Op::Cut);
+        t1.name = "Texto \"ECHOES\"".into();
+        let mut t2 = t1.clone();
+        t2.auto = false;
+        let mut sem_nome = rect(5, Op::Join);
+        sem_nome.name.clear();
+        let outro = rect(5, Op::Cut);
+        let shapes = vec![gerada, t1, t2, sem_nome, outro, rect(0, Op::Add)];
+        let linhas = rows(&shapes);
+        // gerada some; texto (2 formas) vira 1 linha; grupo 5 (2 formas); solta
+        assert_eq!(linhas, vec![(1, 2), (3, 2), (5, 1)]);
+        assert_eq!(row_label(&shapes, 1, 2), "Texto \"ECHOES\" · 2 formas");
+        assert_eq!(row_label(&shapes, 3, 2), "Recurso 5 · 2 formas");
+        let mut sk = crate::sketch::Sketches::default();
+        sk.view_mut(ViewKind::Top).extend(shapes);
+        assert_eq!(counts(&sk), (5, 1));
     }
 
     #[test]

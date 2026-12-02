@@ -144,6 +144,7 @@ impl App {
         let (w, h) = kind.nominal_size();
         let mut s = Shape::new(ports::profile(kind, self.snap_pt(at), w, h), Op::Cut);
         s.span = Some(self.blind_span(view, depth, sign));
+        s.name = format!("Saída {}", kind.label());
         let span = s.span.unwrap();
         self.add_shape(view, s);
         self.status = format!(
@@ -266,6 +267,7 @@ impl App {
         if !shape.is_valid() {
             return;
         }
+        shape.name = self.prim.kind.label().to_string();
         self.add_shape(view, shape);
         self.status = format!(
             "{} ({}) colocado na vista {}. Ctrl+Z desfaz.",
@@ -299,8 +301,16 @@ impl App {
         self.push_undo();
         self.next_group += 1;
         let n = shapes.len();
+        let name = match self.finish.kind {
+            finish::FinishKind::Text => {
+                let t: String = self.finish.text.chars().take(18).collect();
+                format!("Texto \"{t}\"")
+            }
+            other => other.label().to_string(),
+        };
         for mut s in shapes {
             s.group = self.next_group;
+            s.name = name.clone();
             self.sk.view_mut(view).push(s);
         }
         self.selected = Some((view, self.sk.view(view).len() - 1));
@@ -324,6 +334,7 @@ impl App {
         let mut s = Shape::new(self.cut_spec.geometry(at), Op::Cut);
         let span = self.blind_span(view, Some(depth), sign);
         s.span = Some(span);
+        s.name = self.cut_spec.kind.label().to_string();
         if !s.is_valid() {
             return;
         }
@@ -355,6 +366,9 @@ impl App {
                     for s in &mut shapes {
                         s.span = s.span.map(|(a, b)| (2.0 * depth - b, 2.0 * depth - a));
                     }
+                }
+                for s in &mut shapes {
+                    s.name = self.feature.label().to_string();
                 }
                 self.sk.view_mut(view).extend(shapes);
                 self.selected = Some((view, self.sk.view(view).len() - 1));

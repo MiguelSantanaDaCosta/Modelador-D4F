@@ -134,7 +134,7 @@ Achados da revisão visual das telas (todas as abas, projeto com 2 componentes):
   ferramenta está ativa; não há dica do que fazer com a ferramenta escolhida.
 
 Pacotes propostos (cada um com testes e commit):
-- **U1 – Painel limpo:** árvore só com o que é do usuário (gerado fica recolhido
+- **U1 – Painel limpo (concluído):** árvore só com o que é do usuário (gerado fica recolhido
   num único item); propriedades compactas e recolhíveis; textos legíveis; painel
   Formas só nas abas de desenho.
 - **U2 – Fluxo guiado + livre:** faixa de etapas (Componentes → Caixa → Detalhes →
@@ -146,7 +146,7 @@ Pacotes propostos (cada um com testes e commit):
 - **U4 – Edição direta:** alças de redimensionar nas formas simples, menu de
   contexto, Ctrl+D, setas movem, duplo clique edita; caixa de dimensões só onde
   faz sentido.
-- **U5 – Vistas legíveis:** rótulos só na seleção/passagem do mouse e agrupados,
+- **U5 – Vistas legíveis (concluído):** rótulos só na seleção/passagem do mouse e agrupados,
   legenda de cores, ocultar vistas pelo menu Layout em vez de "✕".
 
 ## Próximas implementações

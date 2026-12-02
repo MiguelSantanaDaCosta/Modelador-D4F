@@ -453,6 +453,38 @@ impl Layout {
     }
 }
 
+/// Cores usadas nas vistas 2D e o que cada uma significa.
+pub(crate) const LEGEND: [(&str, [u8; 3]); 9] = [
+    ("Base extrudada (volume da peça)", [80, 150, 255]),
+    ("Saliência extrudada (une)", [90, 210, 120]),
+    ("Corte extrudado (furo)", [255, 90, 90]),
+    ("Forma selecionada ou sob o mouse", [255, 220, 0]),
+    ("Componente (molde de referência)", [110, 160, 110]),
+    ("Conector ou furo de fixação", [255, 170, 60]),
+    ("Pino do componente", [230, 200, 90]),
+    ("Linha de construção", [120, 200, 220]),
+    ("Projeção de outra vista", [92, 118, 170]),
+];
+
+/// Cor da legenda pelo índice em `LEGEND`.
+pub(crate) fn legend_color(i: usize) -> Color32 {
+    let [r, g, b] = LEGEND[i].1;
+    Color32::from_rgb(r, g, b)
+}
+
+fn legend(ui: &mut egui::Ui) {
+    ui.label(egui::RichText::new("Cores das vistas").strong());
+    for (name, [r, g, b]) in LEGEND {
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(16.0, 12.0), Sense::hover());
+            ui.painter()
+                .rect_filled(rect, 2.0, Color32::from_rgb(r, g, b));
+            ui.label(name);
+        });
+    }
+    ui.small("Rótulos de profundidade (cego/une) aparecem na forma selecionada ou sob o mouse.");
+}
+
 impl App {
     /// Barra de vistas: clique foca; arraste um botão para uma vista para
     /// encaixá-la; ✕ oculta; botão oculto traz a vista de volta.
@@ -484,18 +516,6 @@ impl App {
                 if let Some(from) = r.dnd_release_payload::<Pane>() {
                     self.layout.dock(*from, pane, DockZone::Center);
                 }
-                if shown
-                    && self.layout.panes().len() > 1
-                    && super::icons::icon_button(
-                        ui,
-                        super::icons::Icon::Delete,
-                        &format!("Ocultar {}", pane.name()),
-                        true,
-                    )
-                    .clicked()
-                {
-                    self.layout.hide(pane);
-                }
             }
             ui.menu_button("Layout", |ui| {
                 if ui.button("Grade 2×2").clicked() {
@@ -510,7 +530,24 @@ impl App {
                     self.layout.preset_main_3d();
                     ui.close();
                 }
+                ui.separator();
+                ui.label("Vistas visíveis");
+                for pane in PANES {
+                    let mut vis = self.layout.visible(pane);
+                    let only = vis && self.layout.panes().len() <= 1;
+                    if ui
+                        .add_enabled(!only, egui::Checkbox::new(&mut vis, pane.name()))
+                        .changed()
+                    {
+                        if vis {
+                            self.layout.show(pane);
+                        } else {
+                            self.layout.hide(pane);
+                        }
+                    }
+                }
             });
+            ui.menu_button("Legenda", |ui| legend(ui));
             if ui
                 .add_enabled(self.layout.focus.is_some(), egui::Button::new("Todas"))
                 .on_hover_text("Mostrar todas as vistas visíveis (tecla 0)")

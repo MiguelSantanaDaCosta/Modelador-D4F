@@ -88,6 +88,11 @@ impl App {
         let Some(shape) = self.sk.view(view).get(i) else {
             return;
         };
+        // só para formas simples do usuário: não para recursos agrupados nem
+        // peças geradas (texto, postes), onde as medidas não fazem sentido
+        if shape.group != 0 || shape.auto {
+            return;
+        }
         let Some((w, h)) = shape.size() else {
             return;
         };

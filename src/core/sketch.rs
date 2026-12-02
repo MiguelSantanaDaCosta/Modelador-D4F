@@ -131,6 +131,10 @@ pub struct Shape {
     /// suportes colocados dentro dela não sejam apagados).
     #[serde(default)]
     pub pre: bool,
+    /// Nome do recurso criado pelo usuário (ex.: "Texto ECHOES"), mostrado na
+    /// árvore. Vazio em formas desenhadas à mão.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
 }
 
 pub const CIRCLE_SEGMENTS: usize = 64;
@@ -149,6 +153,7 @@ impl Shape {
             group: 0,
             auto: false,
             pre: false,
+            name: String::new(),
         }
     }
 

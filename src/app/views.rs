@@ -112,7 +112,7 @@ impl App {
             let green = if sel {
                 Color32::from_rgb(160, 230, 160)
             } else {
-                Color32::from_rgb(110, 160, 110)
+                legend_color(4)
             };
             painter.rect_filled(r, 0.0, Color32::from_rgba_unmultiplied(120, 170, 120, 26));
             painter.rect_stroke(r, 0.0, Stroke::new(1.0, green), StrokeKind::Middle);
@@ -139,7 +139,7 @@ impl App {
                     if pts.len() >= 3 {
                         painter.add(egui::Shape::closed_line(
                             pts,
-                            Stroke::new(1.0, Color32::from_rgb(255, 170, 60)),
+                            Stroke::new(1.0, legend_color(5)),
                         ));
                     }
                 } else {
@@ -148,7 +148,7 @@ impl App {
                     painter.rect_stroke(
                         r,
                         0.0,
-                        Stroke::new(1.0, Color32::from_rgb(255, 170, 60)),
+                        Stroke::new(1.0, legend_color(5)),
                         StrokeKind::Middle,
                     );
                 }
@@ -159,7 +159,7 @@ impl App {
                     painter.circle_stroke(
                         to_screen(rect, vw, c),
                         h.diameter / 2.0 * vw.zoom,
-                        Stroke::new(1.0, Color32::from_rgb(255, 170, 60)),
+                        Stroke::new(1.0, legend_color(5)),
                     );
                 }
                 for pin in &m.comp.pins {
@@ -167,7 +167,7 @@ impl App {
                     painter.circle_filled(
                         to_screen(rect, vw, c),
                         (pin.d / 2.0 * vw.zoom).max(1.0),
-                        Color32::from_rgba_unmultiplied(230, 200, 90, 150),
+                        legend_color(6).gamma_multiply(0.6),
                     );
                 }
             }
@@ -182,9 +182,9 @@ impl App {
                 projections::nearest_edge_point(a, b, h).distance(h) * vw.zoom <= 6.0
             });
             let stroke = if selected || hovered {
-                Stroke::new(2.0, Color32::from_rgb(255, 220, 0))
+                Stroke::new(2.0, legend_color(3))
             } else {
-                Stroke::new(1.0, Color32::from_rgb(92, 118, 170))
+                Stroke::new(1.0, legend_color(8))
             };
             painter.rect_stroke(r, 0.0, stroke, StrokeKind::Middle);
         }
@@ -194,18 +194,14 @@ impl App {
             let world = s.outline();
             let pts: Vec<Pos2> = world.iter().map(|p| to_screen(rect, vw, *p)).collect();
             let base = match s.op {
-                Op::Add => Color32::from_rgb(80, 150, 255),
-                Op::Join => Color32::from_rgb(90, 210, 120),
-                Op::Cut => Color32::from_rgb(255, 90, 90),
+                Op::Add => legend_color(0),
+                Op::Join => legend_color(1),
+                Op::Cut => legend_color(2),
             };
             let sel = self.selected == Some((kind, si));
             let stroke = Stroke::new(
                 if sel { 2.5 } else { 1.5 },
-                if sel {
-                    Color32::from_rgb(255, 220, 0)
-                } else {
-                    base
-                },
+                if sel { legend_color(3) } else { base },
             );
             let alpha = if s.op == Op::Cut && s.span.is_some() {
                 30
@@ -221,7 +217,10 @@ impl App {
             } else {
                 painter.add(egui::Shape::closed_line(pts, stroke));
             }
-            if let (Op::Cut | Op::Join, Some((a, b))) = (s.op, s.span) {
+            // O rótulo de profundidade só aparece na forma selecionada ou sob o
+            // mouse; escrever um por forma virava um borrão (ex.: texto gravado).
+            let hovered_shape = !sel && hover_world.is_some_and(|h| s.contains(h));
+            if let (true, Op::Cut | Op::Join, Some((a, b))) = (sel || hovered_shape, s.op, s.span) {
                 painter.text(
                     to_screen(rect, vw, s.center()),
                     Align2::CENTER_CENTER,
@@ -247,9 +246,9 @@ impl App {
                 projections::nearest_on_segment(*a, *b, h).distance(h) * vw.zoom <= 6.0
             });
             let (color, width) = if selected || hovered {
-                (Color32::from_rgb(255, 220, 0), 2.0)
+                (legend_color(3), 2.0)
             } else {
-                (Color32::from_rgb(120, 200, 220), 1.0)
+                (legend_color(7), 1.0)
             };
             painter.extend(egui::Shape::dashed_line(
                 &[sp, ep],
