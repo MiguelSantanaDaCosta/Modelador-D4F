@@ -44,6 +44,10 @@ pub struct PrintReport {
     pub gaps: Vec<GapCheck>,
     /// Faces candidatas, da melhor para a pior.
     pub ranking: Vec<FaceScore>,
+    /// Avisos extras (ex.: objeto que invade a caixa em modo Manter).
+    pub notes: Vec<String>,
+    /// Analisado no referencial do mundo (caixa deslocada incluída), e não no da caixa.
+    pub world: bool,
 }
 
 impl PrintReport {
@@ -74,6 +78,7 @@ impl PrintReport {
             + self.small.len()
             + self.gaps.iter().filter(|g| !g.ok()).count()
             + usize::from(self.interference.is_some_and(|v| v > 0.01))
+            + self.notes.len()
     }
 }
 
@@ -126,6 +131,8 @@ pub fn run(
         },
         gaps: gap_checks(enc, profile),
         ranking: rank_faces(solid, MAX_ANGLE, BRIDGE_LIMIT),
+        notes: vec![],
+        world: false,
     }
 }
 

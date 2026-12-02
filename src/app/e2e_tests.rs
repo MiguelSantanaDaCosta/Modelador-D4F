@@ -2625,3 +2625,184 @@ fn painel_mostra_a_sobreposicao_e_o_modo() {
     assert!(t.iter().any(|x| x.contains("Manter separados")), "{t:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+// ---------- Exportação e verificação com objetos ----------
+
+fn objetos_no_3mf(a: &mut App, nome: &str) -> String {
+    a.file = std::env::temp_dir()
+        .join(format!("{nome}-{}", std::process::id()))
+        .to_string_lossy()
+        .into();
+    a.export(true);
+    let caminho = format!("{}.3mf", a.file);
+    let bytes = std::fs::read(&caminho).unwrap_or_else(|e| panic!("{e}: {}", a.status));
+    let _ = std::fs::remove_file(&caminho);
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut m = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("3D/3dmodel.model").unwrap(), &mut m).unwrap();
+    m
+}
+
+#[test]
+fn exportar_combinacao_leva_caixa_e_objetos_com_cores() {
+    use crate::combine::BoxMode;
+    let dir = pasta_temp("exp_comb");
+    let mut a = caixa_e_cubo(&dir);
+    a.profile.apply_on_export = false;
+    // só a caixa: um objeto no 3MF
+    assert_eq!(
+        objetos_no_3mf(&mut a, "so-caixa")
+            .matches("<object ")
+            .count(),
+        1
+    );
+    // combinação em modo Manter: caixa + cubo, e o aviso de interpenetração
+    a.export_scope = ExportScope::Combination;
+    let m = objetos_no_3mf(&mut a, "comb-manter");
+    assert_eq!(m.matches("<object ").count(), 2, "{m:.200}");
+    assert_eq!(m.matches("<base ").count(), 2, "uma cor por peça");
+    assert!(a.status.contains("se interpenetram"), "{}", a.status);
+    // caixa fura o objeto: continuam duas peças e o aviso some
+    a.objects[0].box_mode = BoxMode::CutObject;
+    a.update_combined();
+    let m = objetos_no_3mf(&mut a, "comb-corta");
+    assert_eq!(m.matches("<object ").count(), 2);
+    assert!(!a.status.contains("se interpenetram"), "{}", a.status);
+    // fundir: vira uma peça só
+    a.objects[0].box_mode = BoxMode::Fuse;
+    a.update_combined();
+    assert_eq!(
+        objetos_no_3mf(&mut a, "comb-funde")
+            .matches("<object ")
+            .count(),
+        1
+    );
+    // sem a cor, sem materiais
+    a.export_color = false;
+    assert!(!objetos_no_3mf(&mut a, "comb-sem-cor").contains("basematerials"));
+    // só os objetos (ele está fundido, mas "objetos" exporta o objeto inteiro)
+    a.export_scope = ExportScope::Objects;
+    let m = objetos_no_3mf(&mut a, "so-objetos");
+    assert_eq!(m.matches("<object ").count(), 1);
+    assert!(a.status.contains("1 peça"), "{}", a.status);
+    // o escopo vai para o projeto
+    let json = serde_json::to_string(&a.project()).unwrap();
+    let mut b = App::new();
+    b.fz_rx = None;
+    b.restore_project(serde_json::from_str(&json).unwrap());
+    assert_eq!(b.export_scope, ExportScope::Objects);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn exportar_stl_junta_as_pecas_e_respeita_a_face_na_mesa() {
+    let dir = pasta_temp("exp_stl");
+    let mut a = caixa_e_cubo(&dir);
+    a.profile.apply_on_export = false;
+    a.export_scope = ExportScope::Combination;
+    a.file = std::env::temp_dir()
+        .join(format!("juntas-{}", std::process::id()))
+        .to_string_lossy()
+        .into();
+    let ler = |a: &mut App| {
+        a.export(false);
+        let c = format!("{}.stl", a.file);
+        let b = std::fs::read(&c).unwrap();
+        let _ = std::fs::remove_file(&c);
+        stl_extent(&b)
+    };
+    let (lo, hi) = ler(&mut a);
+    // o cubo invade a lateral: o conjunto é mais largo que a caixa sozinha
+    let (blo, bhi) = a.solid.as_ref().unwrap().bounds();
+    assert!(hi.x - lo.x > bhi.x - blo.x + 5.0, "{lo:?} {hi:?}");
+    // lado direito para baixo: tudo gira junto e se apoia em Z = 0
+    a.print_face = printcheck::PrintFace::Right;
+    let (lo2, hi2) = ler(&mut a);
+    assert!(lo2.z.abs() < 1e-3, "{lo2:?}");
+    assert!(
+        (hi2.z - (hi.x - lo.x)).abs() < 0.05,
+        "altura = largura do conjunto"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn objetos_sem_nada_visivel_nao_exportam() {
+    let mut a = app_com_caixa();
+    a.export_scope = ExportScope::Objects;
+    a.file = std::env::temp_dir()
+        .join(format!("vazio-{}", std::process::id()))
+        .to_string_lossy()
+        .into();
+    a.export(false);
+    assert!(a.status.contains("Nenhum objeto"), "{}", a.status);
+    assert!(!std::path::Path::new(&format!("{}.stl", a.file)).exists());
+    a.run_print_check();
+    assert!(a.status.contains("Nenhum objeto"), "{}", a.status);
+}
+
+#[test]
+fn verificacao_roda_sobre_a_combinacao_e_avisa_sobreposicao() {
+    use crate::combine::BoxMode;
+    let dir = pasta_temp("exp_check");
+    let mut a = caixa_e_cubo(&dir);
+    a.export_scope = ExportScope::Combination;
+    a.run_print_check();
+    let r = a.print_report.clone().unwrap();
+    assert!(r.world, "analisada no referencial do mundo");
+    assert_eq!(r.notes.len(), 1, "{:?}", r.notes);
+    assert!(r.notes[0].contains("modo Manter"));
+    assert!(r.warnings() >= 1);
+    assert_eq!(r.version, a.check_stamp());
+    // o relatório da caixa sozinha tem outro alcance
+    a.export_scope = ExportScope::Box;
+    assert_ne!(
+        r.version,
+        a.check_stamp(),
+        "mudar o escopo envelhece o relatório"
+    );
+    a.run_print_check();
+    let r2 = a.print_report.clone().unwrap();
+    assert!(!r2.world && r2.notes.is_empty());
+    assert_eq!(r2.version, a.solid_version);
+    // fundir resolve o aviso; mexer no objeto envelhece o relatório
+    a.export_scope = ExportScope::Combination;
+    a.objects[0].box_mode = BoxMode::Fuse;
+    a.update_combined();
+    a.run_print_check();
+    assert!(a.print_report.as_ref().unwrap().notes.is_empty());
+    let v = a.check_stamp();
+    a.objects[0].pos.x += 1.0;
+    a.update_combined();
+    assert_ne!(a.check_stamp(), v);
+    // o painel mostra o escopo e o aviso quando há
+    a.objects[0].box_mode = BoxMode::Keep;
+    a.update_combined();
+    a.run_print_check();
+    a.select_ribbon_tab(RibbonTab::Print);
+    let ctx = egui::Context::default();
+    let alta = |a: &mut App, t: f64| {
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                time: Some(t),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 3200.0))),
+                ..Default::default()
+            },
+            |ui| a.draw_ui(ui),
+        );
+        out.textures_delta.clear();
+        texts_in(&out.shapes)
+    };
+    let _ = alta(&mut a, 0.0);
+    let t = alta(&mut a, 0.1);
+    assert!(
+        t.iter().any(|x| x.contains("Caixa combinada + objetos")),
+        "{t:?}"
+    );
+    assert!(
+        t.iter()
+            .any(|x| x.contains("invade a caixa em modo Manter")),
+        "{t:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

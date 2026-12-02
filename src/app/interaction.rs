@@ -23,6 +23,7 @@ impl App {
             molds: self.molds.clone(),
             objects: self.objects.clone(),
             box_offset: self.box_offset,
+            export_scope: self.export_scope,
             profile: self.profile.clone(),
             enc: self.enc.clone(),
             other_sk: self.other_sk.clone(),
@@ -49,6 +50,7 @@ impl App {
         self.guides = p.guides;
         self.molds = p.molds;
         self.box_offset = p.box_offset;
+        self.export_scope = p.export_scope;
         let old = std::mem::replace(&mut self.objects, p.objects);
         self.attach_meshes(&old);
         self.drag_obj = None;

@@ -219,9 +219,9 @@ impl App {
 
         // Regiões de balanço que precisam de apoio (verificação de impressão)
         if let (true, Some(r)) = (self.show_overhangs, &self.print_report) {
-            if r.version == self.solid_version {
+            if r.version == self.check_stamp() {
                 for x in r.overhang.regions.iter().filter(|x| x.needs_support) {
-                    if let Some(p) = project(x.center + off) {
+                    if let Some(p) = project(x.center + if r.world { Vec3::ZERO } else { off }) {
                         let rad = (x.area.sqrt() * 0.25).clamp(5.0, 14.0);
                         painter.circle_stroke(
                             p,

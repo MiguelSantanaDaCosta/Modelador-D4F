@@ -2,6 +2,7 @@ mod actions;
 #[cfg(test)]
 mod e2e_tests;
 mod editing;
+mod export_parts;
 mod flow;
 mod help;
 mod icons;
@@ -27,6 +28,7 @@ use crate::circuit;
 use crate::cuts;
 use crate::enclosure::{self, EncParams, Feature};
 use crate::export;
+use crate::export::ExportScope;
 use crate::finish;
 use crate::fritzing;
 use crate::guides::Guides;

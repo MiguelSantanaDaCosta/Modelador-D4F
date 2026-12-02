@@ -174,8 +174,11 @@ guarda a malha original e uma lista de operações, reaplicadas com o Manifold.
   - [x] Escolha por objeto: manter separados, a caixa fura o objeto, o objeto fura a caixa ou fundir; o resultado aparece no 3D na hora, com desfazer.
   - [x] Posição da caixa no mundo (numérica ou arrastando no 3D com "Arrastar a caixa"); componentes e esboços acompanham.
   - Limites: a combinação vale para a peça ativa da caixa; fundir não gera objeto novo (isso entra na exportação, O4).
-- **O4 – Exportação e verificações**: exportar objeto(s) e a combinação (STL/3MF com
-  vários objetos e cores); rodar as verificações de impressão sobre o resultado.
+- **O4 – Exportação e verificações** (feito)
+  - [x] Escolha do que exportar: só a caixa, caixa combinada + objetos, ou só os objetos.
+  - [x] 3MF com uma peça por objeto e cor própria; STL com tudo numa malha; a face na mesa gira o conjunto.
+  - [x] Verificação de impressão sobre o conjunto exportado, com aviso de objetos que se interpenetram (modo Manter).
+  - Limites: a espessura de parede analisa só a caixa; o 3MF não agrupa os objetos num conjunto único para o fatiador.
 
 ## Próximas implementações
 Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):

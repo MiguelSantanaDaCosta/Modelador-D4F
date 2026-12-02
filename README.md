@@ -127,6 +127,37 @@ O 3MF leva a cor da aparência como material base (`displaycolor`), que
 visualizadores padrão mostram; o Bambu Studio pode preferir o filamento
 escolhido nele. A caixa "Incluir a cor da aparência no 3MF" desliga isso.
 
+## Objetos 3D importados
+
+Na aba **Componentes → Objetos 3D** (ou arrastando o arquivo para a janela) dá
+para importar modelos **STL** e **OBJ**. Cada arquivo vira um objeto com
+posição, rotação e escala; eles convivem com a caixa gerada e os moldes
+continuam sendo só referência.
+
+- **Seleção:** clique no 3D ou na árvore; Ctrl+clique soma ou remove; "Todos".
+  Mover (arrastando, setas ou números), girar 90°, escalar e assentar no plano
+  valem para o conjunto selecionado. Ctrl+D duplica, Del exclui.
+- **Edição não destrutiva:** o objeto guarda a malha original e uma lista de
+  operações. Com a ferramenta **Corte 3D**, clicar na face do objeto faz um
+  furo, janela, slot ou saída de porta (USB, HDMI, RJ45...); também há corte por
+  plano (X, Y ou Z). Cada operação pode ser ajustada (profundidade, posição),
+  reordenada ou removida. Exige malha fechada.
+- **Caixa × objeto:** o painel **Caixa e objetos** mostra, por objeto, o volume
+  que invade a caixa, a sombra vista de cima (área e perímetro) e deixa
+  escolher: manter separados, a caixa fura o objeto, o objeto fura a caixa ou
+  fundir. A caixa tem posição própria (números, ou "Arrastar a caixa no 3D") e
+  seus componentes a acompanham.
+- **Exportação:** em **Imprimir → O que exportar e verificar**: só a caixa
+  (como sempre), a caixa combinada com os objetos, ou só os objetos
+  (selecionados, ou todos). O 3MF leva uma peça por objeto, cada uma com sua cor;
+  o STL junta tudo numa malha. A face na mesa gira o conjunto inteiro. Na
+  combinação a caixa sai montada (sem virar a tampa nem compensar escala), e
+  objetos que invadem a caixa em modo Manter geram um aviso, porque as peças se
+  interpenetrariam na impressão.
+- **Verificação:** *Verificar tudo* analisa o mesmo conjunto que será exportado
+  (balanços, detalhes pequenos, folgas, orientação). A análise de espessura
+  continua só na caixa.
+
 ## Espessura de parede
 
 Na aba **Imprimir**, defina a espessura **Mínimo** e clique em **Analisar**. O

@@ -60,6 +60,8 @@ pub(crate) struct Project {
     #[serde(default)]
     pub(crate) box_offset: Vec3,
     #[serde(default)]
+    pub(crate) export_scope: ExportScope,
+    #[serde(default)]
     pub(crate) profile: Profile,
     #[serde(default)]
     pub(crate) enc: EncParams,
@@ -190,6 +192,7 @@ pub(crate) struct App {
     pub(crate) print_face: printcheck::PrintFace,
     /// Inclui a cor da aparência no 3MF.
     pub(crate) export_color: bool,
+    pub(crate) export_scope: ExportScope,
     /// Última verificação de impressão (vale enquanto o sólido não muda).
     pub(crate) print_report: Option<check::PrintReport>,
     pub(crate) show_overhangs: bool,
@@ -347,6 +350,7 @@ impl App {
             flip_print: false,
             print_face: printcheck::PrintFace::Auto,
             export_color: true,
+            export_scope: ExportScope::Box,
             print_report: None,
             show_overhangs: true,
             focus: [false; 3],

@@ -222,6 +222,15 @@ fn crease_edges(verts: &[Vec3], tris: &[[u32; 3]]) -> Vec<[u32; 2]> {
 }
 
 impl Solid {
+    /// Cópia do sólido (a malha é pequena; evita `Clone` espalhado).
+    pub fn clone_solid(&self) -> Solid {
+        Solid {
+            verts: self.verts.clone(),
+            tris: self.tris.clone(),
+            edges: self.edges.clone(),
+        }
+    }
+
     pub fn bounds(&self) -> (Vec3, Vec3) {
         let mut lo = Vec3::splat(f32::MAX);
         let mut hi = Vec3::splat(f32::MIN);

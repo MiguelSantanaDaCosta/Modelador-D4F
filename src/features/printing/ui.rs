@@ -1,6 +1,7 @@
 use crate::app::App;
 use crate::check::{self, PrintReport};
 use crate::egui;
+use crate::export::{self, ExportScope};
 use crate::printcheck::PrintFace;
 use crate::profile::{Material, NOZZLES, Printer};
 use crate::solid::{self, BuildOpts};
@@ -12,8 +13,23 @@ impl App {
     /// orientação escolhida, detalhes pequenos, folgas, interferência entre
     /// caixa e tampa, orientação sugerida e espessura de parede.
     pub(crate) fn run_print_check(&mut self) {
-        let report = {
-            let Some(solid) = self.solid.as_ref() else {
+        // fora do escopo "só a caixa", analisa o conjunto como será exportado
+        let merged = if self.export_scope == ExportScope::Box {
+            None
+        } else {
+            match self.export_pieces(BuildOpts::default(), false) {
+                Ok(p) => {
+                    let refs: Vec<&solid::Solid> = p.iter().map(|x| &x.solid).collect();
+                    Some(export::merge(&refs))
+                }
+                Err(e) => {
+                    self.status = e;
+                    return;
+                }
+            }
+        };
+        let mut report = {
+            let Some(solid) = merged.as_ref().or(self.solid.as_ref()) else {
                 self.status = "Sem sólido para verificar: desenhe ou gere a caixa primeiro.".into();
                 return;
             };
@@ -23,12 +39,13 @@ impl App {
             } else {
                 None
             };
+            let own = self.solid.as_ref();
             let (base, lid) = match self.enc_part {
-                crate::enclosure::Part::Base => (Some(solid), other.as_ref()),
-                crate::enclosure::Part::Lid => (other.as_ref(), Some(solid)),
+                crate::enclosure::Part::Base => (own, other.as_ref()),
+                crate::enclosure::Part::Lid => (other.as_ref(), own),
             };
             check::run(
-                self.solid_version,
+                self.check_stamp(),
                 solid,
                 self.print_face,
                 self.flip_print,
@@ -39,6 +56,14 @@ impl App {
                 &self.profile,
             )
         };
+        report.world = merged.is_some();
+        if self.export_scope == ExportScope::Combination {
+            report.notes = self
+                .keep_overlaps()
+                .into_iter()
+                .map(|o| format!("{o} invade a caixa em modo Manter: as peças se interpenetram."))
+                .collect();
+        }
         let n = report.warnings();
         self.status = if n == 0 {
             "Verificação de impressão: nada a corrigir.".into()
@@ -63,6 +88,18 @@ impl App {
             }
             ui.checkbox(&mut self.show_overhangs, "Marcar balanços no 3D");
         });
+        ui.label("O que exportar e verificar");
+        egui::ComboBox::from_id_salt("export_scope")
+            .width(260.0)
+            .selected_text(self.export_scope.label())
+            .show_ui(ui, |ui| {
+                for sc in ExportScope::ALL {
+                    ui.selectable_value(&mut self.export_scope, sc, sc.label());
+                }
+            });
+        if self.export_scope != ExportScope::Box && self.objects.is_empty() {
+            ui.weak("Importe objetos na aba Objetos 3D para usar este modo.");
+        }
         ui.label("Face na mesa");
         egui::ComboBox::from_id_salt("print_face")
             .width(260.0)
@@ -83,7 +120,7 @@ impl App {
             None => {
                 ui.weak("Clique em Verificar tudo para analisar o sólido atual.");
             }
-            Some(r) if r.version != self.solid_version => {
+            Some(r) if r.version != self.check_stamp() => {
                 ui.colored_label(
                     warn,
                     "O sólido mudou desde a última verificação. Verifique de novo.",
@@ -103,6 +140,9 @@ impl App {
         ok: Color32,
         warn: Color32,
     ) {
+        for n in &r.notes {
+            ui.colored_label(warn, n);
+        }
         let o = &r.overhang;
         let need: Vec<_> = o.regions.iter().filter(|x| x.needs_support).collect();
         if need.is_empty() {

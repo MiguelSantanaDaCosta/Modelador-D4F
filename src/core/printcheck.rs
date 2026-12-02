@@ -75,10 +75,9 @@ impl PrintFace {
     }
 }
 
-/// Gira o sólido de modo que a face de normal `down` fique para baixo (-Y) e
-/// apoia o resultado em Y = 0. Só rotações de 90°, então nada se deforma.
-pub fn reorient(s: &Solid, down: Vec3) -> Solid {
-    let rot = |v: Vec3| -> Vec3 {
+/// Rotação de 90° que leva a face de normal `down` para baixo (-Y).
+fn down_rotation(down: Vec3) -> impl Fn(Vec3) -> Vec3 {
+    move |v: Vec3| {
         if down.y < -0.5 {
             v
         } else if down.y > 0.5 {
@@ -92,17 +91,38 @@ pub fn reorient(s: &Solid, down: Vec3) -> Solid {
         } else {
             Vec3::new(-v.y, v.x, v.z) // -90° em Z
         }
-    };
-    let mut verts: Vec<Vec3> = s.verts.iter().map(|v| rot(*v)).collect();
-    let min_y = verts.iter().map(|v| v.y).fold(f32::MAX, f32::min);
-    if min_y.is_finite() {
-        verts.iter_mut().for_each(|v| v.y -= min_y);
     }
-    Solid {
-        verts,
-        tris: s.tris.clone(),
-        edges: s.edges.clone(),
+}
+
+/// Gira o sólido de modo que a face de normal `down` fique para baixo (-Y) e
+/// apoia o resultado em Y = 0. Só rotações de 90°, então nada se deforma.
+pub fn reorient(s: &Solid, down: Vec3) -> Solid {
+    reorient_many(&[s], down).remove(0)
+}
+
+/// Como `reorient`, mas para várias peças que giram juntas e se apoiam no
+/// mesmo plano (a posição de uma em relação à outra não muda).
+pub fn reorient_many(parts: &[&Solid], down: Vec3) -> Vec<Solid> {
+    let rot = down_rotation(down);
+    let mut out: Vec<Solid> = parts
+        .iter()
+        .map(|s| Solid {
+            verts: s.verts.iter().map(|v| rot(*v)).collect(),
+            tris: s.tris.clone(),
+            edges: s.edges.clone(),
+        })
+        .collect();
+    let min_y = out
+        .iter()
+        .flat_map(|s| s.verts.iter())
+        .map(|v| v.y)
+        .fold(f32::MAX, f32::min);
+    if min_y.is_finite() && min_y != f32::MAX {
+        out.iter_mut()
+            .flat_map(|s| s.verts.iter_mut())
+            .for_each(|v| v.y -= min_y);
     }
+    out
 }
 
 /// Região de superfície que precisa de atenção na impressão.
