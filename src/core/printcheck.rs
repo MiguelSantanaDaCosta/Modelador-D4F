@@ -96,6 +96,7 @@ fn down_rotation(down: Vec3) -> impl Fn(Vec3) -> Vec3 {
 
 /// Gira o sólido de modo que a face de normal `down` fique para baixo (-Y) e
 /// apoia o resultado em Y = 0. Só rotações de 90°, então nada se deforma.
+#[cfg(test)]
 pub fn reorient(s: &Solid, down: Vec3) -> Solid {
     reorient_many(&[s], down).remove(0)
 }
