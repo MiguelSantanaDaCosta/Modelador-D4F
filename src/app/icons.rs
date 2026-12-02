@@ -38,6 +38,9 @@ pub(crate) enum Icon {
     Projection,
     Fit,
     Export,
+    Duplicate,
+    Floor,
+    Object,
 }
 
 /// Cor de destaque (selecionado) e de traço padrão.
@@ -308,6 +311,30 @@ impl Icon {
                 fill(&[(0.5, 0.76), (0.28, 0.52), (0.72, 0.52)]);
                 line(&[(0.14, 0.72), (0.14, 0.9), (0.86, 0.9), (0.86, 0.72)]);
             }
+            Icon::Duplicate => {
+                rect(0.12, 0.12, 0.58, 0.58);
+                rect(0.42, 0.42, 0.88, 0.88);
+            }
+            Icon::Floor => {
+                // caixa pousando sobre o plano, com seta para baixo
+                rect(0.3, 0.1, 0.7, 0.42);
+                line(&[(0.5, 0.46), (0.5, 0.64)]);
+                fill(&[(0.5, 0.76), (0.4, 0.62), (0.6, 0.62)]);
+                line(&[(0.1, 0.9), (0.9, 0.9)]);
+            }
+            Icon::Object => {
+                // cubo em perspectiva
+                closed(&[
+                    (0.5, 0.1),
+                    (0.86, 0.3),
+                    (0.86, 0.7),
+                    (0.5, 0.9),
+                    (0.14, 0.7),
+                    (0.14, 0.3),
+                ]);
+                line(&[(0.14, 0.3), (0.5, 0.5), (0.86, 0.3)]);
+                line(&[(0.5, 0.5), (0.5, 0.9)]);
+            }
         }
     }
 }
@@ -455,11 +482,48 @@ pub(crate) fn icon_button(ui: &mut Ui, icon: Icon, hint: &str, enabled: bool) ->
     resp.on_hover_text(hint)
 }
 
+/// Botão pequeno com ícone e rótulo curto lado a lado (ações em painéis).
+pub(crate) fn icon_label_button(ui: &mut Ui, icon: Icon, label: &str, hint: &str) -> Response {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), font, ui.visuals().text_color());
+    let pad = vec2(7.0, 4.0);
+    let icon_w = 16.0;
+    let size = vec2(
+        pad.x * 2.0 + icon_w + 5.0 + galley.size().x,
+        galley.size().y.max(icon_w) + pad.y * 2.0,
+    );
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    if ui.is_rect_visible(rect) {
+        let vis = ui.visuals();
+        let w = if resp.is_pointer_button_down_on() {
+            &vis.widgets.active
+        } else if resp.hovered() {
+            &vis.widgets.hovered
+        } else {
+            &vis.widgets.inactive
+        };
+        ui.painter().rect_filled(rect, 4.0, w.weak_bg_fill);
+        let ic = Rect::from_min_size(
+            Pos2::new(rect.min.x + pad.x, rect.center().y - icon_w / 2.0),
+            Vec2::splat(icon_w),
+        );
+        icon.paint(ui.painter(), ic, w.fg_stroke.color);
+        ui.painter().galley(
+            Pos2::new(ic.max.x + 5.0, rect.center().y - galley.size().y / 2.0),
+            galley,
+            w.fg_stroke.color,
+        );
+    }
+    resp.on_hover_text(hint)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 33] = [
+    const ALL: [Icon; 36] = [
         Icon::Select,
         Icon::Rect,
         Icon::Circle,
@@ -493,6 +557,9 @@ mod tests {
         Icon::Projection,
         Icon::Fit,
         Icon::Export,
+        Icon::Duplicate,
+        Icon::Floor,
+        Icon::Object,
     ];
 
     #[test]

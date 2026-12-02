@@ -155,8 +155,27 @@ impl App {
             );
         }
 
+        // Pré-visualização do furo num objeto importado: no plano real da face,
+        // com o eixo do furo mostrando a profundidade
+        let amber = Color32::from_rgb(255, 200, 40);
+        let obj_preview = match (self.tool, self.obj.hover_cut) {
+            (Tool::Cut3d, Some((id, p, n))) => self.object_cut_preview(id, p, n),
+            _ => None,
+        };
+        if let Some((ring, axis)) = &obj_preview {
+            let pts: Vec<Pos2> = ring.iter().filter_map(|q| project(*q)).collect();
+            if pts.len() >= 3 {
+                painter.add(egui::Shape::closed_line(pts, Stroke::new(2.0, amber)));
+            }
+            if let (Some(a), Some(b)) = (project(axis[0]), project(axis[1])) {
+                painter.line_segment([a, b], Stroke::new(1.2, amber.gamma_multiply(0.7)));
+                painter.circle_filled(b, 2.5, amber);
+            }
+        }
+
         // Pré-visualização do recorte sob o mouse
-        if let (true, Some((p, n))) = (
+        if let (true, true, Some((p, n))) = (
+            obj_preview.is_none(),
             matches!(self.tool, Tool::Cut3d | Tool::Finish | Tool::Place),
             self.cut_hover,
         ) {

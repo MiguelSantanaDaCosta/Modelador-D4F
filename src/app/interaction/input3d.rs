@@ -82,6 +82,7 @@ impl App {
             return true;
         }
         self.cut_hover = None;
+        self.obj.hover_cut = None;
         if self.tool == Tool::LidScrew && resp.clicked_by(PointerButton::Primary) {
             if let Some((p, _)) = surface {
                 self.add_lid_screw(p.x, p.z);
@@ -100,6 +101,7 @@ impl App {
             } else {
                 None
             };
+            self.obj.hover_cut = obj.filter(|_| resp.hovered());
             self.cut_hover = obj
                 .map(|(_, p, n)| (p - off, n))
                 .or(hit)

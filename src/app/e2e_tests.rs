@@ -793,6 +793,23 @@ fn inspecao_visual_da_interface() {
     a.update_combined();
     a.tab = Tab::Objects;
     rasterize_ui(&mut a, 1500, 1500, &format!("{dir}/ui_objetos.rgb"));
+
+    // prévia do furo no objeto, vista só no 3D
+    a.set_tool(Tool::Cut3d);
+    a.cut_spec.diameter = 6.0;
+    a.obj.cut_depth = 8.0;
+    let (olo, ohi) = a.obj.list[0].bounds().unwrap();
+    a.obj.hover_cut = Some((
+        id,
+        Vec3::new((olo.x + ohi.x) / 2.0, ohi.y, (olo.z + ohi.z) / 2.0),
+        Vec3::Y,
+    ));
+    a.view3d.target = (olo + ohi) / 2.0;
+    a.view3d.dist = 70.0;
+    a.view3d.yaw = 0.6;
+    a.view3d.pitch = 0.7;
+    a.layout.focus = Some(Pane::Iso);
+    rasterize_ui(&mut a, 1500, 900, &format!("{dir}/ui_previa.rgb"));
     let _ = std::fs::remove_dir_all(pasta);
 }
 
@@ -3116,4 +3133,70 @@ fn interface_nao_usa_simbolos_que_a_fonte_nao_desenha() {
         achados.is_empty(),
         "símbolos sem glifo na fonte: {achados:#?}"
     );
+}
+
+#[test]
+fn previa_do_furo_no_objeto_usa_o_plano_real_da_face() {
+    let dir = pasta_temp("previa_furo");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&cubo_obj(&dir, "p.obj", 20.0));
+    let id = a.obj.list[0].id;
+    a.cut_spec.diameter = 6.0;
+    a.obj.cut_depth = 4.0;
+    let (lo, hi) = a.obj.list[0].bounds().unwrap();
+    let centro = (lo + hi) / 2.0;
+    // face +X: o contorno fica no plano x = hi.x, com raio 3 em torno do ponto
+    let p = Vec3::new(hi.x, centro.y, centro.z);
+    let (anel, eixo) = a.object_cut_preview(id, p, Vec3::X).unwrap();
+    assert!(
+        anel.iter().all(|q| (q.x - hi.x).abs() < 0.1),
+        "no plano da face"
+    );
+    assert!(
+        anel.iter().all(|q| ((*q - p).length() - 3.0).abs() < 0.1),
+        "raio do furo"
+    );
+    assert!(
+        (eixo[1] - eixo[0]).length() - 4.0 < 1e-3,
+        "o eixo tem a profundidade"
+    );
+    assert!(
+        (eixo[1].x - (hi.x - 4.0)).abs() < 1e-3,
+        "o eixo entra no objeto"
+    );
+    // objeto girado 90° em Y: o plano e o raio acompanham a face girada
+    a.obj.list[0].rot = Vec3::new(0.0, 90.0, 0.0);
+    let (lo, hi) = a.obj.list[0].bounds().unwrap();
+    let c = (lo + hi) / 2.0;
+    let p = Vec3::new(c.x, c.y, hi.z);
+    let (anel, _) = a.object_cut_preview(id, p, Vec3::Z).unwrap();
+    assert!(anel.iter().all(|q| (q.z - hi.z).abs() < 0.1));
+    assert!(anel.iter().all(|q| ((*q - p).length() - 3.0).abs() < 0.1));
+    // o furo real acontece onde a pré-visualização mostrou
+    let antes = a.obj.list[0].to_solid().unwrap().volume().abs();
+    a.cut_object_face(id, p, Vec3::Z);
+    let depois = a.obj.list[0].to_solid().unwrap().volume().abs();
+    let esperado = std::f32::consts::PI * 9.0 * 4.0;
+    assert!(
+        (antes - depois - esperado).abs() < 3.0,
+        "{antes} -> {depois}"
+    );
+    // a prévia é desenhada com o mouse sobre o objeto, sem quebrar o quadro
+    a.set_tool(Tool::Cut3d);
+    a.view3d.yaw = 0.0;
+    a.view3d.pitch = 0.0;
+    a.view3d.target = c;
+    a.view3d.dist = 80.0;
+    a.layout.focus = Some(Pane::Iso);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let m = a.layout_area.center();
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(m)]);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(m)]);
+    assert!(a.obj.hover_cut.is_some(), "o alvo da prévia é o objeto");
+    a.set_tool(Tool::Select);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(m)]);
+    assert!(a.obj.hover_cut.is_none(), "fora do Corte 3D não há prévia");
+    let _ = std::fs::remove_dir_all(dir);
 }

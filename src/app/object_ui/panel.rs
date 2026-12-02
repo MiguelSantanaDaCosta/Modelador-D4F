@@ -230,28 +230,47 @@ impl App {
     }
 
     pub(super) fn object_actions(&mut self, ui: &mut egui::Ui) {
-        ui.separator();
+        use super::super::icons::{Icon, icon_label_button};
+        ui.add_space(2.0);
         ui.horizontal_wrapped(|ui| {
-            for (name, axis) in [
-                ("Girar X 90°", Vec3::X),
-                ("Girar Y 90°", Vec3::Y),
-                ("Girar Z 90°", Vec3::Z),
-            ] {
-                if ui.button(name).clicked() {
+            ui.spacing_mut().item_spacing = egui::vec2(5.0, 5.0);
+            for (name, axis) in [("X", Vec3::X), ("Y", Vec3::Y), ("Z", Vec3::Z)] {
+                if icon_label_button(
+                    ui,
+                    Icon::Rotate,
+                    name,
+                    &format!("Girar 90° em torno do eixo {name}"),
+                )
+                .clicked()
+                {
                     self.rotate_objects(axis, 90.0);
                 }
             }
-            if ui.button("Assentar no plano").clicked() {
+            if icon_label_button(
+                ui,
+                Icon::Floor,
+                "Assentar",
+                "Apoiar a seleção no plano Y = 0",
+            )
+            .clicked()
+            {
                 self.drop_objects_to_floor();
             }
-        });
-        ui.horizontal(|ui| {
-            if ui.button("Duplicar (Ctrl+D)").clicked() {
+            if icon_label_button(
+                ui,
+                Icon::Duplicate,
+                "Duplicar",
+                "Duplicar a seleção (Ctrl+D)",
+            )
+            .clicked()
+            {
                 self.duplicate_objects();
             }
-            if ui.button("Excluir (Del)").clicked() {
+            if icon_label_button(ui, Icon::Delete, "Excluir", "Excluir a seleção (Del)").clicked()
+            {
                 self.delete_objects();
             }
         });
+        ui.add_space(2.0);
     }
 }

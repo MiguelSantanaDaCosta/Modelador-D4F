@@ -142,6 +142,9 @@ continuam sendo só referência.
   furo, janela, slot ou saída de porta (USB, HDMI, RJ45...); também há corte por
   plano (X, Y ou Z). Cada operação pode ser ajustada (profundidade, posição),
   reordenada ou removida. Exige malha fechada.
+- **Pré-visualização do furo:** com o Corte 3D, passar o mouse numa face do
+  objeto mostra o contorno exato do furo no plano da face (também com o objeto
+  girado) e uma linha com a profundidade para dentro.
 - **Caixa × objeto:** o painel **Caixa e objetos** mostra, por objeto, o volume
   que invade a caixa, a sombra vista de cima (área e perímetro) e deixa
   escolher: manter separados, a caixa fura o objeto, o objeto fura a caixa ou

@@ -47,6 +47,36 @@ impl App {
         }
     }
 
+    /// Contorno (no mundo) do furo que o Corte 3D faria no ponto `p` da face de
+    /// normal `n` de um objeto, e o eixo do furo (da face para dentro). Usa a
+    /// mesma base local do corte real, então vale também com o objeto girado.
+    pub(crate) fn object_cut_preview(
+        &self,
+        id: u32,
+        p: Vec3,
+        n: Vec3,
+    ) -> Option<(Vec<Vec3>, [Vec3; 2])> {
+        let i = self.object_index(id)?;
+        let m = self.obj.list[i].matrix();
+        let n = n.normalize_or_zero();
+        let local_n = m.transpose().transform_vector3(n).normalize_or_zero();
+        let (ul, vl, _) = crate::objedit::frame(local_n);
+        let u = m.transform_vector3(ul).normalize_or_zero();
+        let v = m.transform_vector3(vl).normalize_or_zero();
+        let lift = n * 0.05;
+        let ring = Shape::new(self.cut_spec.geometry(Vec2::ZERO), Op::Cut)
+            .outline()
+            .iter()
+            .map(|q| p + u * q.x + v * q.y + lift)
+            .collect();
+        let depth = if self.obj.cut_depth <= 0.0 {
+            10.0
+        } else {
+            self.obj.cut_depth
+        };
+        Some((ring, [p, p - n * depth]))
+    }
+
     /// Corta o objeto por um plano do mundo (eixo 0=X, 1=Y, 2=Z).
     pub(crate) fn plane_cut_object(
         &mut self,

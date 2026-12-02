@@ -23,6 +23,8 @@ pub(crate) struct ObjectsState {
     pub(crate) plane_flip: bool,
     pub(crate) scale_pct: f32,
     pub(crate) drag: Option<ObjDrag>,
+    /// Objeto, ponto e normal (mundo) sob o mouse com o Corte 3D, para a pré-visualização.
+    pub(crate) hover_cut: Option<(u32, Vec3, Vec3)>,
     /// Onde a caixa (com seus componentes) está no mundo, em mm.
     pub(crate) box_offset: Vec3,
     /// Arrastar a caixa pelo 3D em vez de selecionar.
@@ -50,6 +52,7 @@ impl ObjectsState {
             plane_flip: false,
             scale_pct: 100.0,
             drag: None,
+            hover_cut: None,
             box_offset: Vec3::ZERO,
             move_box: false,
             combined: Combined::default(),
