@@ -51,8 +51,6 @@ impl App {
 
     /// Painel "Caixa × objetos": posição da caixa e escolha por objeto.
     pub(super) fn box_panel(&mut self, ui: &mut egui::Ui) {
-        ui.separator();
-        ui.label(egui::RichText::new("Caixa e objetos").strong());
         if self.solid.is_none() {
             ui.small("Gere a caixa para combiná-la com os objetos.");
             return;

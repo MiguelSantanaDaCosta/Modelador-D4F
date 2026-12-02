@@ -162,7 +162,7 @@ impl App {
             }
             if !m.comp.connectors.is_empty() {
                 ui.separator();
-                ui.label("Conectores → criar recorte");
+                ui.label("Conectores: criar recorte");
                 ui.add(
                     egui::DragValue::new(&mut self.cut_depth)
                         .speed(0.1)

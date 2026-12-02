@@ -223,7 +223,7 @@ impl App {
                         }
                     );
                     if !notes.is_empty() {
-                        self.status.push_str(&format!("  ⚠ {notes}"));
+                        self.status.push_str(&format!("  ATENÇÃO: {notes}"));
                     }
                 }
             }

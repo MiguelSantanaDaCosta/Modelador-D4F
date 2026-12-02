@@ -19,7 +19,7 @@ impl App {
         let span = s.span.unwrap();
         self.add_shape(view, s);
         self.status = format!(
-            "Recorte de {} na peça ativa: {:.1} × {:.1} mm, cego {:.0}→{:.0} mm",
+            "Recorte de {} na peça ativa: {:.1} × {:.1} mm, cego de {:.0} a {:.0} mm",
             kind.label(),
             w,
             h,
@@ -211,7 +211,7 @@ impl App {
         }
         self.add_shape(view, s);
         self.status = format!(
-            "{} na face {}: cego {:.0}→{:.0} mm. Ctrl+Z desfaz.",
+            "{} na face {}: cego de {:.0} a {:.0} mm. Ctrl+Z desfaz.",
             self.cut_spec.kind.label(),
             view.name(),
             span.0,

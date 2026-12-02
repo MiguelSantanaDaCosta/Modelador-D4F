@@ -35,20 +35,25 @@ impl App {
             });
     }
 
-    /// Aba de objetos 3D: importar, selecionar e transformar.
+    /// Aba de objetos 3D, em seções que abrem e fecham: importar, seleção e
+    /// ações rápidas, posição e tamanho, operações e caixa × objetos.
     pub(crate) fn tab_objects(&mut self, ui: &mut egui::Ui) {
-        ui.label("Importar modelo 3D (STL ou OBJ)");
-        ui.horizontal(|ui| {
-            ui.text_edit_singleline(&mut self.obj.path);
-            if ui.button("Importar").clicked() {
-                let p = self.obj.path.clone();
-                self.import_model(&p);
-            }
-        });
-        ui.small("Ou arraste um arquivo .stl/.obj para a janela. Cada arquivo vira um objeto.");
-        ui.separator();
+        let vazio = self.obj.list.is_empty();
+        egui::CollapsingHeader::new(egui::RichText::new("Importar modelo 3D").strong())
+            .id_salt("obj_sec_importar")
+            .default_open(vazio)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.text_edit_singleline(&mut self.obj.path);
+                    if ui.button("Importar").clicked() {
+                        let p = self.obj.path.clone();
+                        self.import_model(&p);
+                    }
+                });
+                ui.small("STL ou OBJ. Também dá para arrastar o arquivo para a janela.");
+            });
         if self.obj.list.is_empty() {
-            ui.label("Nenhum objeto importado ainda.");
+            ui.weak("Nenhum objeto importado ainda.");
             return;
         }
         ui.horizontal(|ui| {
@@ -64,13 +69,58 @@ impl App {
                 self.obj.selected.clear();
             }
         });
-        ui.small("Clique no 3D ou na árvore; Ctrl+clique soma ou remove da seleção.");
+        if self.obj.selected.is_empty() {
+            ui.small("Clique no 3D ou na árvore; Ctrl+clique soma ou remove da seleção.");
+        } else {
+            // ações rápidas logo abaixo da seleção, sem rolar até o fim
+            self.object_actions(ui);
+        }
         match self.obj.selected.len() {
             0 => {}
-            1 => self.object_props(ui),
-            _ => self.group_props(ui),
+            1 => {
+                egui::CollapsingHeader::new(egui::RichText::new("Posição e tamanho").strong())
+                    .id_salt("obj_sec_posicao")
+                    .default_open(true)
+                    .show(ui, |ui| self.object_props(ui));
+                let n = self
+                    .obj
+                    .selected
+                    .first()
+                    .and_then(|id| self.object_index(*id))
+                    .map_or(0, |i| self.obj.list[i].ops.len());
+                egui::CollapsingHeader::new(
+                    egui::RichText::new(format!("Operações ({n})")).strong(),
+                )
+                .id_salt("obj_sec_operacoes")
+                .default_open(n > 0)
+                .show(ui, |ui| {
+                    if let Some(i) = self
+                        .obj
+                        .selected
+                        .first()
+                        .and_then(|id| self.object_index(*id))
+                    {
+                        self.ops_list(ui, i);
+                    }
+                });
+            }
+            _ => {
+                egui::CollapsingHeader::new(egui::RichText::new("Conjunto").strong())
+                    .id_salt("obj_sec_conjunto")
+                    .default_open(true)
+                    .show(ui, |ui| self.group_props(ui));
+            }
         }
-        self.box_panel(ui);
+        let sobrepoem = self.obj.combined.overlaps.len();
+        let titulo = if sobrepoem == 0 {
+            "Caixa e objetos".to_string()
+        } else {
+            format!("Caixa e objetos ({sobrepoem} sobrepõe)")
+        };
+        egui::CollapsingHeader::new(egui::RichText::new(titulo).strong())
+            .id_salt("obj_sec_caixa")
+            .default_open(true)
+            .show(ui, |ui| self.box_panel(ui));
     }
 
     pub(super) fn object_props(&mut self, ui: &mut egui::Ui) {
@@ -133,8 +183,6 @@ impl App {
             dv(ui, &mut o.scale.z, "Z ", 0.01);
             o.scale = o.scale.max(Vec3::splat(0.01));
         });
-        self.ops_list(ui, i);
-        self.object_actions(ui);
     }
 
     pub(super) fn group_props(&mut self, ui: &mut egui::Ui) {
@@ -179,7 +227,6 @@ impl App {
                 self.scale_objects(self.obj.scale_pct / 100.0);
             }
         });
-        self.object_actions(ui);
     }
 
     pub(super) fn object_actions(&mut self, ui: &mut egui::Ui) {

@@ -776,6 +776,24 @@ fn inspecao_visual_da_interface() {
     a.run_print_check();
     a.select_ribbon_tab(RibbonTab::Print);
     rasterize_ui(&mut a, 1500, 1500, &format!("{dir}/ui_verificacao.rgb"));
+
+    // aba Objetos 3D com um objeto selecionado, uma operação e sobreposição
+    let pasta = pasta_temp("insp_obj");
+    let (lo, hi) = a.solid.as_ref().unwrap().bounds();
+    a.import_model(&cubo_obj(&pasta, "sensor.obj", 20.0));
+    a.obj.list[0].pos = Vec3::new(hi.x + 2.0, lo.y, (lo.z + hi.z) / 2.0);
+    a.cut_spec.diameter = 5.0;
+    let id = a.obj.list[0].id;
+    let (olo, ohi) = a.obj.list[0].bounds().unwrap();
+    a.cut_object_face(
+        id,
+        Vec3::new(ohi.x, (olo.y + ohi.y) / 2.0, (olo.z + ohi.z) / 2.0),
+        Vec3::X,
+    );
+    a.update_combined();
+    a.tab = Tab::Objects;
+    rasterize_ui(&mut a, 1500, 1500, &format!("{dir}/ui_objetos.rgb"));
+    let _ = std::fs::remove_dir_all(pasta);
 }
 
 /// Clicar numa forma do painel e depois na vista 2D coloca a forma; arrastar
@@ -3060,4 +3078,42 @@ fn arrastar_objeto_adia_a_combinacao_e_ao_soltar_ela_sai_exata() {
     assert!(a.obj.combined.overlaps.is_empty());
     assert!((a.view_solid().unwrap().volume().abs() - caixa).abs() < 0.5);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A fonte padrão do egui não desenha estes símbolos (viram quadrados vazios).
+/// Eles não podem aparecer em texto de interface.
+#[test]
+fn interface_nao_usa_simbolos_que_a_fonte_nao_desenha() {
+    const PROIBIDOS: &str = "▲▼✕→←↑↓⚠≤≥";
+    fn varrer(dir: &std::path::Path, achados: &mut Vec<String>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                varrer(&p, achados);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                let nome = p.to_string_lossy().to_string();
+                if nome.contains("tests") || nome.contains("e2e") {
+                    continue;
+                }
+                for (n, l) in std::fs::read_to_string(&p).unwrap().lines().enumerate() {
+                    let t = l.trim_start();
+                    if t.starts_with("//") {
+                        continue;
+                    }
+                    if let Some(c) = l.chars().find(|c| PROIBIDOS.contains(*c)) {
+                        achados.push(format!("{nome}:{}: '{c}'", n + 1));
+                    }
+                }
+            }
+        }
+    }
+    let mut achados = vec![];
+    varrer(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut achados,
+    );
+    assert!(
+        achados.is_empty(),
+        "símbolos sem glifo na fonte: {achados:#?}"
+    );
 }

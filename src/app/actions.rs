@@ -38,7 +38,7 @@ impl App {
                 let fit_note = if fits {
                     ""
                 } else {
-                    "  ⚠ NÃO CABE na mesa da impressora"
+                    "  ATENÇÃO: NÃO CABE na mesa da impressora"
                 };
                 if self.print.scope == ExportScope::Box {
                     format!(
@@ -55,7 +55,10 @@ impl App {
                         if overlap.is_empty() || self.print.scope != ExportScope::Combination {
                             String::new()
                         } else {
-                            format!("  ⚠ se interpenetram (modo Manter): {}", overlap.join(", "))
+                            format!(
+                                "  ATENÇÃO: se interpenetram (modo Manter): {}",
+                                overlap.join(", ")
+                            )
                         };
                     format!(
                         "Exportado {path}: {} peça(s), {:.1}×{:.1}×{:.1} mm{fit_note}{aviso}",

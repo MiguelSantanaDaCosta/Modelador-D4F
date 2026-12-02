@@ -444,7 +444,7 @@ impl App {
             "A folga aumenta só as formas 'Corta' (furos e recortes). O desenho nominal não muda.",
         );
         ui.small(format!(
-            "Recomendado: paredes ≥ {:.2} mm para {}",
+            "Recomendado: paredes de no mínimo {:.2} mm para {}",
             self.profile.min_wall,
             self.profile.summary()
         ));

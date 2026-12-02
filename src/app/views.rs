@@ -247,7 +247,7 @@ impl App {
                     to_screen(rect, vw, s.center()),
                     Align2::CENTER_CENTER,
                     format!(
-                        "{} {}{:.0}→{:.0}",
+                        "{} {} {:.0} a {:.0}",
                         if s.op == Op::Cut { "cego" } else { "une" },
                         kind.depth_axis_name(),
                         a,

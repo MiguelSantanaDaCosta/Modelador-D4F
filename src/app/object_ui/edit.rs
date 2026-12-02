@@ -66,9 +66,13 @@ impl App {
         let inv = m.inverse();
         let op = crate::objedit::ObjOp::Plane {
             name: format!(
-                "Corte {} {} {at:.1}",
+                "Corte em {}: {} de {at:.1}",
                 ["X", "Y", "Z"][axis],
-                if remove_positive { "≤" } else { "≥" }
+                if remove_positive {
+                    "remove acima"
+                } else {
+                    "remove abaixo"
+                }
             ),
             origin: inv.transform_point3(pw),
             normal: m.transpose().transform_vector3(nw).normalize_or_zero(),
@@ -81,10 +85,6 @@ impl App {
     /// Lista de operações do objeto: ajustar, reordenar e remover.
     pub(super) fn ops_list(&mut self, ui: &mut egui::Ui, i: usize) {
         use crate::objedit::ObjOp;
-        ui.separator();
-        ui.label(
-            egui::RichText::new(format!("Operações ({})", self.obj.list[i].ops.len())).strong(),
-        );
         if self.obj.list[i].ops.is_empty() {
             ui.small("Use a ferramenta Corte 3D na face do objeto ou corte por plano abaixo.");
         }
@@ -94,13 +94,27 @@ impl App {
         for (k, op) in self.obj.list[i].ops.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 ui.label(format!("{}. {}", k + 1, op.name()));
-                if ui.small_button("▲").on_hover_text("Subir").clicked() && k > 0 {
+                if ui
+                    .small_button("Cima")
+                    .on_hover_text("Executar antes")
+                    .clicked()
+                    && k > 0
+                {
                     swap = Some((k - 1, k));
                 }
-                if ui.small_button("▼").on_hover_text("Descer").clicked() && k + 1 < n {
+                if ui
+                    .small_button("Baixo")
+                    .on_hover_text("Executar depois")
+                    .clicked()
+                    && k + 1 < n
+                {
                     swap = Some((k, k + 1));
                 }
-                if ui.small_button("✕").on_hover_text("Remover").clicked() {
+                if ui
+                    .small_button("Excluir")
+                    .on_hover_text("Remover esta operação")
+                    .clicked()
+                {
                     remove = Some(k);
                 }
             });
@@ -117,10 +131,18 @@ impl App {
                         .on_hover_text("0 = passante")
                         .changed();
                     changed |= ui
-                        .add(egui::DragValue::new(&mut shift.x).speed(0.1).prefix("→ "))
+                        .add(
+                            egui::DragValue::new(&mut shift.x)
+                                .speed(0.1)
+                                .prefix("desl. X "),
+                        )
                         .changed();
                     changed |= ui
-                        .add(egui::DragValue::new(&mut shift.y).speed(0.1).prefix("↑ "))
+                        .add(
+                            egui::DragValue::new(&mut shift.y)
+                                .speed(0.1)
+                                .prefix("desl. Y "),
+                        )
                         .changed();
                 });
             }
