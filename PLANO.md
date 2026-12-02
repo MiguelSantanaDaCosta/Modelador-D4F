@@ -164,8 +164,11 @@ guarda a malha original e uma lista de operações, reaplicadas com o Manifold.
   - [x] Seleção de um, vários (Ctrl) ou todos; árvore "Objetos 3D"; mover arrastando no 3D.
   - [x] Propriedades numéricas e ações em grupo (girar 90°, escalar, assentar no plano).
   - [x] Salvar no projeto (caminho do arquivo + transformação) e desfazer.
-- **O2 – Edição**: furos e saídas (USB, HDMI, RJ45...) clicando na face do objeto,
-  corte por plano, lista de operações com desfazer/reordenar.
+- **O2 – Edição** (feito)
+  - [x] Furos, fendas e saídas (USB, HDMI, RJ45...) clicando na face do objeto com a ferramenta Corte 3D.
+  - [x] Corte por plano (X, Y ou Z) e lista de operações por objeto com ajustar profundidade e posição, reordenar e remover.
+  - [x] Edição não destrutiva: a malha original fica guardada e as operações são reaplicadas pelo Manifold; salvas no projeto e com desfazer.
+  - Limites: exige malha fechada; a pré-visualização do furo em faces inclinadas é aproximada (o corte em si é exato).
 - **O3 – Caixa × objeto**: detectar sobreposição (perímetro e área), pré-visualizar e
   escolher por par Manter / Subtrair (caixa fura o objeto ou o contrário) / Fundir;
   arrastar a caixa sobre o objeto.

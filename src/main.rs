@@ -11,7 +11,7 @@ pub(crate) use core::{circuit, handles, printcheck, sketch, solid, thickness};
 pub(crate) use features::enclosure;
 pub(crate) use features::fritzing;
 pub(crate) use features::printing::{check, export, profile};
-pub(crate) use scene::{cuts, finish, guides, mold, objects, picking, ports, primitives};
+pub(crate) use scene::{cuts, finish, guides, mold, objects, objedit, picking, ports, primitives};
 
 pub(crate) use eframe::egui;
 

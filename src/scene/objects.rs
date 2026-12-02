@@ -17,8 +17,15 @@ pub struct Object3D {
     pub name: String,
     /// Arquivo de origem, recarregado ao abrir o projeto.
     pub source: String,
+    /// Malha editada (original + operações); é a que aparece e exporta.
     #[serde(skip)]
     pub mesh: Option<Rc<MeshData>>,
+    /// Malha como veio do arquivo.
+    #[serde(skip)]
+    pub original: Option<Rc<MeshData>>,
+    /// Edições não destrutivas, em ordem.
+    #[serde(default)]
+    pub ops: Vec<crate::objedit::ObjOp>,
     /// Posição do pivô (centro da base do objeto) no mundo, em mm.
     pub pos: Vec3,
     /// Rotação em graus (ordem Y, X, Z).
@@ -33,12 +40,23 @@ impl Object3D {
             id,
             name: name.into(),
             source: source.into(),
+            original: Some(Rc::new(mesh.clone())),
             mesh: Some(Rc::new(mesh)),
+            ops: vec![],
             pos: Vec3::ZERO,
             rot: Vec3::ZERO,
             scale: Vec3::ONE,
             visible: true,
         }
+    }
+
+    /// Refaz a malha editada a partir da original e das operações. Se falhar,
+    /// a malha atual é mantida e o erro volta para quem chamou.
+    pub fn rebuild(&mut self) -> Result<(), String> {
+        let base = self.original.as_ref().ok_or("objeto sem malha")?;
+        let m = crate::objedit::apply(base, &self.ops)?;
+        self.mesh = Some(Rc::new(m));
+        Ok(())
     }
 
     pub fn quat(&self) -> Quat {
@@ -116,6 +134,27 @@ pub fn weld(verts: &[Vec3], tris: &[[u32; 3]]) -> MeshData {
     MeshData { verts: out_v, tris }
 }
 
+/// Volume com sinal da malha (positivo quando as faces apontam para fora).
+pub fn signed_volume(mesh: &MeshData) -> f32 {
+    mesh.tris
+        .iter()
+        .map(|t| {
+            let [a, b, c] = t.map(|i| mesh.verts[i as usize]);
+            a.dot(b.cross(c)) / 6.0
+        })
+        .sum()
+}
+
+/// Se a malha veio com as faces viradas para dentro, inverte todas.
+pub fn orient_outward(mesh: &mut MeshData) -> bool {
+    if signed_volume(mesh) < 0.0 {
+        mesh.tris.iter_mut().for_each(|t| t.swap(1, 2));
+        true
+    } else {
+        false
+    }
+}
+
 /// Põe o pivô no centro da base: centro em X e Z, mínimo de Y em zero.
 pub fn recenter(mesh: &mut MeshData) {
     if mesh.verts.is_empty() {
@@ -167,7 +206,9 @@ pub fn parse_obj(text: &str) -> Result<MeshData, String> {
     if verts.len() < 3 || tris.is_empty() {
         return Err("OBJ inválido ou vazio".into());
     }
-    Ok(weld(&verts, &tris))
+    let mut m = weld(&verts, &tris);
+    orient_outward(&mut m);
+    Ok(m)
 }
 
 /// Importa um arquivo STL ou OBJ pela extensão. O resultado já vem soldado e
@@ -181,7 +222,9 @@ pub fn load_model(path: &str) -> Result<MeshData, String> {
     let mut mesh = match ext.as_str() {
         "stl" => {
             let (_, m) = crate::mold::load_stl(path)?;
-            weld(&m.verts, &m.tris)
+            let mut m = weld(&m.verts, &m.tris);
+            orient_outward(&mut m);
+            m
         }
         "obj" => parse_obj(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?,
         other => return Err(format!("Formato .{other} não suportado (use STL ou OBJ)")),
@@ -262,6 +305,23 @@ mod tests {
         assert_eq!(o.mesh.as_ref().unwrap().tris.len(), 12);
         assert_eq!(o.mesh.as_ref().unwrap().verts.len(), 8);
         assert!((volume(&o).abs() - 1000.0).abs() < 0.5, "{}", volume(&o));
+    }
+
+    #[test]
+    fn malha_com_faces_para_dentro_e_virada_na_importacao() {
+        // o cubo de teste tem as faces voltadas para dentro
+        let m = parse_obj(CUBO_OBJ).unwrap();
+        assert!(
+            (signed_volume(&m) - 1000.0).abs() < 0.5,
+            "{}",
+            signed_volume(&m)
+        );
+        let mut de_novo = m.clone();
+        assert!(!orient_outward(&mut de_novo), "já estava para fora");
+        let mut invertida = m;
+        invertida.tris.iter_mut().for_each(|t| t.swap(1, 2));
+        assert!(orient_outward(&mut invertida));
+        assert!(signed_volume(&invertida) > 999.0);
     }
 
     #[test]

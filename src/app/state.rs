@@ -117,6 +117,11 @@ pub(crate) struct App {
     pub(crate) next_object_id: u32,
     pub(crate) obj_path: String,
     pub(crate) obj_move: Vec3,
+    /// Profundidade dos furos feitos em objetos (0 = passante).
+    pub(crate) obj_cut_depth: f32,
+    pub(crate) obj_plane_axis: usize,
+    pub(crate) obj_plane_at: f32,
+    pub(crate) obj_plane_flip: bool,
     pub(crate) obj_scale_pct: f32,
     pub(crate) drag_obj: Option<super::objects_ui::ObjDrag>,
     // moldes
@@ -277,6 +282,10 @@ impl App {
             next_object_id: 0,
             obj_path: String::new(),
             obj_move: Vec3::ZERO,
+            obj_cut_depth: 0.0,
+            obj_plane_axis: 1,
+            obj_plane_at: 0.0,
+            obj_plane_flip: false,
             obj_scale_pct: 100.0,
             drag_obj: None,
             molds: vec![],

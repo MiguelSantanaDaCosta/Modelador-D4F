@@ -465,8 +465,25 @@ impl App {
         }
         if matches!(self.tool, Tool::Cut3d | Tool::Finish | Tool::Place) {
             let hit = self.solid.as_ref().and_then(|s| ray.solid(s));
-            self.cut_hover = hit.filter(|_| resp.hovered());
+            // com o Corte 3D, um objeto importado mais perto que o sólido vira o alvo
+            let obj = if self.tool == Tool::Cut3d {
+                self.pick_object_hit(&ray).filter(|(_, p, _)| {
+                    hit.is_none_or(|(hp, _)| {
+                        (*p - ray.origin).length() < (hp - ray.origin).length()
+                    })
+                })
+            } else {
+                None
+            };
+            self.cut_hover = obj
+                .map(|(_, p, n)| (p, n))
+                .or(hit)
+                .filter(|_| resp.hovered());
             if resp.clicked_by(PointerButton::Primary) {
+                if let Some((id, p, n)) = obj {
+                    self.cut_object_face(id, p, n);
+                    return true;
+                }
                 if let Some((p, n)) = hit {
                     let v = picking::face_view(n);
                     let (at, depth, sign) = (

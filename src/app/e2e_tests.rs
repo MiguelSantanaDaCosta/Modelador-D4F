@@ -2327,7 +2327,7 @@ fn objetos_vao_para_o_projeto_e_recarregam_a_malha() {
     let mut c = App::new();
     c.fz_rx = None;
     c.restore_project(serde_json::from_str(&json).unwrap());
-    assert!(c.status.contains("sem arquivo de origem"), "{}", c.status);
+    assert!(c.status.contains("com problema"), "{}", c.status);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -2351,4 +2351,124 @@ fn objetos_aparecem_na_arvore_no_3d_e_nas_vistas() {
 
 fn texts_in_has(t: &[String], s: &str) -> bool {
     t.iter().any(|x| x.contains(s))
+}
+
+fn volume_do_objeto(a: &App, i: usize) -> f32 {
+    a.objects[i].to_solid().unwrap().volume().abs()
+}
+
+#[test]
+fn clicar_no_objeto_com_o_corte_3d_fura_o_objeto() {
+    let dir = pasta_temp("obj_furo");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&cubo_obj(&dir, "f.obj", 20.0));
+    a.dirty = false;
+    let (lo, hi) = a.objects[0].bounds().unwrap();
+    a.target = (lo + hi) / 2.0;
+    a.dist = 80.0;
+    a.layout.focus = Some(Pane::Iso);
+    // de frente: o centro da tela acerta o meio da face (na diagonal seria a quina)
+    a.yaw = 0.0;
+    a.pitch = 0.0;
+    a.set_tool(Tool::Cut3d);
+    a.cut_spec.diameter = 4.0;
+    a.obj_cut_depth = 0.0;
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let center = a.layout_area.center();
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(center)]);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(center)]);
+    assert!(a.cut_hover.is_some(), "pré-visualização sobre o objeto");
+    let antes = volume_do_objeto(&a, 0);
+    frame(&ctx, &mut a, vec![press(center, true)]);
+    frame(&ctx, &mut a, vec![press(center, false)]);
+    assert_eq!(a.objects[0].ops.len(), 1, "{}", a.status);
+    assert!(
+        volume_do_objeto(&a, 0) < antes - 100.0,
+        "o furo tirou volume: {antes} -> {} {:?}",
+        volume_do_objeto(&a, 0),
+        a.objects[0].ops
+    );
+    // desfazer devolve o objeto inteiro
+    a.do_undo();
+    assert!(a.objects[0].ops.is_empty());
+    assert!((volume_do_objeto(&a, 0) - antes).abs() < 0.5);
+    a.do_redo();
+    assert_eq!(a.objects[0].ops.len(), 1);
+    assert!(
+        volume_do_objeto(&a, 0) < antes - 100.0,
+        "refazer reaplica o furo"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn furo_acompanha_o_objeto_girado_e_vai_para_o_projeto() {
+    let dir = pasta_temp("obj_furo_rot");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&cubo_obj(&dir, "g.obj", 20.0));
+    let id = a.objects[0].id;
+    // gira 90° em X e fura a face que ficou virada para cima
+    a.objects[0].rot = Vec3::new(90.0, 0.0, 0.0);
+    a.cut_spec.diameter = 6.0;
+    let (lo, hi) = a.objects[0].bounds().unwrap();
+    let topo = Vec3::new((lo.x + hi.x) / 2.0, hi.y, (lo.z + hi.z) / 2.0);
+    a.cut_object_face(id, topo, Vec3::Y);
+    let v1 = volume_do_objeto(&a, 0);
+    assert!(
+        (v1 - (8000.0 - std::f32::consts::PI * 9.0 * 20.0)).abs() < 8.0,
+        "{v1}"
+    );
+    // mover o objeto leva o furo junto
+    a.objects[0].pos += Vec3::new(50.0, 0.0, 0.0);
+    assert!((volume_do_objeto(&a, 0) - v1).abs() < 1.0);
+    // o projeto guarda as operações e a malha é refeita ao abrir
+    let json = serde_json::to_string(&a.project()).unwrap();
+    let mut b = App::new();
+    b.fz_rx = None;
+    b.restore_project(serde_json::from_str(&json).unwrap());
+    assert_eq!(b.objects[0].ops.len(), 1);
+    assert!(
+        (volume_do_objeto(&b, 0) - v1).abs() < 0.5,
+        "{}",
+        volume_do_objeto(&b, 0)
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn corte_por_plano_e_lista_de_operacoes() {
+    let dir = pasta_temp("obj_plano");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&cubo_obj(&dir, "h.obj", 20.0));
+    let id = a.objects[0].id;
+    a.objects[0].pos = Vec3::new(10.0, 0.0, 0.0);
+    // remove tudo acima de y = 15 e depois tudo à direita de x = 10
+    a.plane_cut_object(id, 1, 15.0, true);
+    a.plane_cut_object(id, 0, 10.0, true);
+    let (lo, hi) = a.objects[0].bounds().unwrap();
+    assert!(
+        (hi.y - 15.0).abs() < 1e-3 && (hi.x - 10.0).abs() < 1e-3,
+        "{lo:?} {hi:?}"
+    );
+    assert!((volume_do_objeto(&a, 0) - 10.0 * 15.0 * 20.0).abs() < 1.0);
+    // um corte que apagaria tudo é recusado e nada muda
+    let antes = a.objects[0].ops.len();
+    a.plane_cut_object(id, 1, -5.0, true);
+    assert_eq!(a.objects[0].ops.len(), antes);
+    assert!(a.status.contains("Não foi possível"), "{}", a.status);
+    // a lista aparece na aba e remover um item reaplica o resto
+    a.sel_objects = vec![id];
+    a.tab = Tab::Objects;
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let (t, _) = frame_at(&ctx, &mut a, 0.1, vec![]);
+    assert!(t.iter().any(|x| x.contains("Operações (2)")), "{t:?}");
+    a.objects[0].ops.remove(0);
+    a.objects[0].rebuild().unwrap();
+    assert!((volume_do_objeto(&a, 0) - 10.0 * 20.0 * 20.0).abs() < 1.0);
+    let _ = std::fs::remove_dir_all(dir);
 }

@@ -342,6 +342,16 @@ impl App {
                 self.cut_spec.set_kind(chosen);
             }
             ui.horizontal(|ui| {
+                ui.add(
+                    egui::DragValue::new(&mut self.obj_cut_depth)
+                        .speed(0.1)
+                        .range(0.0..=5000.0)
+                        .prefix("Prof. em objetos ")
+                        .suffix(" mm"),
+                )
+                .on_hover_text("Profundidade do furo quando o alvo é um objeto importado; 0 = passante");
+            });
+            ui.horizontal(|ui| {
                 let spec = &mut self.cut_spec;
                 if spec.kind == CutKind::Round {
                     ui.add(
