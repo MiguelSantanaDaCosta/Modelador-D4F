@@ -458,9 +458,15 @@ impl App {
             {
                 self.tab = Tab::Molds;
             }
-            if command_button(ui, Icon::Chip, "Objetos 3D", self.tab == Tab::Objects, true)
-                .on_hover_text("Importar STL/OBJ, selecionar e transformar objetos")
-                .clicked()
+            if command_button(
+                ui,
+                Icon::Object,
+                "Objetos 3D",
+                self.tab == Tab::Objects,
+                true,
+            )
+            .on_hover_text("Importar STL/OBJ, selecionar e transformar objetos")
+            .clicked()
             {
                 self.tab = Tab::Objects;
             }
