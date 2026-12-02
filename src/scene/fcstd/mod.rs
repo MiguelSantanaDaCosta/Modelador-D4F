@@ -307,10 +307,25 @@ mod tests {
             }
             let b = super::brep::parse(&f.read_text(&alvo).unwrap()).unwrap();
             println!("== {caminho}");
+            println!("-- arestas cruas (antes de soldar/reparar)");
             for l in depuracao::arestas_abertas(&b, &TessParams::default())
                 .iter()
                 .take(15)
             {
+                println!("  {l}");
+            }
+            if let Ok(t) = super::tessellate::tessellate(&b, &TessParams::default()) {
+                println!(
+                    "-- malha final: {} triângulos, {} repetidos",
+                    t.mesh.tris.len(),
+                    depuracao::triangulos_repetidos(&t.mesh)
+                );
+                for l in depuracao::repetidos_detalhados(&t.mesh) {
+                    println!("  repetido: {l}");
+                }
+            }
+            println!("-- arestas abertas na malha final");
+            for l in depuracao::arestas_abertas_finais(&b, &TessParams::default()) {
                 println!("  {l}");
             }
         }

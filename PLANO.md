@@ -207,10 +207,12 @@ Delaunay com restrições (crate `spade`); tolerância configurável no painel.
   e grupos; `App::Link` interno e externo, com `Placement`/`LinkPlacement`,
   `LinkTransform`, escala uniforme e vetorial, reflexão e instâncias com nome
   próprio; visibilidade do `GuiDocument.xml`; o Body e sua operação final não
-  duplicam a peça. Validado em `Montagem.FCStd` (37 objetos, 34 fechados) e
-  `modelo3d_cachorro.FCStd` (42 objetos, 40 fechados). Ainda falta: arrays e
-  subelementos (`ElementCount`, `Sub`), hoje recusados com aviso, e as malhas
-  abertas de `Perna T1`/`Perna T3` e `Scale` na montagem.
+  duplicam a peça. Validado em `Montagem.FCStd` (37 objetos, 36 fechados) e
+  `modelo3d_cachorro.FCStd` (42 objetos, 42 fechados). A solda de vértices
+  quase coincidentes fechou as pernas `Perna T1`/`Perna T3`. Ainda falta:
+  arrays e subelementos (`ElementCount`, `Sub`), hoje recusados com aviso, e a
+  malha aberta de `Scale`, que é uma cópia 8× da montagem salva com as falhas
+  antigas.
 
 ## Próximas implementações
 Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):

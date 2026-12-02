@@ -697,6 +697,61 @@ pub(crate) fn is_closed(m: &MeshData) -> bool {
     !m.tris.is_empty() && open_edges(m).is_empty()
 }
 
+/// Solda vértices a até `tol` de distância, inclusive quando caem em células
+/// vizinhas da grade. Duas faces que chegam à mesma quina por caminhos
+/// diferentes podem gravar pontos a alguns micrômetros um do outro; sem isso a
+/// malha fica com arestas duplicadas e não fecha.
+fn soldar_vertices(m: &mut MeshData, tol: f32) {
+    if tol <= 0.0 {
+        return;
+    }
+    let inv = 1.0 / tol;
+    let cell = |v: Vec3| {
+        (
+            (v.x * inv).floor() as i64,
+            (v.y * inv).floor() as i64,
+            (v.z * inv).floor() as i64,
+        )
+    };
+    let mut cells: HashMap<(i64, i64, i64), Vec<u32>> = HashMap::new();
+    let mut novos: Vec<Vec3> = Vec::with_capacity(m.verts.len());
+    let mut remap = vec![0u32; m.verts.len()];
+    for (i, v) in m.verts.iter().enumerate() {
+        let (cx, cy, cz) = cell(*v);
+        let mut achou = None;
+        'busca: for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    if let Some(ids) = cells.get(&(cx + dx, cy + dy, cz + dz)) {
+                        for id in ids {
+                            if (novos[*id as usize] - *v).length_squared() <= tol * tol {
+                                achou = Some(*id);
+                                break 'busca;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        remap[i] = match achou {
+            Some(id) => id,
+            None => {
+                let id = novos.len() as u32;
+                novos.push(*v);
+                cells.entry((cx, cy, cz)).or_default().push(id);
+                id
+            }
+        };
+    }
+    m.tris = m
+        .tris
+        .iter()
+        .map(|t| t.map(|i| remap[i as usize]))
+        .filter(|t| t[0] != t[1] && t[1] != t[2] && t[0] != t[2])
+        .collect();
+    m.verts = novos;
+}
+
 /// Repara a malha: tira triângulos de área zero (pontos colineares na borda)
 /// e fecha junções em T, dividindo o triângulo que tem a aresta inteira no
 /// vértice vizinho que cai sobre ela.
@@ -714,7 +769,7 @@ fn heal(m: &mut MeshData) {
     for _ in 0..16 {
         let open = open_edges(m);
         if open.is_empty() {
-            return;
+            break;
         }
         let ends: Vec<u32> = {
             let mut v: Vec<u32> = open.iter().flat_map(|(a, b)| [*a, *b]).collect();
@@ -760,7 +815,7 @@ fn heal(m: &mut MeshData) {
             }
         }
         if !changed {
-            return;
+            break;
         }
     }
 }
@@ -799,6 +854,7 @@ pub fn tessellate(b: &Brep, p: &TessParams) -> R<Tess> {
         .map(|i| [3 * i, 3 * i + 1, 3 * i + 2])
         .collect();
     let mut mesh = crate::objects::weld(&verts, &idx);
+    soldar_vertices(&mut mesh, (p.tol as f32 * 0.05).clamp(1e-4, 0.05));
     heal(&mut mesh);
     crate::objects::orient_outward(&mut mesh);
     Ok(Tess {
@@ -976,6 +1032,54 @@ mod tests {
     }
 
     #[test]
+    fn solda_vertices_quase_coincidentes_fecha_a_malha() {
+        let v = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+        let mut verts = vec![
+            v(0., 0., 0.),
+            v(2., 0., 0.),
+            v(2., 2., 0.),
+            v(0., 2., 0.),
+            v(0., 0., 2.),
+            v(2., 0., 2.),
+            v(2., 2., 2.),
+            v(0., 2., 2.),
+        ];
+        let mut tris = vec![
+            [0, 2, 1],
+            [0, 3, 2],
+            [0, 1, 5],
+            [0, 5, 4],
+            [1, 2, 6],
+            [1, 6, 5],
+            [2, 3, 7],
+            [2, 7, 6],
+            [3, 0, 4],
+            [3, 4, 7],
+            // topo com vértices próprios, 2 µm acima dos originais
+            [4, 5, 6],
+            [4, 6, 7],
+        ];
+        let topo = [8, 9, 10, 11];
+        verts.extend([
+            v(0., 0., 2.002),
+            v(2., 0., 2.002),
+            v(2., 2., 2.002),
+            v(0., 2., 2.002),
+        ]);
+        for t in tris.iter_mut().skip(10) {
+            for i in t {
+                *i = topo[(*i - 4) as usize];
+            }
+        }
+        let mut m = MeshData { verts, tris };
+        assert!(fechada(&m).is_err(), "o topo separado deixa a malha aberta");
+        soldar_vertices(&mut m, 0.005);
+        fechada(&m).unwrap();
+        assert_eq!(m.verts.len(), 8);
+        assert_eq!(m.tris.len(), 12);
+    }
+
+    #[test]
     fn amostragem_adaptativa_divide_so_o_que_curva() {
         let reta = |t: f64| Some(DVec3::new(t, 2.0 * t, 0.0));
         assert_eq!(
@@ -1007,6 +1111,77 @@ mod tests {
 #[cfg(test)]
 pub(crate) mod depuracao {
     use super::*;
+
+    /// Triângulos repetidos (mesmos três vértices), que deixam arestas com
+    /// quatro triângulos em vez de dois.
+    pub(crate) fn triangulos_repetidos(m: &MeshData) -> usize {
+        let mut vistos = std::collections::HashSet::new();
+        m.tris
+            .iter()
+            .filter(|t| {
+                let mut k = **t;
+                k.sort_unstable();
+                !vistos.insert(k)
+            })
+            .count()
+    }
+
+    /// Triângulos repetidos com suas coordenadas e orientação.
+    pub(crate) fn repetidos_detalhados(m: &MeshData) -> Vec<String> {
+        let mut grupos: HashMap<[u32; 3], Vec<usize>> = HashMap::new();
+        for (i, t) in m.tris.iter().enumerate() {
+            let mut k = *t;
+            k.sort_unstable();
+            grupos.entry(k).or_default().push(i);
+        }
+        let mut out = vec![];
+        for (k, ids) in grupos.into_iter().filter(|(_, v)| v.len() > 1) {
+            let ps = k.map(|i| m.verts[i as usize]);
+            let orientacoes: Vec<String> =
+                ids.iter().map(|i| format!("{:?}", m.tris[*i])).collect();
+            out.push(format!(
+                "{:?} em {:.4?}: {}",
+                ids,
+                ps.map(|p| (p.x, p.y, p.z)),
+                orientacoes.join(" | ")
+            ));
+        }
+        out.sort();
+        out
+    }
+
+    /// Arestas que continuam abertas depois de soldar e reparar a malha.
+    pub(crate) fn arestas_abertas_finais(b: &Brep, p: &TessParams) -> Vec<String> {
+        let Ok(t) = tessellate(b, p) else {
+            return vec!["sem malha".into()];
+        };
+        let mut n: HashMap<(u32, u32), (i32, i32)> = HashMap::new();
+        for tri in &t.mesh.tris {
+            for k in 0..3 {
+                let (a, c) = (tri[k], tri[(k + 1) % 3]);
+                let e = n.entry((a.min(c), a.max(c))).or_default();
+                if a < c {
+                    e.0 += 1;
+                } else {
+                    e.1 += 1;
+                }
+            }
+        }
+        let mut out: Vec<String> = n
+            .into_iter()
+            .filter(|(_, c)| *c != (1, 1))
+            .map(|((a, c), (ida, idc))| {
+                let (pa, pc) = (t.mesh.verts[a as usize], t.mesh.verts[c as usize]);
+                format!(
+                    "{:.3?}->{:.3?}: {ida} ida, {idc} ida",
+                    (pa.x, pa.y, pa.z),
+                    (pc.x, pc.y, pc.z)
+                )
+            })
+            .collect();
+        out.sort();
+        out
+    }
 
     /// Para um BREP, aponta quais faces tocam as arestas que não fecham.
     pub(crate) fn arestas_abertas(b: &Brep, p: &TessParams) -> Vec<String> {
