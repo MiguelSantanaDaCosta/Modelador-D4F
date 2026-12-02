@@ -3328,3 +3328,286 @@ fn botoes_de_escolher_arquivo_aparecem_e_travam_com_dialogo_aberto() {
     assert!(a.status.contains("Já há uma janela"), "{}", a.status);
     assert_eq!(a.dialog.as_ref().unwrap().target, DialogTarget::Model3D);
 }
+
+// ---------- Arquivos FreeCAD (.FCStd) ----------
+
+const FC_CILINDRO: &str = crate::scene::fcstd::brep::tests::CILINDRO;
+const FC_CUBO: &str = include_str!("../scene/fcstd/fixtures/cubo.brp");
+
+/// Um .FCStd mínimo: cilindro e cubo visíveis, outro cubo oculto e um esboço
+/// visível sem forma.
+fn fcstd_de_teste(dir: &std::path::Path, nome: &str) -> String {
+    use std::io::Write;
+    let xml = r#"<?xml version='1.0' encoding='utf-8'?>
+<Document SchemaVersion="4">
+ <Objects Count="4">
+  <Object type="Part::Cylinder" name="Cylinder" id="1"/>
+  <Object type="Part::Box" name="Box" id="2"/>
+  <Object type="Part::Box" name="Hidden" id="3"/>
+  <Object type="Sketcher::SketchObject" name="Sketch" id="4"/>
+ </Objects>
+ <ObjectData Count="4">
+  <Object name="Cylinder"><Properties Count="3">
+   <Property name="Label" type="App::PropertyString"><String value="Cilindro"/></Property>
+   <Property name="Shape" type="Part::PropertyPartShape"><Part file="Cylinder.Shape.brp"/></Property>
+   <Property name="Visibility" type="App::PropertyBool"><Bool value="true"/></Property>
+  </Properties></Object>
+  <Object name="Box"><Properties Count="3">
+   <Property name="Label" type="App::PropertyString"><String value="Cubo"/></Property>
+   <Property name="Shape" type="Part::PropertyPartShape"><Part file="Box.Shape.brp"/></Property>
+   <Property name="Visibility" type="App::PropertyBool"><Bool value="true"/></Property>
+  </Properties></Object>
+  <Object name="Hidden"><Properties Count="3">
+   <Property name="Label" type="App::PropertyString"><String value="Oculto"/></Property>
+   <Property name="Shape" type="Part::PropertyPartShape"><Part file="Box.Shape.brp"/></Property>
+   <Property name="Visibility" type="App::PropertyBool"><Bool value="false"/></Property>
+  </Properties></Object>
+  <Object name="Sketch"><Properties Count="2">
+   <Property name="Label" type="App::PropertyString"><String value="Esboço"/></Property>
+   <Property name="Visibility" type="App::PropertyBool"><Bool value="true"/></Property>
+  </Properties></Object>
+ </ObjectData>
+</Document>"#;
+    let caminho = dir.join(nome);
+    let mut buf = std::io::Cursor::new(Vec::new());
+    {
+        let mut z = zip::ZipWriter::new(&mut buf);
+        let o = zip::write::SimpleFileOptions::default();
+        for (n, c) in [
+            ("Document.xml", xml),
+            ("Cylinder.Shape.brp", FC_CILINDRO),
+            ("Box.Shape.brp", FC_CUBO),
+        ] {
+            z.start_file(n, o).unwrap();
+            z.write_all(c.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+    }
+    std::fs::write(&caminho, buf.into_inner()).unwrap();
+    caminho.to_string_lossy().to_string()
+}
+
+#[test]
+fn importa_fcstd_com_os_objetos_visiveis_na_posicao_certa() {
+    let dir = pasta_temp("fcstd_import");
+    let arq = fcstd_de_teste(&dir, "peca.FCStd");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&arq);
+    // só os visíveis com forma: cilindro e cubo (o oculto e o esboço ficam de fora)
+    assert_eq!(a.obj.list.len(), 2, "{}", a.status);
+    let nomes: Vec<&str> = a.obj.list.iter().map(|o| o.name.as_str()).collect();
+    assert_eq!(nomes, ["Cilindro", "Cubo"]);
+    assert!(a.status.contains("2 objeto(s)"), "{}", a.status);
+    assert_eq!(
+        a.obj.selected.len(),
+        2,
+        "o conjunto importado fica selecionado"
+    );
+    // eixos: o cilindro tem 70 de altura no Z do FreeCAD, que vira Y do modelo
+    let (lo, hi) = a.obj.list[0].bounds().unwrap();
+    assert!((hi.y - lo.y - 70.0).abs() < 0.01, "{lo:?} {hi:?}");
+    assert!((hi.x - lo.x - 50.0).abs() < 0.5, "diâmetro 50 em X");
+    assert!(lo.y.abs() < 0.01, "o conjunto apoia a base em y = 0");
+    // a posição relativa entre as peças do arquivo se mantém: o cubo do arquivo
+    // começa 20,5 mm à direita do centro do cilindro (que vai de -25 a 25)
+    let (clo, _) = a.obj.list[1].bounds().unwrap();
+    assert!((clo.x - lo.x - 45.5).abs() < 0.5, "{} vs {}", clo.x, lo.x);
+    // o volume bate com o cilindro exato (malha inscrita, até 1% abaixo)
+    let v = a.obj.list[0].to_solid().unwrap().volume().abs() as f64;
+    let esperado = std::f64::consts::PI * 25.0 * 25.0 * 70.0;
+    assert!(v < esperado && v > esperado * 0.99, "{v} vs {esperado}");
+    // malha fechada: o cubo exato de 75 mm³ do arquivo
+    let cubo = a.obj.list[1].to_solid().unwrap().volume().abs();
+    assert!((cubo - 75.0).abs() < 0.01, "{cubo}");
+    // importar de novo entra ao lado, sem sobrepor
+    a.import_model(&arq);
+    assert_eq!(a.obj.list.len(), 4);
+    let direita = a.obj.list[..2]
+        .iter()
+        .filter_map(|o| o.bounds())
+        .map(|b| b.1.x)
+        .fold(f32::MIN, f32::max);
+    let esquerda = a.obj.list[2..]
+        .iter()
+        .filter_map(|o| o.bounds())
+        .map(|b| b.0.x)
+        .fold(f32::MAX, f32::min);
+    assert!(esquerda >= direita + 9.9, "{esquerda} vs {direita}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn tolerancia_menor_da_malha_mais_fina_e_o_projeto_relê_o_fcstd() {
+    let dir = pasta_temp("fcstd_proj");
+    let arq = fcstd_de_teste(&dir, "peca.FCStd");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.obj.fc_tol = 1.0;
+    a.import_model(&arq);
+    let grossa = a.obj.list[0].mesh.as_ref().unwrap().tris.len();
+    let mut b = App::new();
+    b.fz_rx = None;
+    b.obj.fc_tol = 0.02;
+    b.import_model(&arq);
+    let fina = b.obj.list[0].mesh.as_ref().unwrap().tris.len();
+    assert!(fina > grossa * 2, "{fina} vs {grossa}");
+    // o projeto guarda a peça e a tolerância; a malha volta do arquivo
+    b.obj.list[0].pos.x += 3.0;
+    let json = serde_json::to_string(&b.project()).unwrap();
+    assert!(json.contains("\"part\":\"Cylinder\""), "nome da peça salvo");
+    let mut c = App::new();
+    c.fz_rx = None;
+    c.restore_project(serde_json::from_str(&json).unwrap());
+    assert_eq!(c.obj.list.len(), 2);
+    assert_eq!(
+        c.obj.list[0].mesh.as_ref().unwrap().tris.len(),
+        fina,
+        "mesma tolerância, mesma malha"
+    );
+    assert!((c.obj.list[0].pos - b.obj.list[0].pos).length() < 1e-5);
+    // o arquivo mudou e a peça sumiu: o projeto abre e avisa
+    let sem_peca = fcstd_de_teste(&dir, "outra.FCStd");
+    let mut d = App::new();
+    d.fz_rx = None;
+    d.import_model(&sem_peca);
+    d.obj.list[0].part = Some("NaoExiste".into());
+    let json = serde_json::to_string(&d.project()).unwrap();
+    let mut e = App::new();
+    e.fz_rx = None;
+    e.restore_project(serde_json::from_str(&json).unwrap());
+    assert!(
+        e.status.contains("não está mais no arquivo"),
+        "{}",
+        e.status
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn objeto_do_fcstd_aceita_furo_porque_a_malha_e_um_solido_fechado() {
+    let dir = pasta_temp("fcstd_furo");
+    let arq = fcstd_de_teste(&dir, "peca.FCStd");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&arq);
+    let id = a.obj.list[0].id;
+    let (lo, hi) = a.obj.list[0].bounds().unwrap();
+    let antes = a.obj.list[0].to_solid().unwrap().volume().abs();
+    // fura o topo do cilindro com Ø 10, 5 mm de fundo
+    a.cut_spec.diameter = 10.0;
+    a.obj.cut_depth = 5.0;
+    a.cut_object_face(
+        id,
+        Vec3::new((lo.x + hi.x) / 2.0, hi.y, (lo.z + hi.z) / 2.0),
+        Vec3::Y,
+    );
+    assert_eq!(a.obj.list[0].ops.len(), 1, "{}", a.status);
+    let depois = a.obj.list[0].to_solid().unwrap().volume().abs();
+    let esperado = std::f32::consts::PI * 25.0 * 5.0;
+    assert!(
+        (antes - depois - esperado).abs() < 8.0,
+        "{antes} -> {depois}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn fcstd_invalido_ou_sem_visiveis_avisa_sem_travar() {
+    let dir = pasta_temp("fcstd_erro");
+    let mut a = App::new();
+    a.fz_rx = None;
+    // não é um zip
+    let ruim = dir.join("ruim.FCStd");
+    std::fs::write(&ruim, "isto nao e um fcstd").unwrap();
+    a.import_model(&ruim.to_string_lossy());
+    assert!(a.obj.list.is_empty());
+    assert!(
+        a.status.contains("Não foi possível importar o FCStd"),
+        "{}",
+        a.status
+    );
+    // arquivo que não existe
+    a.import_model("/nao/existe/x.fcstd");
+    assert!(
+        a.status.contains("Não foi possível importar"),
+        "{}",
+        a.status
+    );
+    // sem nada visível
+    let arq = fcstd_de_teste(&dir, "peca.FCStd");
+    let mut z = zip::ZipArchive::new(std::fs::File::open(&arq).unwrap()).unwrap();
+    let mut xml = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("Document.xml").unwrap(), &mut xml).unwrap();
+    let invisivel = xml.replace("<Bool value=\"true\"/>", "<Bool value=\"false\"/>");
+    let mut buf = std::io::Cursor::new(Vec::new());
+    {
+        use std::io::Write;
+        let mut w = zip::ZipWriter::new(&mut buf);
+        let o = zip::write::SimpleFileOptions::default();
+        w.start_file("Document.xml", o).unwrap();
+        w.write_all(invisivel.as_bytes()).unwrap();
+        w.finish().unwrap();
+    }
+    let vazio = dir.join("vazio.FCStd");
+    std::fs::write(&vazio, buf.into_inner()).unwrap();
+    a.import_model(&vazio.to_string_lossy());
+    assert!(a.obj.list.is_empty());
+    assert!(
+        a.status.contains("nenhum") || a.status.contains("visíveis"),
+        "{}",
+        a.status
+    );
+    // o seletor de arquivos também entrega .FCStd
+    escolher(&mut a, DialogTarget::Model3D, Some(&arq));
+    assert_eq!(a.obj.list.len(), 2, "{}", a.status);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Importa os .FCStd de `FCSTD_ARQUIVOS` pelo caminho do app e mostra o resultado.
+#[test]
+#[ignore]
+fn importacao_de_fcstd_reais_pelo_app() {
+    let Ok(lista) = std::env::var("FCSTD_ARQUIVOS") else {
+        return;
+    };
+    for caminho in lista.split(':').filter(|c| !c.is_empty()) {
+        let mut a = App::new();
+        a.fz_rx = None;
+        let ini = std::time::Instant::now();
+        a.import_model(caminho);
+        let ms = ini.elapsed().as_secs_f64() * 1000.0;
+        let tris: usize = a
+            .obj
+            .list
+            .iter()
+            .filter_map(|o| o.mesh.as_ref())
+            .map(|m| m.tris.len())
+            .sum();
+        let fechados = a
+            .obj
+            .list
+            .iter()
+            .filter(|o| {
+                o.to_solid().is_some_and(|s| {
+                    crate::scene::fcstd::tessellate::is_closed(&crate::mold::MeshData {
+                        verts: s.verts.clone(),
+                        tris: s.tris.clone(),
+                    })
+                })
+            })
+            .count();
+        let nome = caminho.rsplit('/').next().unwrap_or(caminho);
+        let tam = a.obj.list.iter().filter_map(|o| o.bounds()).fold(
+            (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+            |(l, h), (a, b)| (l.min(a), h.max(b)),
+        );
+        println!(
+            "{nome}: {} objetos ({fechados} fechados), {tris} triângulos, {ms:.0} ms, conjunto {:.0}×{:.0}×{:.0} mm",
+            a.obj.list.len(),
+            tam.1.x - tam.0.x,
+            tam.1.z - tam.0.z,
+            tam.1.y - tam.0.y
+        );
+    }
+}

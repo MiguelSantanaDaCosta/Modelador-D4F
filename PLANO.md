@@ -201,7 +201,7 @@ Delaunay com restrições (crate `spade`); tolerância configurável no painel.
   cone, esfera, toro, extrusão, revolução, B-spline, recortada).
 - **F3 – Malha** (feito; 221 de 229 malhas dos arquivos reais fecham, volumes a 0,02% a 2% do FreeCAD, 1 a 200 ms por objeto): discretizar arestas, ordenar os laços de cada face, triangular
   com restrições, soldar vértices e orientar para fora; verificar volume.
-- **F4 – Integração**: importar `.FCStd` (seletor e arrastar), um objeto por
+- **F4 – Integração** (feito): importar `.FCStd` (seletor e arrastar), um objeto por
   forma visível, tolerância no painel, salvar no projeto.
 - **F5 – Montagens**: `App::Link` com posição e escala (arquivos de montagem).
 

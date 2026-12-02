@@ -140,10 +140,23 @@ caminho, e arrastar um arquivo para a janela também funciona.
 ## Objetos 3D importados
 
 Na aba **Componentes → Objetos 3D** (ou arrastando o arquivo para a janela) dá
-para importar modelos **STL** e **OBJ**. Cada arquivo vira um objeto com
+para importar modelos **STL**, **OBJ** e **FreeCAD (.FCStd)**. Cada arquivo vira um objeto com
 posição, rotação e escala; eles convivem com a caixa gerada e os moldes
 continuam sendo só referência.
 
+- **Arquivos do FreeCAD (.FCStd):** o programa lê o formato por conta própria,
+  sem precisar do FreeCAD instalado: abre o zip, lê o `Document.xml` e o BREP do
+  OpenCASCADE de cada objeto **visível** e gera a malha (arestas amostradas uma
+  vez e compartilhadas entre as faces, faces triangularizadas com restrições, malha
+  reparada). Cada peça vira um objeto, na posição relativa do arquivo, com o
+  nome (rótulo) do FreeCAD. O campo **Tolerância** da seção Importar (padrão
+  0,1 mm) controla a finura: menor = mais triângulos e mais fiel. O projeto
+  guarda a peça e a tolerância e relê o `.FCStd` ao abrir. Medido contra o
+  FreeCAD em arquivos reais: volumes entre 0,02% e 2% abaixo do exato com 0,1 mm
+  (a malha é um polígono inscrito), 221 de 229 malhas fechadas (as abertas
+  avisam na importação, e furos e combinações podem falhar nelas). Fica de
+  fora por enquanto: montagens com `App::Link`, B-splines periódicas e BREP com
+  malha embutida. Esboços e objetos ocultos são ignorados.
 - **Seleção:** clique no 3D ou na árvore; Ctrl+clique soma ou remove; "Todos".
   Mover (arrastando, setas ou números), girar 90°, escalar e assentar no plano
   valem para o conjunto selecionado. Ctrl+D duplica, Del exclui.

@@ -35,6 +35,12 @@ pub struct Object3D {
     /// O que acontece onde o objeto e a caixa se sobrepõem.
     #[serde(default)]
     pub box_mode: crate::combine::BoxMode,
+    /// Se veio de um .FCStd: nome do objeto no documento e a tolerância (mm)
+    /// com que a malha foi feita, para relê-la ao abrir o projeto.
+    #[serde(default)]
+    pub part: Option<String>,
+    #[serde(default)]
+    pub tess_tol: f32,
 }
 
 impl Object3D {
@@ -51,6 +57,8 @@ impl Object3D {
             scale: Vec3::ONE,
             visible: true,
             box_mode: Default::default(),
+            part: None,
+            tess_tol: 0.0,
         }
     }
 
@@ -160,9 +168,9 @@ pub fn orient_outward(mesh: &mut MeshData) -> bool {
 }
 
 /// Põe o pivô no centro da base: centro em X e Z, mínimo de Y em zero.
-pub fn recenter(mesh: &mut MeshData) {
+pub fn recenter(mesh: &mut MeshData) -> Vec3 {
     if mesh.verts.is_empty() {
-        return;
+        return Vec3::ZERO;
     }
     let lo = mesh
         .verts
@@ -174,6 +182,15 @@ pub fn recenter(mesh: &mut MeshData) {
         .fold(Vec3::splat(f32::MIN), |a, b| a.max(*b));
     let shift = Vec3::new((lo.x + hi.x) / 2.0, lo.y, (lo.z + hi.z) / 2.0);
     mesh.verts.iter_mut().for_each(|v| *v -= shift);
+    shift
+}
+
+/// Converte do FreeCAD (Z para cima) para o modelo (Y para cima): uma
+/// rotação de 90° em X, então a orientação das faces não muda.
+pub fn fc_to_model(mesh: &mut MeshData) {
+    mesh.verts
+        .iter_mut()
+        .for_each(|v| *v = Vec3::new(v.x, v.z, -v.y));
 }
 
 /// Lê um OBJ (v, f; faces com mais de 3 vértices são triangularizadas em
@@ -231,7 +248,11 @@ pub fn load_model(path: &str) -> Result<MeshData, String> {
             m
         }
         "obj" => parse_obj(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?,
-        other => return Err(format!("Formato .{other} não suportado (use STL ou OBJ)")),
+        other => {
+            return Err(format!(
+                "Formato .{other} não suportado (use STL, OBJ ou FCStd)"
+            ));
+        }
     };
     recenter(&mut mesh);
     Ok(mesh)
@@ -241,7 +262,7 @@ pub fn load_model(path: &str) -> Result<MeshData, String> {
 #[cfg(test)]
 pub fn is_model_file(path: &str) -> bool {
     let p = path.to_ascii_lowercase();
-    p.ends_with(".stl") || p.ends_with(".obj")
+    p.ends_with(".stl") || p.ends_with(".obj") || p.ends_with(".fcstd")
 }
 
 /// Centro da seleção (centro da caixa envolvente conjunta).

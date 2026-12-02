@@ -54,6 +54,9 @@ pub struct Axes2 {
     pub y: DVec2,
 }
 
+/// Campos como vêm do arquivo (tolerâncias e limites de recorte): guardados
+/// mesmo quando a malha ainda não os usa.
+#[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub enum Curve2 {
     Line {
@@ -91,6 +94,9 @@ pub enum Curve2 {
     },
 }
 
+/// Campos como vêm do arquivo (tolerâncias e limites de recorte): guardados
+/// mesmo quando a malha ainda não os usa.
+#[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub enum Curve3 {
     Line {
@@ -128,6 +134,9 @@ pub enum Curve3 {
     },
 }
 
+/// Campos como vêm do arquivo (tolerâncias e limites de recorte): guardados
+/// mesmo quando a malha ainda não os usa.
+#[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub enum Surface {
     Plane(Axes),
@@ -231,6 +240,9 @@ pub enum EdgeRep {
     },
 }
 
+/// Campos como vêm do arquivo (tolerâncias e limites de recorte): guardados
+/// mesmo quando a malha ainda não os usa.
+#[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub enum TShape {
     Vertex {
@@ -261,6 +273,8 @@ pub enum TShape {
 
 #[derive(Debug)]
 pub struct Brep {
+    /// Versão do formato (1 a 3), guardada para diagnóstico.
+    #[allow(dead_code)]
     pub version: u32,
     pub locations: Vec<DAffine3>,
     pub curves2: Vec<Curve2>,
@@ -388,15 +402,6 @@ impl<'a> Scan<'a> {
             .parse()
             .map_err(|_| format!("inteiro inválido no BREP: '{w}'"))?;
         Ok((v, &w[n..]))
-    }
-
-    fn expect(&mut self, name: &str) -> R<()> {
-        let w = self.word()?;
-        if w == name {
-            Ok(())
-        } else {
-            Err(format!("esperava '{name}' no BREP, achei '{w}'"))
-        }
     }
 }
 

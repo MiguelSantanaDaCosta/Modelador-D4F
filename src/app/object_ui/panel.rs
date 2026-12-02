@@ -65,7 +65,21 @@ impl App {
                         self.import_model(&p);
                     }
                 });
-                ui.small("STL ou OBJ. Também dá para arrastar o arquivo para a janela.");
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::DragValue::new(&mut self.obj.fc_tol)
+                            .speed(0.005)
+                            .range(0.005..=5.0)
+                            .prefix("Tolerância ")
+                            .suffix(" mm"),
+                    )
+                    .on_hover_text(
+                        "Só para arquivos FreeCAD (.FCStd): quanto a malha pode se afastar da superfície. Menor = mais fina e mais triângulos.",
+                    );
+                });
+                ui.small(
+                    "STL, OBJ ou FreeCAD (.FCStd, só os objetos visíveis). Também dá para arrastar o arquivo para a janela.",
+                );
             });
         if self.obj.list.is_empty() {
             ui.weak("Nenhum objeto importado ainda.");

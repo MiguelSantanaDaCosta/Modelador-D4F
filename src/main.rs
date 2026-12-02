@@ -12,7 +12,7 @@ pub(crate) use features::enclosure;
 pub(crate) use features::fritzing;
 pub(crate) use features::printing::{check, export, profile};
 pub(crate) use scene::{
-    combine, cuts, finish, guides, mold, objects, objedit, picking, ports, primitives,
+    combine, cuts, fcstd, finish, guides, mold, objects, objedit, picking, ports, primitives,
 };
 
 pub(crate) use eframe::egui;

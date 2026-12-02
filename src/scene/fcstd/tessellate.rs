@@ -34,6 +34,8 @@ impl Default for TessParams {
 #[derive(Debug)]
 pub struct Tess {
     pub mesh: MeshData,
+    /// Quantas faces o sólido tem (para diagnóstico).
+    #[allow(dead_code)]
     pub faces: usize,
     /// Faces que não puderam ser trianguladas (motivo de cada uma).
     pub skipped: Vec<String>,
@@ -688,6 +690,11 @@ fn open_edges(m: &MeshData) -> Vec<(u32, u32)> {
         .collect();
     v.sort_unstable();
     v
+}
+
+/// A malha é um sólido fechado (toda aresta com exatamente um triângulo em cada sentido).
+pub(crate) fn is_closed(m: &MeshData) -> bool {
+    !m.tris.is_empty() && open_edges(m).is_empty()
 }
 
 /// Repara a malha: tira triângulos de área zero (pontos colineares na borda)

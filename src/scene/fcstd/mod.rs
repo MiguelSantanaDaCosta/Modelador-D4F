@@ -2,16 +2,98 @@
 //! lê o documento e o BREP de cada objeto visível e o transforma em malha.
 //! Sem egui.
 
-// Ainda sem uso fora dos testes: a geometria, a malha e a interface vêm nos
-// próximos pacotes (ver PLANO.md).
-#[allow(dead_code)]
 pub(crate) mod brep;
-#[allow(dead_code)]
 pub(crate) mod document;
-#[allow(dead_code)]
 pub(crate) mod geom;
-#[allow(dead_code)]
 pub(crate) mod tessellate;
+
+pub(crate) use tessellate::TessParams;
+
+use crate::mold::MeshData;
+
+/// Uma peça do documento FreeCAD já em malha, em mm e com Z para cima, como
+/// no FreeCAD (a conversão de eixos fica por conta de quem importa).
+pub(crate) struct FcPart {
+    /// Nome interno do objeto no documento (único).
+    pub(crate) name: String,
+    /// Rótulo mostrado ao usuário.
+    pub(crate) label: String,
+    pub(crate) mesh: MeshData,
+    /// A malha é um sólido fechado (permite furos e combinações).
+    pub(crate) closed: bool,
+}
+
+pub(crate) struct FcRead {
+    pub(crate) parts: Vec<FcPart>,
+    /// Avisos do que foi ignorado ou falhou (um texto por item).
+    pub(crate) notes: Vec<String>,
+}
+
+/// Lê um `.FCStd` e transforma em malha os objetos visíveis que têm sólidos ou
+/// faces. Esboços e objetos sem geometria são ignorados e aparecem nos avisos.
+pub(crate) fn read_file(path: &str, p: &TessParams) -> Result<FcRead, String> {
+    let mut f = document::FcStd::open(path)?;
+    let visiveis: Vec<(String, String, String)> = f
+        .visible_shapes()
+        .iter()
+        .map(|o| {
+            (
+                o.name.clone(),
+                o.label.clone(),
+                o.shape_file.clone().unwrap_or_default(),
+            )
+        })
+        .collect();
+    if visiveis.is_empty() {
+        return Err(
+            "o arquivo não tem objetos visíveis com forma (no FreeCAD, deixe visível o que quer importar)"
+                .into(),
+        );
+    }
+    let (mut parts, mut notes) = (vec![], vec![]);
+    for (name, label, arquivo) in visiveis {
+        let texto = f.read_text(&arquivo)?;
+        if texto.trim().is_empty() {
+            notes.push(format!("{label}: sem geometria"));
+            continue;
+        }
+        let brep = match brep::parse(&texto) {
+            Ok(b) => b,
+            Err(e) => {
+                notes.push(format!("{label}: {e}"));
+                continue;
+            }
+        };
+        match tessellate::tessellate(&brep, p) {
+            Ok(t) => {
+                if !t.skipped.is_empty() {
+                    notes.push(format!(
+                        "{label}: {} face(s) não puderam ser trianguladas",
+                        t.skipped.len()
+                    ));
+                }
+                let closed = tessellate::is_closed(&t.mesh);
+                parts.push(FcPart {
+                    name,
+                    label,
+                    mesh: t.mesh,
+                    closed,
+                });
+            }
+            Err(e) if e.contains("não tem faces") => {
+                notes.push(format!("{label}: só linhas (esboço), ignorado"))
+            }
+            Err(e) => notes.push(format!("{label}: {e}")),
+        }
+    }
+    if parts.is_empty() {
+        return Err(format!(
+            "nenhum objeto visível pôde virar malha ({})",
+            notes.first().cloned().unwrap_or_default()
+        ));
+    }
+    Ok(FcRead { parts, notes })
+}
 
 #[cfg(test)]
 mod tests {

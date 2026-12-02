@@ -238,6 +238,7 @@ impl Surface {
     }
 
     /// Período em u e em v, quando a superfície fecha sobre si mesma.
+    #[allow(dead_code)]
     pub fn periods(&self) -> (Option<f64>, Option<f64>) {
         let tau = std::f64::consts::TAU;
         match self {

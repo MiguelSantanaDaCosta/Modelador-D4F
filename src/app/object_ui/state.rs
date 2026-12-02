@@ -14,6 +14,8 @@ pub(crate) struct ObjectsState {
     pub(crate) next_id: u32,
     /// Caminho digitado no campo de importação.
     pub(crate) path: String,
+    /// Tolerância (mm) da malha ao importar FCStd: menor = mais fina.
+    pub(crate) fc_tol: f32,
     /// Deslocamento digitado para mover o conjunto.
     pub(crate) move_by: Vec3,
     /// Profundidade dos furos feitos em objetos (0 = passante).
@@ -45,6 +47,7 @@ impl ObjectsState {
             selected: vec![],
             next_id: 0,
             path: String::new(),
+            fc_tol: 0.1,
             move_by: Vec3::ZERO,
             cut_depth: 0.0,
             plane_axis: 1,

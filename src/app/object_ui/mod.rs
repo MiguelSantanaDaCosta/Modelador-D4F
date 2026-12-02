@@ -13,6 +13,7 @@ pub(crate) use state::ObjectsState;
 
 use super::interaction::Drag3D;
 use super::*;
+use crate::fcstd;
 use crate::objects::{self, Object3D};
 use crate::solid::Solid;
 use glam::Vec3;

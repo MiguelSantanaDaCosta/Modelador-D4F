@@ -8,7 +8,7 @@ use std::path::PathBuf;
 /// O que o arquivo escolhido vai alimentar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DialogTarget {
-    /// Modelo 3D (STL ou OBJ) como objeto.
+    /// Modelo 3D (STL, OBJ ou FCStd) como objeto.
     Model3D,
     /// Projeto Fritzing (.fzz).
     FzProject,
@@ -38,7 +38,7 @@ impl DialogTarget {
     /// Nome do filtro e extensões aceitas (vazio = pasta).
     fn filter(self) -> (&'static str, &'static [&'static str]) {
         match self {
-            DialogTarget::Model3D => ("Modelos 3D (STL, OBJ)", &["stl", "obj"]),
+            DialogTarget::Model3D => ("Modelos 3D (STL, OBJ, FreeCAD)", &["stl", "obj", "fcstd"]),
             DialogTarget::FzProject => ("Projeto Fritzing (.fzz)", &["fzz"]),
             DialogTarget::FzPart => ("Peça Fritzing (.fzpz)", &["fzpz"]),
             DialogTarget::MoldStl => ("STL", &["stl"]),
