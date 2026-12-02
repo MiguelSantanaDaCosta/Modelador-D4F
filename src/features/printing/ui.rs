@@ -14,7 +14,7 @@ impl App {
     /// caixa e tampa, orientação sugerida e espessura de parede.
     pub(crate) fn run_print_check(&mut self) {
         // fora do escopo "só a caixa", analisa o conjunto como será exportado
-        let merged = if self.export_scope == ExportScope::Box {
+        let merged = if self.print.scope == ExportScope::Box {
             None
         } else {
             match self.export_pieces(BuildOpts::default(), false) {
@@ -47,8 +47,8 @@ impl App {
             check::run(
                 self.check_stamp(),
                 solid,
-                self.print_face,
-                self.flip_print,
+                self.print.face,
+                self.print.flip,
                 base,
                 lid,
                 [&self.sk, &self.other_sk],
@@ -57,7 +57,7 @@ impl App {
             )
         };
         report.world = merged.is_some();
-        if self.export_scope == ExportScope::Combination {
+        if self.print.scope == ExportScope::Combination {
             report.notes = self
                 .keep_overlaps()
                 .into_iter()
@@ -70,8 +70,8 @@ impl App {
         } else {
             format!("Verificação de impressão: {n} ponto(s) de atenção (veja a aba Imprimir).")
         };
-        self.print_report = Some(report);
-        self.show_overhangs = true;
+        self.print.report = Some(report);
+        self.print.show_overhangs = true;
         self.run_thickness();
     }
 
@@ -86,41 +86,41 @@ impl App {
             {
                 self.run_print_check();
             }
-            ui.checkbox(&mut self.show_overhangs, "Marcar balanços no 3D");
+            ui.checkbox(&mut self.print.show_overhangs, "Marcar balanços no 3D");
         });
         ui.label("O que exportar e verificar");
         egui::ComboBox::from_id_salt("export_scope")
             .width(260.0)
-            .selected_text(self.export_scope.label())
+            .selected_text(self.print.scope.label())
             .show_ui(ui, |ui| {
                 for sc in ExportScope::ALL {
-                    ui.selectable_value(&mut self.export_scope, sc, sc.label());
+                    ui.selectable_value(&mut self.print.scope, sc, sc.label());
                 }
             });
-        if self.export_scope != ExportScope::Box && self.obj.list.is_empty() {
+        if self.print.scope != ExportScope::Box && self.obj.list.is_empty() {
             ui.weak("Importe objetos na aba Objetos 3D para usar este modo.");
         }
         ui.label("Face na mesa");
         egui::ComboBox::from_id_salt("print_face")
             .width(260.0)
-            .selected_text(self.print_face.label())
+            .selected_text(self.print.face.label())
             .show_ui(ui, |ui| {
                 for f in PrintFace::ALL {
-                    ui.selectable_value(&mut self.print_face, f, f.label());
+                    ui.selectable_value(&mut self.print.face, f, f.label());
                 }
             });
         ui.checkbox(
-            &mut self.export_color,
+            &mut self.print.color,
             "Incluir a cor da aparência no 3MF",
         )
         .on_hover_text("Visualizadores padrão mostram a cor; o Bambu Studio pode usar o filamento escolhido nele");
         let ok = Color32::from_rgb(110, 200, 130);
         let warn = Color32::from_rgb(235, 170, 70);
-        match &self.print_report {
+        match &self.print.report {
             None => {
                 ui.weak("Clique em Verificar tudo para analisar o sólido atual.");
             }
-            Some(r) if r.version != self.check_stamp() => {
+            Some(_) if !self.print.report_is_current(self.check_stamp()) => {
                 ui.colored_label(
                     warn,
                     "O sólido mudou desde a última verificação. Verifique de novo.",
@@ -275,7 +275,7 @@ impl App {
                     .on_hover_text("Define a face na mesa; o STL/3MF exportado já sai girado")
                     .clicked()
                 {
-                    self.print_face = best.face;
+                    self.print.face = best.face;
                     self.status = format!("Orientação de impressão: {}.", best.face.label());
                     self.run_print_check();
                 }
@@ -291,7 +291,7 @@ impl App {
         ui.label("Espessura de parede");
         ui.horizontal(|ui| {
             ui.add(
-                egui::DragValue::new(&mut self.thick_limit)
+                egui::DragValue::new(&mut self.print.thick_limit)
                     .speed(0.05)
                     .range(0.2..=10.0)
                     .prefix("Mínimo ")
@@ -306,9 +306,9 @@ impl App {
             }
         });
         ui.small("Use pelo menos 2 bicos de largura de linha (cerca de 0,8–1,2 mm) para paredes que precisam de resistência.");
-        match &self.thick {
+        match &self.print.thick {
             None => {}
-            Some((v, _)) if *v != self.solid_version => {
+            Some(_) if !self.print.thick_is_current(self.solid_version) => {
                 ui.colored_label(
                     Color32::from_rgb(230, 190, 80),
                     "O sólido mudou desde a última análise. Analise de novo.",
@@ -340,7 +340,7 @@ impl App {
                         );
                     }
                 }
-                ui.checkbox(&mut self.show_thin, "Marcar regiões finas no 3D");
+                ui.checkbox(&mut self.print.show_thin, "Marcar regiões finas no 3D");
             }
         }
     }
@@ -350,7 +350,7 @@ impl App {
             self.status = "Sem sólido para analisar: desenhe ou gere a caixa primeiro.".into();
             return;
         };
-        let report = thickness::analyze(s, self.thick_limit, 3000);
+        let report = thickness::analyze(s, self.print.thick_limit, 3000);
         self.status = match report.min {
             Some(m) => format!(
                 "Espessura mínima {m:.2} mm ({} regiões finas).",
@@ -358,8 +358,8 @@ impl App {
             ),
             None => "Não foi possível medir a espessura.".into(),
         };
-        self.thick = Some((self.solid_version, report));
-        self.show_thin = true;
+        self.print.thick = Some((self.solid_version, report));
+        self.print.show_thin = true;
     }
     pub(crate) fn tab_print(&mut self, ui: &mut egui::Ui) {
         ui.label("Perfil de impressão");
@@ -437,7 +437,7 @@ impl App {
             "Aplicar folga e encolhimento ao exportar",
         );
         ui.checkbox(
-            &mut self.flip_print,
+            &mut self.print.flip,
             "Virar 180° ao exportar (tampa: lado plano na mesa)",
         );
         ui.small(

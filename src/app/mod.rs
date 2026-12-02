@@ -23,7 +23,6 @@ pub(crate) use ribbon::RibbonTab;
 pub(crate) use state::{App, DragPayload, Project, Tab, Tool, View2D};
 pub(crate) use views::{to_screen, to_world};
 
-use crate::check;
 use crate::circuit;
 use crate::cuts;
 use crate::enclosure::{self, EncParams, Feature};
@@ -41,7 +40,6 @@ use crate::profile::Profile;
 use crate::render;
 use crate::sketch::{Corner, Geometry, Op, Shape, Sketches, ViewKind, is_convex, regular_polygon};
 use crate::solid::{self, BuildOpts, Solid};
-use crate::thickness;
 use eframe::egui::{
     self, Align2, Color32, FontId, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind,
 };

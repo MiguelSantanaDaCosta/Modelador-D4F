@@ -87,7 +87,7 @@ pub(crate) fn is_done(app: &App, step: Step) -> bool {
                 || app.enc.edge_r >= 0.2
         }
         // exportou o sólido atual (mudar o desenho exige exportar de novo)
-        Step::Print => app.exported_version == Some(app.solid_version),
+        Step::Print => app.print.exported_version == Some(app.solid_version),
     }
 }
 
@@ -455,7 +455,7 @@ mod tests {
         assert!(is_done(&a, Step::Details));
         a.solid = solid::build(&a.sk, BuildOpts::default());
         a.solid_version += 1;
-        a.exported_version = Some(a.solid_version);
+        a.print.exported_version = Some(a.solid_version);
         assert_eq!(next_required(&a), None);
         // mudar o sólido exige exportar de novo
         a.solid_version += 1;

@@ -341,7 +341,7 @@ fn troca_de_peca_ativa_recebe_o_recorte_e_volta_com_desfazer() {
     a.generate_enclosure(enclosure::Part::Base, false);
     a.set_active_part(enclosure::Part::Lid);
     assert_eq!(a.enc_part, enclosure::Part::Lid);
-    assert!(a.flip_print);
+    assert!(a.print.flip);
     let base = serde_json::to_string(&a.other_sk).unwrap();
     a.drop_payload(
         DragPayload::Port(PortKind::Screen),
@@ -363,7 +363,7 @@ fn troca_de_peca_ativa_recebe_o_recorte_e_volta_com_desfazer() {
     assert!(!a.sk.view(ViewKind::Top).iter().any(|s| s.op == Op::Cut));
     a.do_undo();
     assert_eq!(a.enc_part, enclosure::Part::Base);
-    assert!(!a.flip_print);
+    assert!(!a.print.flip);
 }
 
 #[test]
@@ -374,18 +374,18 @@ fn historico_restaura_molde_caixa_e_orientacao_da_tampa() {
     a.push_undo();
     a.molds[0].pos.x = 70.0;
     a.generate_enclosure(enclosure::Part::Lid, false);
-    assert!(a.flip_print);
+    assert!(a.print.flip);
     a.do_undo();
     assert_eq!(serde_json::to_string(&a.project()).unwrap(), original);
     a.do_redo();
     assert_eq!(a.molds[0].pos.x, 70.0);
-    assert!(a.flip_print);
+    assert!(a.print.flip);
     let data = serde_json::to_string(&a.project()).unwrap();
     let loaded: Project = serde_json::from_str(&data).unwrap();
     let mut b = app();
     b.restore_project(loaded);
     assert_eq!(b.enc_part, enclosure::Part::Lid);
-    assert!(b.flip_print);
+    assert!(b.print.flip);
     assert!(!b.other_sk.views[0].is_empty());
 }
 
@@ -485,13 +485,13 @@ fn corte_na_face_do_3d_remove_material_e_desfaz() {
 fn analise_de_espessura_mede_marca_e_fica_obsoleta_ao_mudar() {
     let mut a = app();
     a.run_thickness();
-    assert!(a.thick.is_none(), "sem sólido não há análise");
+    assert!(a.print.thick.is_none(), "sem sólido não há análise");
     a.generate_enclosure(enclosure::Part::Base, false);
     a.solid = solid::build(&a.sk, BuildOpts::default());
     a.solid_version += 1;
-    a.thick_limit = 50.0; // tudo é "fino": garante marcas para desenhar
+    a.print.thick_limit = 50.0; // tudo é "fino": garante marcas para desenhar
     a.run_thickness();
-    let (v, r) = a.thick.as_ref().unwrap();
+    let (v, r) = a.print.thick.as_ref().unwrap();
     assert_eq!(*v, a.solid_version);
     assert!(r.samples > 50 && !r.thin.is_empty());
     let min = r.min.unwrap();
@@ -510,7 +510,7 @@ fn analise_de_espessura_mede_marca_e_fica_obsoleta_ao_mudar() {
     out.textures_delta.clear();
     // mudar o sólido invalida a marcação
     a.solid_version += 1;
-    assert_ne!(a.thick.as_ref().unwrap().0, a.solid_version);
+    assert_ne!(a.print.thick.as_ref().unwrap().0, a.solid_version);
 }
 
 #[test]

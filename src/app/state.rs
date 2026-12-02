@@ -127,6 +127,7 @@ pub(crate) struct App {
     pub(crate) cut_depth: f32,
     // impressão
     pub(crate) profile: Profile,
+    pub(crate) print: crate::features::printing::state::PrintState,
     // câmera 3D
     pub(crate) yaw: f32,
     pub(crate) pitch: f32,
@@ -134,10 +135,6 @@ pub(crate) struct App {
     pub(crate) target: Vec3,
     pub(crate) wireframe: bool,
     pub(crate) material: render::Material,
-    /// Última análise de espessura e a versão do sólido em que foi feita.
-    pub(crate) thick: Option<(u64, thickness::Report)>,
-    pub(crate) thick_limit: f32,
-    pub(crate) show_thin: bool,
     pub(crate) tex: Option<egui::TextureHandle>,
     pub(crate) tex_key: u64,
     // arquivos
@@ -163,8 +160,6 @@ pub(crate) struct App {
     pub(crate) drag_handle: Option<(ViewKind, usize, crate::handles::Handle)>,
     pub(crate) nudge_since: f64,
     pub(crate) show_help: bool,
-    /// Versão do sólido na última exportação (para a etapa Imprimir).
-    pub(crate) exported_version: Option<u64>,
     pub(crate) status_seen: String,
     pub(crate) status_since: f64,
     pub(crate) toast_text: String,
@@ -173,14 +168,6 @@ pub(crate) struct App {
     pub(crate) finish: finish::FinishSpec,
     /// Ponto e normal da face sob o mouse na vista 3D (pré-visualização).
     pub(crate) cut_hover: Option<(Vec3, Vec3)>,
-    pub(crate) flip_print: bool,
-    pub(crate) print_face: printcheck::PrintFace,
-    /// Inclui a cor da aparência no 3MF.
-    pub(crate) export_color: bool,
-    pub(crate) export_scope: ExportScope,
-    /// Última verificação de impressão (vale enquanto o sólido não muda).
-    pub(crate) print_report: Option<check::PrintReport>,
-    pub(crate) show_overhangs: bool,
     pub(crate) focus: [bool; 3],
     /// Linhas-guia das formas manuais das outras vistas.
     pub(crate) show_projections: bool,
@@ -282,6 +269,7 @@ impl App {
             sel_mold: None,
             stl_path: String::new(),
             cut_depth: 6.0,
+            print: crate::features::printing::state::PrintState::new(),
             profile: Profile::default(),
             yaw: 0.7,
             pitch: 0.5,
@@ -289,9 +277,6 @@ impl App {
             target: Vec3::new(30.0, 10.0, -15.0),
             wireframe: false,
             material: render::Material::default(),
-            thick: None,
-            thick_limit: 1.2,
-            show_thin: true,
             tex: None,
             tex_key: 0,
             file: "peca".into(),
@@ -313,7 +298,6 @@ impl App {
             drag_handle: None,
             nudge_since: -100.0,
             show_help: false,
-            exported_version: None,
             status_seen: String::new(),
             status_since: -1.0,
             toast_text: String::new(),
@@ -321,12 +305,6 @@ impl App {
             dim_edit: false,
             finish: finish::FinishSpec::default(),
             cut_hover: None,
-            flip_print: false,
-            print_face: printcheck::PrintFace::Auto,
-            export_color: true,
-            export_scope: ExportScope::Box,
-            print_report: None,
-            show_overhangs: true,
             focus: [false; 3],
             show_projections: true,
             fz_index: fritzing::Index::default(),
@@ -751,11 +729,11 @@ impl App {
             BuildOpts {
                 clearance: self.profile.clearance,
                 scale: 1.0 + self.profile.shrink_pct / 100.0,
-                flip: self.flip_print && self.print_face == printcheck::PrintFace::Auto,
+                flip: self.print.flip && self.print.face == printcheck::PrintFace::Auto,
             }
         } else {
             BuildOpts {
-                flip: self.flip_print && self.print_face == printcheck::PrintFace::Auto,
+                flip: self.print.flip && self.print.face == printcheck::PrintFace::Auto,
                 ..BuildOpts::default()
             }
         }

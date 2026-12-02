@@ -209,9 +209,11 @@ impl App {
         }
 
         // Regiões de parede fina da última análise (só se o sólido não mudou)
-        if let (true, Some((v, r))) = (self.show_thin, &self.thick)
-            && *v == self.solid_version
-        {
+        if let (true, true, Some((_, r))) = (
+            self.print.show_thin,
+            self.print.thick_is_current(self.solid_version),
+            &self.print.thick,
+        ) {
             for s in &r.thin {
                 if let Some(p) = project(s.pos + off) {
                     let k = (s.thickness / r.limit.max(0.1)).clamp(0.0, 1.0);
@@ -223,8 +225,8 @@ impl App {
         }
 
         // Regiões de balanço que precisam de apoio (verificação de impressão)
-        if let (true, Some(r)) = (self.show_overhangs, &self.print_report) {
-            if r.version == self.check_stamp() {
+        if let (true, Some(r)) = (self.print.show_overhangs, &self.print.report) {
+            if self.print.report_is_current(self.check_stamp()) {
                 for x in r.overhang.regions.iter().filter(|x| x.needs_support) {
                     if let Some(p) = project(x.center + if r.world { Vec3::ZERO } else { off }) {
                         let rad = (x.area.sqrt() * 0.25).clamp(5.0, 14.0);

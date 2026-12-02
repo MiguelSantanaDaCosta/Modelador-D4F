@@ -9,14 +9,14 @@ impl App {
             molds: self.molds.clone(),
             objects: self.obj.list.clone(),
             box_offset: self.obj.box_offset,
-            export_scope: self.export_scope,
+            export_scope: self.print.scope,
             profile: self.profile.clone(),
             enc: self.enc.clone(),
             other_sk: self.other_sk.clone(),
             guides: self.guides.clone(),
             enc_part: self.enc_part,
-            flip_print: self.flip_print,
-            print_face: self.print_face,
+            flip_print: self.print.flip,
+            print_face: self.print.face,
             nets: self.nets.clone(),
             material: self.material,
         }
@@ -36,7 +36,7 @@ impl App {
         self.guides = p.guides;
         self.molds = p.molds;
         self.obj.box_offset = p.box_offset;
-        self.export_scope = p.export_scope;
+        self.print.scope = p.export_scope;
         let old = std::mem::replace(&mut self.obj.list, p.objects);
         self.attach_meshes(&old);
         self.obj.drag = None;
@@ -45,8 +45,8 @@ impl App {
         self.profile = p.profile;
         self.enc = p.enc;
         self.enc_part = p.enc_part;
-        self.flip_print = p.flip_print;
-        self.print_face = p.print_face;
+        self.print.flip = p.flip_print;
+        self.print.face = p.print_face;
         self.selected = None;
         self.sel_mold = None;
         self.sel_guide = None;

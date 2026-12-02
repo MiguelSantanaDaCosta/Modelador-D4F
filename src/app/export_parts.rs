@@ -39,7 +39,7 @@ impl App {
                 .filter_map(|o| Some((o.id, o.box_mode, o.to_solid()?, o.name.clone())))
                 .collect()
         };
-        let mut pieces: Vec<Piece> = match self.export_scope {
+        let mut pieces: Vec<Piece> = match self.print.scope {
             ExportScope::Box => vec![Piece {
                 name: "Caixa".into(),
                 solid: solid::build(&self.sk, opts).ok_or_else(no_box)?,
@@ -100,9 +100,9 @@ impl App {
         if pieces.is_empty() {
             return Err("Nenhum objeto para exportar: importe ou mostre um objeto 3D.".into());
         }
-        if oriented && self.print_face != printcheck::PrintFace::Auto {
+        if oriented && self.print.face != printcheck::PrintFace::Auto {
             let refs: Vec<&Solid> = pieces.iter().map(|p| &p.solid).collect();
-            let turned = printcheck::reorient_many(&refs, self.print_face.down(false));
+            let turned = printcheck::reorient_many(&refs, self.print.face.down(false));
             for (p, s) in pieces.iter_mut().zip(turned) {
                 p.solid = s;
             }
@@ -113,20 +113,10 @@ impl App {
     /// Código que muda quando o resultado a verificar muda (a verificação
     /// guarda o dela para saber se ficou velha).
     pub(crate) fn check_stamp(&self) -> u64 {
-        use std::hash::{Hash, Hasher};
-        if self.export_scope == ExportScope::Box {
-            return self.solid_version;
-        }
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        (
+        self.print.stamp(
             self.solid_version,
             self.obj.combined_key,
-            self.export_scope as u8,
+            &self.obj.selected,
         )
-            .hash(&mut h);
-        if self.export_scope == ExportScope::Objects {
-            self.obj.selected.hash(&mut h);
-        }
-        h.finish() | 1
     }
 }

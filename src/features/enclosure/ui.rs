@@ -88,7 +88,7 @@ impl App {
         self.push_undo();
         std::mem::swap(&mut self.sk, &mut self.other_sk);
         self.enc_part = part;
-        self.flip_print = part == Part::Lid;
+        self.print.flip = part == Part::Lid;
         self.selected = None;
         self.sel_mold = None;
         self.sel_guide = None;
@@ -199,7 +199,7 @@ impl App {
                 self.selected = None;
                 self.sel_guide = None;
                 self.enc_part = part;
-                self.flip_print = part == Part::Lid;
+                self.print.flip = part == Part::Lid;
                 self.enc_key = self.enc_state_key();
                 self.dirty = true;
                 self.assembly_key = 0;

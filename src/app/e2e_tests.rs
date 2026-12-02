@@ -173,7 +173,7 @@ fn projetos_reais_atravessam_o_fluxo_completo() {
 
         // 4. espessura
         a.run_thickness();
-        let (_, r) = a.thick.as_ref().expect("análise feita");
+        let (_, r) = a.print.thick.as_ref().expect("análise feita");
         let min = r.min.unwrap_or(0.0);
         assert!(min.is_finite() && min > 0.0, "{nome}: espessura {min}");
 
@@ -2021,7 +2021,7 @@ fn app_com_caixa() -> App {
 fn verificacao_de_impressao_na_caixa_gerada() {
     let mut a = app_com_caixa();
     a.run_print_check();
-    let r = a.print_report.as_ref().expect("relatório");
+    let r = a.print.report.as_ref().expect("relatório");
     assert_eq!(r.version, a.solid_version);
     assert_eq!(
         r.interference.map(|v| v < 0.01),
@@ -2035,7 +2035,7 @@ fn verificacao_de_impressao_na_caixa_gerada() {
         "{:?}",
         r.gaps
     );
-    assert!(a.thick.is_some(), "a espessura também roda");
+    assert!(a.print.thick.is_some(), "a espessura também roda");
 
     // a tela mostra os resultados
     a.select_ribbon_tab(RibbonTab::Print);
@@ -2119,7 +2119,7 @@ fn verificacao_aponta_problemas_e_sugere_orientacao() {
     a.solid = solid::build(&a.sk, BuildOpts::default());
     a.solid_version += 1;
     a.run_print_check();
-    let r = a.print_report.clone().unwrap();
+    let r = a.print.report.clone().unwrap();
     assert!(r.overhang.support_area > 100.0, "{:?}", r.overhang);
     assert!(
         r.small.iter().any(|f| (f.size - 0.6).abs() < 1e-3),
@@ -2134,19 +2134,19 @@ fn verificacao_aponta_problemas_e_sugere_orientacao() {
     assert!(r.warnings() >= 3, "{}", r.warnings());
     // desenha com as marcas de balanço ligadas (3D visível)
     let ctx = egui::Context::default();
-    a.show_overhangs = true;
+    a.print.show_overhangs = true;
     frame(&ctx, &mut a, vec![]);
     frame(&ctx, &mut a, vec![]);
-    let r = a.print_report.clone().unwrap();
+    let r = a.print.report.clone().unwrap();
     let sug = r.suggestion().expect("deve sugerir girar a peça");
     // o T em pé precisa de apoio; qualquer face que o deite ou vire resolve
     assert!(sug.support_area < 1.0, "{sug:?}");
     assert_ne!(sug.face.down(false), -Vec3::Y);
 
     // aplicar a sugestão resolve o balanço
-    a.print_face = sug.face;
+    a.print.face = sug.face;
     a.run_print_check();
-    let r = a.print_report.as_ref().unwrap();
+    let r = a.print.report.as_ref().unwrap();
     assert!(r.overhang.support_area < 1.0, "{:?}", r.overhang);
     assert!(r.suggestion().is_none(), "já é a melhor");
 }
@@ -2171,7 +2171,7 @@ fn exportacao_usa_a_face_escolhida_na_mesa() {
     // (a exportação padrão não encosta em Z=0: isso é feito pelo fatiador)
     assert!(((h0.z - l0.z) - dim.y).abs() < 0.01, "{l0:?} {h0:?}");
     // lado direito para baixo: a altura passa a ser a largura (X) do modelo
-    a.print_face = printcheck::PrintFace::Right;
+    a.print.face = printcheck::PrintFace::Right;
     let (l1, h1) = ler(&mut a);
     assert!(l1.z.abs() < 1e-3, "apoiado em Z=0: {l1:?}");
     assert!(
@@ -2181,12 +2181,12 @@ fn exportacao_usa_a_face_escolhida_na_mesa() {
         dim.x
     );
     // topo para baixo equivale a virar 180°: mesma altura, apoiado em 0
-    a.print_face = printcheck::PrintFace::Top;
+    a.print.face = printcheck::PrintFace::Top;
     let (l2, h2) = ler(&mut a);
     assert!(l2.z.abs() < 1e-3 && (h2.z - dim.y).abs() < 0.01);
     // a opção automática continua seguindo "virar ao exportar"
-    a.print_face = printcheck::PrintFace::Auto;
-    a.flip_print = true;
+    a.print.face = printcheck::PrintFace::Auto;
+    a.print.flip = true;
     let (l3, h3) = ler(&mut a);
     assert!(l3.z.abs() < 1e-3 && (h3.z - dim.y).abs() < 0.01);
 }
@@ -2195,16 +2195,16 @@ fn exportacao_usa_a_face_escolhida_na_mesa() {
 #[test]
 fn face_na_mesa_vai_para_o_projeto() {
     let mut a = app();
-    a.print_face = printcheck::PrintFace::Back;
+    a.print.face = printcheck::PrintFace::Back;
     let json = serde_json::to_string(&a.project()).unwrap();
     let mut b = app();
     b.restore_project(serde_json::from_str(&json).unwrap());
-    assert_eq!(b.print_face, printcheck::PrintFace::Back);
+    assert_eq!(b.print.face, printcheck::PrintFace::Back);
     let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
     v.as_object_mut().unwrap().remove("print_face");
     let mut c = app();
     c.restore_project(serde_json::from_value(v).unwrap());
-    assert_eq!(c.print_face, printcheck::PrintFace::Auto);
+    assert_eq!(c.print.face, printcheck::PrintFace::Auto);
 }
 
 /// O 3MF exportado leva a cor da aparência só quando a opção está ligada.
@@ -2224,7 +2224,7 @@ fn exportar_3mf_com_e_sem_cor() {
         m
     };
     assert!(ler(&mut a).contains("displaycolor=\"#0AC81E\""));
-    a.export_color = false;
+    a.print.color = false;
     assert!(!ler(&mut a).contains("basematerials"));
 }
 
@@ -2664,7 +2664,7 @@ fn exportar_combinacao_leva_caixa_e_objetos_com_cores() {
         1
     );
     // combinação em modo Manter: caixa + cubo, e o aviso de interpenetração
-    a.export_scope = ExportScope::Combination;
+    a.print.scope = ExportScope::Combination;
     let m = objetos_no_3mf(&mut a, "comb-manter");
     assert_eq!(m.matches("<object ").count(), 2, "{m:.200}");
     assert_eq!(m.matches("<base ").count(), 2, "uma cor por peça");
@@ -2685,10 +2685,10 @@ fn exportar_combinacao_leva_caixa_e_objetos_com_cores() {
         1
     );
     // sem a cor, sem materiais
-    a.export_color = false;
+    a.print.color = false;
     assert!(!objetos_no_3mf(&mut a, "comb-sem-cor").contains("basematerials"));
     // só os objetos (ele está fundido, mas "objetos" exporta o objeto inteiro)
-    a.export_scope = ExportScope::Objects;
+    a.print.scope = ExportScope::Objects;
     let m = objetos_no_3mf(&mut a, "so-objetos");
     assert_eq!(m.matches("<object ").count(), 1);
     assert!(a.status.contains("1 peça"), "{}", a.status);
@@ -2697,7 +2697,7 @@ fn exportar_combinacao_leva_caixa_e_objetos_com_cores() {
     let mut b = App::new();
     b.fz_rx = None;
     b.restore_project(serde_json::from_str(&json).unwrap());
-    assert_eq!(b.export_scope, ExportScope::Objects);
+    assert_eq!(b.print.scope, ExportScope::Objects);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -2706,7 +2706,7 @@ fn exportar_stl_junta_as_pecas_e_respeita_a_face_na_mesa() {
     let dir = pasta_temp("exp_stl");
     let mut a = caixa_e_cubo(&dir);
     a.profile.apply_on_export = false;
-    a.export_scope = ExportScope::Combination;
+    a.print.scope = ExportScope::Combination;
     a.file = std::env::temp_dir()
         .join(format!("juntas-{}", std::process::id()))
         .to_string_lossy()
@@ -2723,7 +2723,7 @@ fn exportar_stl_junta_as_pecas_e_respeita_a_face_na_mesa() {
     let (blo, bhi) = a.solid.as_ref().unwrap().bounds();
     assert!(hi.x - lo.x > bhi.x - blo.x + 5.0, "{lo:?} {hi:?}");
     // lado direito para baixo: tudo gira junto e se apoia em Z = 0
-    a.print_face = printcheck::PrintFace::Right;
+    a.print.face = printcheck::PrintFace::Right;
     let (lo2, hi2) = ler(&mut a);
     assert!(lo2.z.abs() < 1e-3, "{lo2:?}");
     assert!(
@@ -2736,7 +2736,7 @@ fn exportar_stl_junta_as_pecas_e_respeita_a_face_na_mesa() {
 #[test]
 fn objetos_sem_nada_visivel_nao_exportam() {
     let mut a = app_com_caixa();
-    a.export_scope = ExportScope::Objects;
+    a.print.scope = ExportScope::Objects;
     a.file = std::env::temp_dir()
         .join(format!("vazio-{}", std::process::id()))
         .to_string_lossy()
@@ -2753,31 +2753,31 @@ fn verificacao_roda_sobre_a_combinacao_e_avisa_sobreposicao() {
     use crate::combine::BoxMode;
     let dir = pasta_temp("exp_check");
     let mut a = caixa_e_cubo(&dir);
-    a.export_scope = ExportScope::Combination;
+    a.print.scope = ExportScope::Combination;
     a.run_print_check();
-    let r = a.print_report.clone().unwrap();
+    let r = a.print.report.clone().unwrap();
     assert!(r.world, "analisada no referencial do mundo");
     assert_eq!(r.notes.len(), 1, "{:?}", r.notes);
     assert!(r.notes[0].contains("modo Manter"));
     assert!(r.warnings() >= 1);
     assert_eq!(r.version, a.check_stamp());
     // o relatório da caixa sozinha tem outro alcance
-    a.export_scope = ExportScope::Box;
+    a.print.scope = ExportScope::Box;
     assert_ne!(
         r.version,
         a.check_stamp(),
         "mudar o escopo envelhece o relatório"
     );
     a.run_print_check();
-    let r2 = a.print_report.clone().unwrap();
+    let r2 = a.print.report.clone().unwrap();
     assert!(!r2.world && r2.notes.is_empty());
     assert_eq!(r2.version, a.solid_version);
     // fundir resolve o aviso; mexer no objeto envelhece o relatório
-    a.export_scope = ExportScope::Combination;
+    a.print.scope = ExportScope::Combination;
     a.obj.list[0].box_mode = BoxMode::Fuse;
     a.update_combined();
     a.run_print_check();
-    assert!(a.print_report.as_ref().unwrap().notes.is_empty());
+    assert!(a.print.report.as_ref().unwrap().notes.is_empty());
     let v = a.check_stamp();
     a.obj.list[0].pos.x += 1.0;
     a.update_combined();

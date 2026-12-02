@@ -18,7 +18,7 @@ impl App {
         let refs: Vec<&Solid> = pieces.iter().map(|p| &p.solid).collect();
         let all = export::merge(&refs);
         let (path, bytes) = if three_mf {
-            let color = self.export_color;
+            let color = self.print.color;
             let parts: Vec<(&str, &Solid, Option<[u8; 3]>)> = pieces
                 .iter()
                 .map(|p| (p.name.as_str(), &p.solid, color.then_some(p.color)))
@@ -30,7 +30,7 @@ impl App {
         self.status = match bytes.and_then(|b| std::fs::write(&path, b).map_err(|e| e.to_string()))
         {
             Ok(_) => {
-                self.exported_version = Some(self.solid_version);
+                self.print.exported_version = Some(self.solid_version);
                 let (lo, hi) = all.bounds();
                 let d = hi - lo;
                 let v = self.profile.volume;
@@ -40,7 +40,7 @@ impl App {
                 } else {
                     "  ⚠ NÃO CABE na mesa da impressora"
                 };
-                if self.export_scope == ExportScope::Box {
+                if self.print.scope == ExportScope::Box {
                     format!(
                         "Exportado {path}: {:.1}×{:.1}×{:.1} mm, folga {:.2} mm, escala {:.2}%{fit_note}",
                         d.x,
@@ -52,7 +52,7 @@ impl App {
                 } else {
                     let overlap = self.keep_overlaps();
                     let aviso =
-                        if overlap.is_empty() || self.export_scope != ExportScope::Combination {
+                        if overlap.is_empty() || self.print.scope != ExportScope::Combination {
                             String::new()
                         } else {
                             format!("  ⚠ se interpenetram (modo Manter): {}", overlap.join(", "))
