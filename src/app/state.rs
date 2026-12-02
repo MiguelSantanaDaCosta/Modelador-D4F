@@ -134,6 +134,8 @@ pub(crate) struct App {
     // arquivos
     pub(crate) file: String,
     pub(crate) project_path: String,
+    /// Janela do seletor de arquivos aberta, esperando a escolha.
+    pub(crate) dialog: Option<super::dialogs::PendingDialog>,
     pub(crate) status: String,
     // caixa e recursos
     pub(crate) next_group: u32,
@@ -265,6 +267,7 @@ impl App {
             material: render::Material::default(),
             file: "peca".into(),
             project_path: "projeto.modelador.json".into(),
+            dialog: None,
             status: "Desenhe em qualquer vista. O 3D se monta sozinho.".into(),
             next_group: 0,
             enc: EncParams::default(),

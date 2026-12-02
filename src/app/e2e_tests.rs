@@ -3200,3 +3200,131 @@ fn previa_do_furo_no_objeto_usa_o_plano_real_da_face() {
     assert!(a.obj.hover_cut.is_none(), "fora do Corte 3D não há prévia");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+// ---------- Seletor de arquivos ----------
+
+/// Simula a escolha do usuário no gerenciador de arquivos: o diálogo real roda
+/// numa thread e entrega o caminho por este mesmo canal.
+fn escolher(a: &mut App, alvo: DialogTarget, caminho: Option<&str>) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    tx.send(caminho.map(std::path::PathBuf::from)).unwrap();
+    a.dialog = Some(super::dialogs::PendingDialog { target: alvo, rx });
+    a.poll_dialog();
+}
+
+fn stl_ascii(dir: &std::path::Path, nome: &str) -> String {
+    // tetraedro simples
+    let t = "solid t\n\
+        facet normal 0 0 -1\nouter loop\nvertex 0 0 0\nvertex 0 10 0\nvertex 10 0 0\nendloop\nendfacet\n\
+        facet normal 0 -1 0\nouter loop\nvertex 0 0 0\nvertex 10 0 0\nvertex 0 0 10\nendloop\nendfacet\n\
+        facet normal -1 0 0\nouter loop\nvertex 0 0 0\nvertex 0 0 10\nvertex 0 10 0\nendloop\nendfacet\n\
+        facet normal 1 1 1\nouter loop\nvertex 10 0 0\nvertex 0 10 0\nvertex 0 0 10\nendloop\nendfacet\n\
+        endsolid t\n";
+    let p = dir.join(nome);
+    std::fs::write(&p, t).unwrap();
+    p.to_string_lossy().to_string()
+}
+
+#[test]
+fn arquivo_escolhido_no_gerenciador_ja_e_importado() {
+    let dir = pasta_temp("dialogos");
+    let mut a = App::new();
+    a.fz_rx = None;
+    // modelo 3D vira objeto
+    let obj = cubo_obj(&dir, "d.obj", 10.0);
+    escolher(&mut a, DialogTarget::Model3D, Some(&obj));
+    assert_eq!(a.obj.list.len(), 1, "{}", a.status);
+    assert_eq!(a.obj.path, obj, "o campo mostra o caminho escolhido");
+    assert!(a.dialog.is_none());
+    // STL de molde
+    let stl = stl_ascii(&dir, "m.stl");
+    escolher(&mut a, DialogTarget::MoldStl, Some(&stl));
+    assert_eq!(a.molds.len(), 1, "{}", a.status);
+    assert!(a.status.contains("STL importado"), "{}", a.status);
+    // salvar o projeto num caminho sem extensão ganha .json, e abrir o devolve
+    let proj = dir.join("meu").to_string_lossy().to_string();
+    escolher(&mut a, DialogTarget::ProjectSave, Some(&proj));
+    assert_eq!(a.project_path, format!("{proj}.json"));
+    assert!(
+        std::path::Path::new(&a.project_path).exists(),
+        "{}",
+        a.status
+    );
+    a.obj.list.clear();
+    a.molds.clear();
+    let salvo = a.project_path.clone();
+    escolher(&mut a, DialogTarget::ProjectOpen, Some(&salvo));
+    assert_eq!(a.obj.list.len(), 1, "{}", a.status);
+    assert_eq!(a.molds.len(), 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn cancelar_o_dialogo_nao_muda_nada() {
+    let mut a = App::new();
+    a.fz_rx = None;
+    escolher(&mut a, DialogTarget::Model3D, None);
+    assert!(a.obj.list.is_empty() && a.dialog.is_none());
+    assert_eq!(a.status, "Nenhum arquivo escolhido.");
+    // canal sem resposta: continua aguardando, sem travar
+    let (_tx, rx) = std::sync::mpsc::channel();
+    a.dialog = Some(super::dialogs::PendingDialog {
+        target: DialogTarget::Model3D,
+        rx,
+    });
+    a.poll_dialog();
+    assert!(a.dialog.is_some(), "ainda esperando a escolha");
+    // se a janela do diálogo fechar sem resposta, o aplicativo segue normalmente
+    let (tx, rx) = std::sync::mpsc::channel::<Option<std::path::PathBuf>>();
+    drop(tx);
+    a.dialog = Some(super::dialogs::PendingDialog {
+        target: DialogTarget::Model3D,
+        rx,
+    });
+    a.poll_dialog();
+    assert!(a.dialog.is_none());
+}
+
+#[test]
+fn botoes_de_escolher_arquivo_aparecem_e_travam_com_dialogo_aberto() {
+    let mut a = App::new();
+    a.fz_rx = None;
+    let ctx = egui::Context::default();
+    let alta = |a: &mut App, t: f64| {
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                time: Some(t),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 3200.0))),
+                ..Default::default()
+            },
+            |ui| a.draw_ui(ui),
+        );
+        out.textures_delta.clear();
+        texts_in(&out.shapes)
+    };
+    // só o que fica visível por padrão (seções recolhidas não desenham o conteúdo)
+    for (aba, esperado) in [
+        (Tab::Objects, "Escolher arquivo…"),
+        (Tab::Molds, "Escolher arquivo…"),
+        (Tab::Fritz, "Escolher projeto…"),
+        (Tab::Print, "Abrir…"),
+        (Tab::Print, "Salvar como…"),
+    ] {
+        a.tab = aba;
+        let _ = alta(&mut a, 0.0);
+        let t = alta(&mut a, 0.1);
+        assert!(
+            t.iter().any(|x| x == esperado),
+            "{aba:?}: falta '{esperado}': {t:?}"
+        );
+    }
+    // com um diálogo aberto, abrir outro é recusado
+    let (_tx, rx) = std::sync::mpsc::channel();
+    a.dialog = Some(super::dialogs::PendingDialog {
+        target: DialogTarget::Model3D,
+        rx,
+    });
+    a.browse(&ctx, DialogTarget::FzPart);
+    assert!(a.status.contains("Já há uma janela"), "{}", a.status);
+    assert_eq!(a.dialog.as_ref().unwrap().target, DialogTarget::Model3D);
+}

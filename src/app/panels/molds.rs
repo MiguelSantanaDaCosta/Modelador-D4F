@@ -42,27 +42,24 @@ impl App {
         });
         ui.label("Importar STL como molde");
         ui.horizontal(|ui| {
+            if ui
+                .add_enabled(
+                    self.dialog.is_none(),
+                    egui::Button::new("Escolher arquivo…"),
+                )
+                .on_hover_text("Abre o gerenciador de arquivos")
+                .clicked()
+            {
+                let ctx = ui.ctx().clone();
+                self.browse(&ctx, DialogTarget::MoldStl);
+            }
             ui.text_edit_singleline(&mut self.stl_path);
-            if ui.button("Importar").clicked() {
-                match mold::load_stl(&self.stl_path) {
-                    Ok((size, mesh)) => {
-                        let name = std::path::Path::new(&self.stl_path)
-                            .file_stem()
-                            .map(|s| s.to_string_lossy().to_string())
-                            .unwrap_or("STL".into());
-                        let mut c = mold::custom_component(&name, size);
-                        c.stl_path = Some(self.stl_path.clone());
-                        c.mesh = Some(std::rc::Rc::new(mesh));
-                        self.molds.push(PlacedMold::new(c));
-                        self.sel_mold = Some(self.molds.len() - 1);
-                        self.sel_guide = None;
-                        self.status = format!(
-                            "STL importado: {name} ({:.1}×{:.1}×{:.1} mm)",
-                            size.x, size.z, size.y
-                        );
-                    }
-                    Err(e) => self.status = format!("Erro ao importar STL: {e}"),
-                }
+            if ui
+                .button("Importar")
+                .on_hover_text("Importar o caminho digitado")
+                .clicked()
+            {
+                self.import_stl_mold();
             }
         });
         ui.separator();
@@ -261,5 +258,28 @@ impl App {
         }
         ui.separator();
         ui.label(&self.status);
+    }
+
+    /// Importa o STL do campo de caminho como molde de referência.
+    pub(crate) fn import_stl_mold(&mut self) {
+        match mold::load_stl(&self.stl_path) {
+            Ok((size, mesh)) => {
+                let name = std::path::Path::new(&self.stl_path)
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or("STL".into());
+                let mut c = mold::custom_component(&name, size);
+                c.stl_path = Some(self.stl_path.clone());
+                c.mesh = Some(std::rc::Rc::new(mesh));
+                self.molds.push(PlacedMold::new(c));
+                self.sel_mold = Some(self.molds.len() - 1);
+                self.sel_guide = None;
+                self.status = format!(
+                    "STL importado: {name} ({:.1}×{:.1}×{:.1} mm)",
+                    size.x, size.z, size.y
+                );
+            }
+            Err(e) => self.status = format!("Erro ao importar STL: {e}"),
+        }
     }
 }

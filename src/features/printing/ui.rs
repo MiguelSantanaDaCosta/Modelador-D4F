@@ -1,4 +1,4 @@
-use crate::app::App;
+use crate::app::{App, DialogTarget};
 use crate::check::{self, PrintReport};
 use crate::egui;
 use crate::export::{self, ExportScope};
@@ -490,12 +490,30 @@ impl App {
         ui.separator();
         ui.label("Projeto");
         ui.text_edit_singleline(&mut self.project_path);
-        ui.horizontal(|ui| {
-            if ui.button("Salvar").clicked() {
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .button("Salvar")
+                .on_hover_text("Salvar no caminho acima")
+                .clicked()
+            {
                 self.save_project();
             }
-            if ui.button("Abrir").clicked() {
-                self.load_project();
+            let livre = self.dialog.is_none();
+            if ui
+                .add_enabled(livre, egui::Button::new("Salvar como…"))
+                .on_hover_text("Escolher onde salvar no gerenciador de arquivos")
+                .clicked()
+            {
+                let ctx = ui.ctx().clone();
+                self.browse(&ctx, DialogTarget::ProjectSave);
+            }
+            if ui
+                .add_enabled(livre, egui::Button::new("Abrir…"))
+                .on_hover_text("Escolher o projeto no gerenciador de arquivos")
+                .clicked()
+            {
+                let ctx = ui.ctx().clone();
+                self.browse(&ctx, DialogTarget::ProjectOpen);
             }
         });
         ui.separator();

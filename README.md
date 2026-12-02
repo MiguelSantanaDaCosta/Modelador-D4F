@@ -127,6 +127,16 @@ O 3MF leva a cor da aparência como material base (`displaycolor`), que
 visualizadores padrão mostram; o Bambu Studio pode preferir o filamento
 escolhido nele. A caixa "Incluir a cor da aparência no 3MF" desliga isso.
 
+## Escolher arquivos
+
+Os botões **Escolher arquivo…** (modelo 3D e STL de molde), **Escolher projeto…**
+(.fzz), **Escolher peça…** (.fzpz), **Escolher pasta…** (biblioteca do Fritzing),
+**Abrir…** e **Salvar como…** (projeto) abrem o gerenciador de arquivos do
+sistema e, ao escolher, já importam. A janela abre à parte, sem travar o
+aplicativo. No Linux usa o portal `xdg-desktop-portal` (no Hyprland, instale
+`xdg-desktop-portal-gtk`). Os campos de caminho continuam valendo para colar um
+caminho, e arrastar um arquivo para a janela também funciona.
+
 ## Objetos 3D importados
 
 Na aba **Componentes → Objetos 3D** (ou arrastando o arquivo para a janela) dá

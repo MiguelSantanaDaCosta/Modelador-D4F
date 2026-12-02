@@ -1,4 +1,5 @@
 mod actions;
+mod dialogs;
 #[cfg(test)]
 mod e2e_tests;
 mod editing;
@@ -17,6 +18,7 @@ mod state;
 mod tree;
 mod views;
 
+pub(crate) use dialogs::DialogTarget;
 pub(crate) use flow::tool_cursor;
 pub(crate) use layout::{Layout, Pane, legend_color};
 pub(crate) use ribbon::RibbonTab;
@@ -85,6 +87,7 @@ impl App {
 
     pub(crate) fn draw_ui(&mut self, ui: &mut egui::Ui) {
         self.setup_style(ui.ctx());
+        self.poll_dialog();
         // Arrastar um arquivo do sistema para a janela: .fzz importa o projeto
         // inteiro; .fzpz acrescenta a peça à biblioteca.
         let dropped = ui.input(|i| i.raw.dropped_files.clone());

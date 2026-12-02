@@ -43,9 +43,24 @@ impl App {
             .id_salt("obj_sec_importar")
             .default_open(vazio)
             .show(ui, |ui| {
+                if ui
+                    .add_enabled(
+                        self.dialog.is_none(),
+                        egui::Button::new("Escolher arquivo…"),
+                    )
+                    .on_hover_text("Abre o gerenciador de arquivos")
+                    .clicked()
+                {
+                    let ctx = ui.ctx().clone();
+                    self.browse(&ctx, DialogTarget::Model3D);
+                }
                 ui.horizontal(|ui| {
                     ui.text_edit_singleline(&mut self.obj.path);
-                    if ui.button("Importar").clicked() {
+                    if ui
+                        .button("Importar")
+                        .on_hover_text("Importar o caminho digitado")
+                        .clicked()
+                    {
                         let p = self.obj.path.clone();
                         self.import_model(&p);
                     }

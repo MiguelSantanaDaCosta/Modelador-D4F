@@ -360,9 +360,20 @@ impl App {
             .default_open(self.molds.is_empty() && self.fz_proj.is_empty())
             .show(ui, |ui| {
                 ui.small("Traz a placa, as peças e as conexões elétricas de um projeto Fritzing.");
+                if ui
+                    .add_enabled(
+                        self.dialog.is_none() && self.fz_rx.is_none(),
+                        egui::Button::new("Escolher projeto…"),
+                    )
+                    .on_hover_text("Abre o gerenciador de arquivos e já importa o projeto")
+                    .clicked()
+                {
+                    let ctx = ui.ctx().clone();
+                    self.browse(&ctx, DialogTarget::FzProject);
+                }
                 ui.add(
                     egui::TextEdit::singleline(&mut self.fz_proj)
-                        .hint_text("caminho do projeto .fzz")
+                        .hint_text("ou cole o caminho do projeto .fzz")
                         .desired_width(f32::INFINITY),
                 );
                 ui.checkbox(&mut self.fz_replace, "Substituir os moldes atuais");
@@ -593,9 +604,17 @@ impl App {
         ui.separator();
         egui::CollapsingHeader::new("Importar peça (.fzpz)").show(ui, |ui| {
             ui.small("Adiciona uma peça avulsa à biblioteca e a mantém para a próxima abertura.");
+            if ui
+                .add_enabled(self.dialog.is_none(), egui::Button::new("Escolher peça…"))
+                .on_hover_text("Abre o gerenciador de arquivos e já importa a peça")
+                .clicked()
+            {
+                let ctx = ui.ctx().clone();
+                self.browse(&ctx, DialogTarget::FzPart);
+            }
             ui.add(
                 egui::TextEdit::singleline(&mut self.fz_path)
-                    .hint_text("caminho do arquivo .fzpz")
+                    .hint_text("ou cole o caminho do arquivo .fzpz")
                     .desired_width(f32::INFINITY),
             );
             if ui.button("Importar peça").clicked() {
@@ -611,9 +630,19 @@ impl App {
                         .desired_width(f32::INFINITY),
                 );
             });
-            if ui.button("Reindexar pasta").clicked() {
-                self.start_index();
-            }
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled(self.dialog.is_none(), egui::Button::new("Escolher pasta…"))
+                    .on_hover_text("Abre o gerenciador de arquivos e indexa a pasta escolhida")
+                    .clicked()
+                {
+                    let ctx = ui.ctx().clone();
+                    self.browse(&ctx, DialogTarget::FzLibraryDir);
+                }
+                if ui.button("Reindexar pasta").clicked() {
+                    self.start_index();
+                }
+            });
             ui.small("A pasta precisa ter core/ e contrib/. As prévias usam os SVGs de breadboard, schematic, icon e pcb.");
             ui.checkbox(
                 &mut self.show_nets,
