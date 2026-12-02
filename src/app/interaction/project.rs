@@ -1,0 +1,70 @@
+//! Projeto: foto do estado para salvar e desfazer, e sua restauração.
+
+use super::*;
+
+impl App {
+    pub(crate) fn project(&self) -> Project {
+        Project {
+            sk: self.sk.clone(),
+            molds: self.molds.clone(),
+            objects: self.objects.clone(),
+            box_offset: self.box_offset,
+            export_scope: self.export_scope,
+            profile: self.profile.clone(),
+            enc: self.enc.clone(),
+            other_sk: self.other_sk.clone(),
+            guides: self.guides.clone(),
+            enc_part: self.enc_part,
+            flip_print: self.flip_print,
+            print_face: self.print_face,
+            nets: self.nets.clone(),
+            material: self.material,
+        }
+    }
+
+    pub(crate) fn restore_project(&mut self, p: Project) {
+        self.next_group =
+            p.sk.views
+                .iter()
+                .chain(p.other_sk.views.iter())
+                .flatten()
+                .map(|s| s.group)
+                .max()
+                .unwrap_or(0);
+        self.sk = p.sk;
+        self.other_sk = p.other_sk;
+        self.guides = p.guides;
+        self.molds = p.molds;
+        self.box_offset = p.box_offset;
+        self.export_scope = p.export_scope;
+        let old = std::mem::replace(&mut self.objects, p.objects);
+        self.attach_meshes(&old);
+        self.drag_obj = None;
+        self.nets = p.nets;
+        self.material = p.material;
+        self.profile = p.profile;
+        self.enc = p.enc;
+        self.enc_part = p.enc_part;
+        self.flip_print = p.flip_print;
+        self.print_face = p.print_face;
+        self.selected = None;
+        self.sel_mold = None;
+        self.sel_guide = None;
+        self.drag = None;
+        self.drag_mold = None;
+        self.drag_guide = None;
+        self.drag3d = None;
+        self.poly = None;
+        self.draft = None;
+        self.enc_key = if self.sk.views.iter().flatten().any(|s| s.auto) {
+            self.enc_state_key()
+        } else {
+            0
+        };
+        self.history_epoch += 1;
+        self.panel_edit_active = false;
+        self.sidebar_edit = false;
+        self.dirty = true;
+        self.assembly_key = 0;
+    }
+}

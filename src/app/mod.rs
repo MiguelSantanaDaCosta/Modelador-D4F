@@ -8,7 +8,7 @@ mod help;
 mod icons;
 mod interaction;
 mod layout;
-mod objects_ui;
+mod object_ui;
 mod panels;
 mod projections;
 mod ribbon;

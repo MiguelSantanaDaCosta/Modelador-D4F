@@ -135,7 +135,7 @@ pub(crate) struct App {
     pub(crate) obj_plane_at: f32,
     pub(crate) obj_plane_flip: bool,
     pub(crate) obj_scale_pct: f32,
-    pub(crate) drag_obj: Option<super::objects_ui::ObjDrag>,
+    pub(crate) drag_obj: Option<super::object_ui::ObjDrag>,
     // moldes
     pub(crate) molds: Vec<PlacedMold>,
     pub(crate) library: Vec<Component>,
