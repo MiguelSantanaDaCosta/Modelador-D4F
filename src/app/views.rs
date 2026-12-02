@@ -106,7 +106,8 @@ impl App {
         // Objetos 3D importados (caixa envolvente)
         for o in self.objects.iter().filter(|o| o.visible) {
             let Some((lo, hi)) = o.bounds() else { continue };
-            let (a, b) = view_rect(kind, lo, hi);
+            // as vistas mostram a caixa parada: os objetos entram no referencial dela
+            let (a, b) = view_rect(kind, lo - self.box_offset, hi - self.box_offset);
             let r = Rect::from_two_pos(to_screen(rect, vw, a), to_screen(rect, vw, b));
             let cor = if self.sel_objects.contains(&o.id) {
                 Color32::from_rgb(255, 190, 90)

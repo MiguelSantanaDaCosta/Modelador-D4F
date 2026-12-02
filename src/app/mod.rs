@@ -224,6 +224,7 @@ impl App {
         }
         let key = self.assembly_key;
         self.update_assembly();
+        self.update_combined();
         if self.assembly_key != key {
             ui.ctx().request_repaint();
         }

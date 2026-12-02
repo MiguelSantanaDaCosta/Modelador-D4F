@@ -56,6 +56,9 @@ pub(crate) struct Project {
     pub(crate) molds: Vec<PlacedMold>,
     #[serde(default)]
     pub(crate) objects: Vec<crate::objects::Object3D>,
+    /// Onde a caixa (com seus componentes) está no mundo, em mm.
+    #[serde(default)]
+    pub(crate) box_offset: Vec3,
     #[serde(default)]
     pub(crate) profile: Profile,
     #[serde(default)]
@@ -114,6 +117,10 @@ pub(crate) struct App {
     // objetos 3D importados
     pub(crate) objects: Vec<crate::objects::Object3D>,
     pub(crate) sel_objects: Vec<u32>,
+    pub(crate) box_offset: Vec3,
+    pub(crate) move_box: bool,
+    pub(crate) combined: crate::combine::Combined,
+    pub(crate) combined_key: u64,
     pub(crate) next_object_id: u32,
     pub(crate) obj_path: String,
     pub(crate) obj_move: Vec3,
@@ -279,6 +286,10 @@ impl App {
             mirror_at: 0.0,
             objects: vec![],
             sel_objects: vec![],
+            box_offset: Vec3::ZERO,
+            move_box: false,
+            combined: Default::default(),
+            combined_key: 0,
             next_object_id: 0,
             obj_path: String::new(),
             obj_move: Vec3::ZERO,
@@ -658,12 +669,22 @@ impl App {
 
     pub(crate) fn ghosts(&self) -> Vec<render::Ghost> {
         let mut out = vec![];
-        for o in self.objects.iter().filter(|o| o.visible) {
+        let off = self.box_offset;
+        for o in self
+            .objects
+            .iter()
+            .filter(|o| o.visible && !self.combined.merged.contains(&o.id))
+        {
             if let Some(mesh) = &o.mesh {
                 let sel = self.sel_objects.contains(&o.id);
+                // objeto cortado pela caixa aparece já com o corte
+                let (verts, tris) = match self.combined.cut_objects.get(&o.id) {
+                    Some(s) => (s.verts.clone(), s.tris.clone()),
+                    None => (o.world_verts(), mesh.tris.clone()),
+                };
                 out.push(render::Ghost {
-                    verts: o.world_verts(),
-                    tris: mesh.tris.clone(),
+                    verts,
+                    tris,
                     edges: vec![],
                     color: if sel { [255, 190, 90] } else { [205, 170, 130] },
                     alpha: 0.9,
@@ -674,7 +695,7 @@ impl App {
         for m in self.molds.iter().filter(|m| m.visible) {
             if let Some(mesh) = &m.comp.mesh {
                 out.push(render::Ghost {
-                    verts: mesh.verts.iter().map(|v| m.to_world(*v)).collect(),
+                    verts: mesh.verts.iter().map(|v| m.to_world(*v) + off).collect(),
                     tris: mesh.tris.clone(),
                     edges: vec![],
                     color: [150, 190, 150],
@@ -690,12 +711,13 @@ impl App {
                 };
                 let mut ghost = render::Ghost::cuboid(Vec3::ZERO, m.comp.size, cor, 0.16);
                 for v in &mut ghost.verts {
-                    *v = m.to_world(*v);
+                    *v = m.to_world(*v) + off;
                 }
                 out.push(ghost);
             }
             for c in &m.comp.connectors {
                 let (lo, hi) = m.world_box(c.min, c.max);
+                let (lo, hi) = (lo + off, hi + off);
                 out.push(render::Ghost::cuboid(lo, hi, [255, 170, 60], 0.28));
             }
         }
@@ -707,7 +729,11 @@ impl App {
                     -self.explosion
                 };
                 out.push(render::Ghost {
-                    verts: s.verts.iter().map(|v| *v + Vec3::Y * offset).collect(),
+                    verts: s
+                        .verts
+                        .iter()
+                        .map(|v| *v + Vec3::Y * offset + off)
+                        .collect(),
                     tris: s.tris.clone(),
                     edges: s.edges.clone(),
                     color: [180, 195, 230],

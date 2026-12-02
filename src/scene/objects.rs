@@ -32,6 +32,9 @@ pub struct Object3D {
     pub rot: Vec3,
     pub scale: Vec3,
     pub visible: bool,
+    /// O que acontece onde o objeto e a caixa se sobrepõem.
+    #[serde(default)]
+    pub box_mode: crate::combine::BoxMode,
 }
 
 impl Object3D {
@@ -47,6 +50,7 @@ impl Object3D {
             rot: Vec3::ZERO,
             scale: Vec3::ONE,
             visible: true,
+            box_mode: Default::default(),
         }
     }
 

@@ -169,9 +169,11 @@ guarda a malha original e uma lista de operações, reaplicadas com o Manifold.
   - [x] Corte por plano (X, Y ou Z) e lista de operações por objeto com ajustar profundidade e posição, reordenar e remover.
   - [x] Edição não destrutiva: a malha original fica guardada e as operações são reaplicadas pelo Manifold; salvas no projeto e com desfazer.
   - Limites: exige malha fechada; a pré-visualização do furo em faces inclinadas é aproximada (o corte em si é exato).
-- **O3 – Caixa × objeto**: detectar sobreposição (perímetro e área), pré-visualizar e
-  escolher por par Manter / Subtrair (caixa fura o objeto ou o contrário) / Fundir;
-  arrastar a caixa sobre o objeto.
+- **O3 – Caixa × objeto** (feito)
+  - [x] Sobreposição por objeto: volume, sombra vista de cima (área e perímetro) e medidas da região.
+  - [x] Escolha por objeto: manter separados, a caixa fura o objeto, o objeto fura a caixa ou fundir; o resultado aparece no 3D na hora, com desfazer.
+  - [x] Posição da caixa no mundo (numérica ou arrastando no 3D com "Arrastar a caixa"); componentes e esboços acompanham.
+  - Limites: a combinação vale para a peça ativa da caixa; fundir não gera objeto novo (isso entra na exportação, O4).
 - **O4 – Exportação e verificações**: exportar objeto(s) e a combinação (STL/3MF com
   vários objetos e cores); rodar as verificações de impressão sobre o resultado.
 

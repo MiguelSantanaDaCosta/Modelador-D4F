@@ -12,6 +12,8 @@ pub(crate) enum Drag3D {
         start: Vec3,
         view: ViewKind,
     },
+    /// Arrasta a caixa inteira (e seus componentes) pelo mundo.
+    Box { original: Vec3, start: Vec3 },
 }
 
 impl App {
@@ -20,6 +22,7 @@ impl App {
             sk: self.sk.clone(),
             molds: self.molds.clone(),
             objects: self.objects.clone(),
+            box_offset: self.box_offset,
             profile: self.profile.clone(),
             enc: self.enc.clone(),
             other_sk: self.other_sk.clone(),
@@ -45,6 +48,7 @@ impl App {
         self.other_sk = p.other_sk;
         self.guides = p.guides;
         self.molds = p.molds;
+        self.box_offset = p.box_offset;
         let old = std::mem::replace(&mut self.objects, p.objects);
         self.attach_meshes(&old);
         self.drag_obj = None;
@@ -413,7 +417,15 @@ impl App {
         let Some(pos) = ui.input(|i| i.pointer.latest_pos()) else {
             return false;
         };
-        let ray = ray_at(pos);
+        // `wray` está no mundo (objetos); `ray` no referencial da caixa, que pode
+        // estar deslocada (esboços, componentes e o sólido da caixa).
+        let off = self.box_offset;
+        let in_box = |r: Ray| Ray {
+            origin: r.origin - off,
+            dir: r.dir,
+        };
+        let wray = ray_at(pos);
+        let ray = in_box(wray);
         let surface = self
             .solid
             .as_ref()
@@ -467,16 +479,16 @@ impl App {
             let hit = self.solid.as_ref().and_then(|s| ray.solid(s));
             // com o Corte 3D, um objeto importado mais perto que o sólido vira o alvo
             let obj = if self.tool == Tool::Cut3d {
-                self.pick_object_hit(&ray).filter(|(_, p, _)| {
+                self.pick_object_hit(&wray).filter(|(_, p, _)| {
                     hit.is_none_or(|(hp, _)| {
-                        (*p - ray.origin).length() < (hp - ray.origin).length()
+                        (*p - wray.origin).length() < (hp + off - wray.origin).length()
                     })
                 })
             } else {
                 None
             };
             self.cut_hover = obj
-                .map(|(_, p, n)| (p, n))
+                .map(|(_, p, n)| (p - off, n))
                 .or(hit)
                 .filter(|_| resp.hovered());
             if resp.clicked_by(PointerButton::Primary) {
@@ -521,7 +533,8 @@ impl App {
                 || resp.clicked_by(PointerButton::Primary))
         {
             let start_pos = ui.input(|i| i.pointer.press_origin()).unwrap_or(pos);
-            let start_ray = ray_at(start_pos);
+            let wstart = ray_at(start_pos);
+            let start_ray = in_box(wstart);
             // Nas abas de componentes a caixa funciona como referência, não bloqueia a seleção.
             let mold_hit = self
                 .molds
@@ -545,12 +558,28 @@ impl App {
                 })
                 .min_by(|a, b| a.2.total_cmp(&b.2));
             let prefer_mold = matches!(self.tab, Tab::Molds | Tab::Fritz) || group_hit.is_none();
-            let obj_hit = self.pick_object(&start_ray);
+            let obj_hit = self.pick_object(&wstart);
+            // com "Arrastar a caixa", pegar o sólido da caixa (mais perto que um objeto) a move
+            let box_hit = if self.move_box && resp.drag_started() {
+                self.solid
+                    .as_ref()
+                    .and_then(|s| start_ray.solid(s))
+                    .map(|(p, _)| p + off)
+                    .filter(|p| obj_hit.is_none_or(|(_, t)| (*p - wstart.origin).length() < t))
+            } else {
+                None
+            };
             let nearest = [mold_hit.map(|m| m.1), group_hit.map(|g| g.2)]
                 .into_iter()
                 .flatten()
                 .reduce(f32::min);
-            if let Some((id, t)) =
+            if let Some(p) = box_hit {
+                self.push_undo();
+                self.drag3d = Some(Drag3D::Box {
+                    original: off,
+                    start: p,
+                });
+            } else if let Some((id, t)) =
                 obj_hit.filter(|(_, t)| self.tab == Tab::Objects || nearest.is_none_or(|n| *t < n))
             {
                 let ctrl = ui.input(|i| i.modifiers.command);
@@ -562,7 +591,7 @@ impl App {
                     self.select_object(id, false);
                 }
                 if resp.drag_started() && self.is_object_selected(id) {
-                    self.begin_object_drag(start_ray.origin + start_ray.dir * t);
+                    self.begin_object_drag(wstart.origin + wstart.dir * t);
                 }
             } else if let Some((i, t)) =
                 mold_hit.filter(|(_, t)| prefer_mold || group_hit.is_none_or(|g| *t < g.2))
@@ -596,7 +625,7 @@ impl App {
         if let Some(d) = &self.drag_obj {
             let start = d.start;
             if resp.dragged_by(PointerButton::Primary) {
-                if let Some(p) = ray.plane(1, start.y) {
+                if let Some(p) = wray.plane(1, start.y) {
                     let delta = self.snap_pt(Vec2::new(p.x - start.x, p.z - start.z));
                     self.drag_objects_to(delta);
                 }
@@ -617,6 +646,12 @@ impl App {
                         if let Some(p) = ray.plane(1, start.y) {
                             let delta = self.snap_pt(Vec2::new(p.x - start.x, p.z - start.z));
                             self.molds[*index].pos = *original + Vec3::new(delta.x, 0.0, delta.y);
+                        }
+                    }
+                    Drag3D::Box { original, start } => {
+                        if let Some(p) = wray.plane(1, start.y) {
+                            let delta = self.snap_pt(Vec2::new(p.x - start.x, p.z - start.z));
+                            self.box_offset = *original + Vec3::new(delta.x, 0.0, delta.y);
                         }
                     }
                     Drag3D::Group {

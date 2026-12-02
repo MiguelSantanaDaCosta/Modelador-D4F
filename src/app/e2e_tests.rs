@@ -2472,3 +2472,156 @@ fn corte_por_plano_e_lista_de_operacoes() {
     assert!((volume_do_objeto(&a, 0) - 10.0 * 20.0 * 20.0).abs() < 1.0);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+// ---------- Caixa × objetos ----------
+
+/// Caixa gerada + um cubo de 20 mm que invade a parede lateral dela.
+fn caixa_e_cubo(dir: &std::path::Path) -> App {
+    let mut a = app_com_caixa();
+    let (lo, hi) = a.solid.as_ref().unwrap().bounds();
+    a.import_model(&cubo_obj(dir, "x.obj", 20.0));
+    // cubo centrado em Z, com 8 mm para dentro da lateral direita
+    a.objects[0].pos = Vec3::new(hi.x + 2.0, lo.y, (lo.z + hi.z) / 2.0);
+    a.update_combined();
+    a
+}
+
+#[test]
+fn sobreposicao_aparece_e_cada_modo_muda_o_resultado() {
+    let dir = pasta_temp("cx_modos");
+    let mut a = caixa_e_cubo(&dir);
+    let id = a.objects[0].id;
+    let caixa = a.solid.as_ref().unwrap().volume().abs();
+    let ov = a.combined.overlaps[&id];
+    assert!(
+        ov.volume > 50.0 && ov.area > 5.0 && ov.perimeter > 5.0,
+        "{ov:?}"
+    );
+    assert!(
+        a.combined.box_shown.is_none(),
+        "manter: a caixa fica como está"
+    );
+    // objeto fura a caixa: ela perde volume
+    a.objects[0].box_mode = crate::combine::BoxMode::CutBox;
+    a.update_combined();
+    let v = a.view_solid().unwrap().volume().abs();
+    assert!(v < caixa - 10.0, "{v} vs {caixa}");
+    // caixa fura o objeto: o objeto cortado aparece nos fantasmas
+    a.objects[0].box_mode = crate::combine::BoxMode::CutObject;
+    a.update_combined();
+    let cortado = a.combined.cut_objects[&id].volume().abs();
+    assert!((cortado - (8000.0 - ov.volume)).abs() < 1.0, "{cortado}");
+    // fundir: a caixa ganha o volume do objeto e ele some à parte
+    a.objects[0].box_mode = crate::combine::BoxMode::Fuse;
+    a.update_combined();
+    assert!(a.combined.merged.contains(&id));
+    assert!(a.view_solid().unwrap().volume().abs() > caixa + 100.0);
+    // os modos e o deslocamento vão para o projeto
+    a.box_offset = Vec3::new(3.0, 0.0, 0.0);
+    let json = serde_json::to_string(&a.project()).unwrap();
+    let mut b = App::new();
+    b.fz_rx = None;
+    b.restore_project(serde_json::from_str(&json).unwrap());
+    assert_eq!(b.objects[0].box_mode, crate::combine::BoxMode::Fuse);
+    assert_eq!(b.box_offset, Vec3::new(3.0, 0.0, 0.0));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn deslocar_a_caixa_passa_a_sobrepor_e_volta() {
+    let dir = pasta_temp("cx_offset");
+    let mut a = app_com_caixa();
+    let (lo, hi) = a.solid.as_ref().unwrap().bounds();
+    a.import_model(&cubo_obj(&dir, "y.obj", 20.0));
+    a.objects[0].pos = Vec3::new(hi.x + 40.0, lo.y, (lo.z + hi.z) / 2.0);
+    a.update_combined();
+    assert!(a.combined.overlaps.is_empty(), "longe: nada a combinar");
+    a.box_offset = Vec3::new(35.0, 0.0, 0.0);
+    a.update_combined();
+    assert!(
+        !a.combined.overlaps.is_empty(),
+        "a caixa foi arrastada sobre o objeto"
+    );
+    let shown = a.view_solid().unwrap().bounds().0;
+    assert!(
+        (shown.x - (lo.x + 35.0)).abs() < 1e-3,
+        "a caixa aparece deslocada"
+    );
+    // os fantasmas dos componentes acompanham
+    let g = a.ghosts();
+    assert!(
+        g.iter().any(|g| g.verts.iter().any(|v| v.x > hi.x)),
+        "componentes deslocados"
+    );
+    a.box_offset = Vec3::ZERO;
+    a.update_combined();
+    assert!(a.combined.overlaps.is_empty() && a.combined.box_shown.is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn arrastar_a_caixa_no_3d_move_so_com_a_opcao_ligada() {
+    let dir = pasta_temp("cx_arrasto");
+    let mut a = app_com_caixa();
+    a.import_model(&cubo_obj(&dir, "z.obj", 10.0));
+    a.objects[0].pos = Vec3::new(500.0, 0.0, 500.0); // longe, fora do caminho
+    a.sel_objects.clear();
+    let (lo, hi) = a.solid.as_ref().unwrap().bounds();
+    a.target = (lo + hi) / 2.0;
+    a.dist = (hi - lo).length() * 1.4;
+    a.yaw = 0.0;
+    a.pitch = 0.0;
+    a.layout.focus = Some(Pane::Iso);
+    a.set_tool(Tool::Select);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let c = a.layout_area.center();
+    let fim = c + egui::vec2(60.0, 0.0);
+    let arrastar = |a: &mut App| {
+        frame(&ctx, a, vec![egui::Event::PointerMoved(c)]);
+        frame(&ctx, a, vec![press(c, true)]);
+        for k in 1..=6 {
+            let p = c + (fim - c) * (k as f32 / 6.0);
+            frame(&ctx, a, vec![egui::Event::PointerMoved(p)]);
+        }
+        frame(&ctx, a, vec![press(fim, false)]);
+        frame(&ctx, a, vec![]);
+    };
+    a.move_box = false;
+    arrastar(&mut a);
+    assert_eq!(a.box_offset, Vec3::ZERO, "sem a opção a caixa não anda");
+    a.move_box = true;
+    arrastar(&mut a);
+    assert!(a.box_offset.x.abs() > 1.0, "{:?}", a.box_offset);
+    assert_eq!(a.box_offset.y, 0.0);
+    // desfazer devolve a caixa
+    a.do_undo();
+    assert_eq!(a.box_offset, Vec3::ZERO);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn painel_mostra_a_sobreposicao_e_o_modo() {
+    let dir = pasta_temp("cx_painel");
+    let mut a = caixa_e_cubo(&dir);
+    a.tab = Tab::Objects;
+    let ctx = egui::Context::default();
+    let mut alta = |t: f64| {
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                time: Some(t),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 3200.0))),
+                ..Default::default()
+            },
+            |ui| a.draw_ui(ui),
+        );
+        out.textures_delta.clear();
+        texts_in(&out.shapes)
+    };
+    let _ = alta(0.0);
+    let t = alta(0.1);
+    assert!(t.iter().any(|x| x.contains("Caixa e objetos")), "{t:?}");
+    assert!(t.iter().any(|x| x.contains("Sobrepõe a caixa")), "{t:?}");
+    assert!(t.iter().any(|x| x.contains("Manter separados")), "{t:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

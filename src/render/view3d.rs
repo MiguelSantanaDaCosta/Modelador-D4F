@@ -46,6 +46,7 @@ impl App {
         let proj =
             glam::camera::rh::proj::opengl::perspective(45f32.to_radians(), aspect, 1.0, 20000.0);
         let vp: Mat4 = proj * view;
+        let off = self.box_offset;
         let project = |p: Vec3| -> Option<Pos2> {
             let c = vp * glam::Vec4::new(p.x, p.y, p.z, 1.0);
             if c.w <= 1.0 {
@@ -119,6 +120,7 @@ impl App {
             self.explosion.to_bits(),
             self.show_nets,
             self.object_key(),
+            self.combined_key,
         )
             .hash(&mut h);
         serde_json::to_string(&self.material)
@@ -135,7 +137,7 @@ impl App {
                 ph,
                 vp,
                 eye,
-                self.solid.as_ref(),
+                self.view_solid(),
                 &ghosts,
                 self.wireframe,
                 &self.material,
@@ -193,7 +195,7 @@ impl App {
                 let pts: Vec<Pos2> = Shape::new(g, Op::Cut)
                     .outline()
                     .iter()
-                    .filter_map(|q| project(world_point(v, *q, depth)))
+                    .filter_map(|q| project(world_point(v, *q, depth) + off))
                     .collect();
                 if pts.len() >= 3 {
                     painter.add(egui::Shape::closed_line(pts, Stroke::new(width, color)));
@@ -206,7 +208,7 @@ impl App {
             && *v == self.solid_version
         {
             for s in &r.thin {
-                if let Some(p) = project(s.pos) {
+                if let Some(p) = project(s.pos + off) {
                     let k = (s.thickness / r.limit.max(0.1)).clamp(0.0, 1.0);
                     let col = Color32::from_rgb(255, (60.0 + 160.0 * k) as u8, 40);
                     painter.circle_filled(p, 4.0, col);
@@ -219,7 +221,7 @@ impl App {
         if let (true, Some(r)) = (self.show_overhangs, &self.print_report) {
             if r.version == self.solid_version {
                 for x in r.overhang.regions.iter().filter(|x| x.needs_support) {
-                    if let Some(p) = project(x.center) {
+                    if let Some(p) = project(x.center + off) {
                         let rad = (x.area.sqrt() * 0.25).clamp(5.0, 14.0);
                         painter.circle_stroke(
                             p,
