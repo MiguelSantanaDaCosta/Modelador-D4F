@@ -149,6 +149,29 @@ Pacotes propostos (cada um com testes e commit):
 - **U5 – Vistas legíveis (concluído):** rótulos só na seleção/passagem do mouse e agrupados,
   legenda de cores, ocultar vistas pelo menu Layout em vez de "✕".
 
+## Objetos 3D importados (próximo recurso grande)
+Meta: importar modelos 3D (STL e OBJ), selecioná-los um a um, em grupo ou todos,
+editá-los (furos, saídas de portas, cortes) e combiná-los com a caixa que o
+programa gera, escolhendo por par: manter separados, subtrair ou fundir.
+Decisões: o objeto é um tipo novo ("Objeto 3D", malha real, exportável);
+moldes continuam só de referência. Edição mínima: mover/girar/escalar, furos e
+saídas pela paleta atual, corte por plano. A edição é não destrutiva: o objeto
+guarda a malha original e uma lista de operações, reaplicadas com o Manifold.
+
+- **O1 – Importar, ver, selecionar e transformar**
+  - [ ] Leitura de STL (já existe para moldes) e OBJ; arrastar o arquivo para a janela.
+  - [ ] Objeto com posição, rotação e escala; desenhado no 3D e como silhueta nas vistas 2D.
+  - [ ] Seleção de um, vários (Ctrl) ou todos; árvore "Objetos 3D"; mover arrastando no 3D.
+  - [ ] Propriedades numéricas e ações em grupo (girar 90°, escalar, assentar no plano).
+  - [ ] Salvar no projeto (caminho do arquivo + transformação) e desfazer.
+- **O2 – Edição**: furos e saídas (USB, HDMI, RJ45...) clicando na face do objeto,
+  corte por plano, lista de operações com desfazer/reordenar.
+- **O3 – Caixa × objeto**: detectar sobreposição (perímetro e área), pré-visualizar e
+  escolher por par Manter / Subtrair (caixa fura o objeto ou o contrário) / Fundir;
+  arrastar a caixa sobre o objeto.
+- **O4 – Exportação e verificações**: exportar objeto(s) e a combinação (STL/3MF com
+  vários objetos e cores); rodar as verificações de impressão sobre o resultado.
+
 ## Próximas implementações
 Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):
 
