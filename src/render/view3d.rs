@@ -123,6 +123,11 @@ impl App {
             self.combined_key,
         )
             .hash(&mut h);
+        (
+            self.combined_stale,
+            self.box_offset.to_array().map(f32::to_bits),
+        )
+            .hash(&mut h);
         serde_json::to_string(&self.material)
             .unwrap_or_default()
             .hash(&mut h);
@@ -131,7 +136,7 @@ impl App {
             .hash(&mut h);
         let key = h.finish();
         if self.tex.is_none() || key != self.tex_key {
-            let ghosts = self.ghosts();
+            let ghosts = self.ghosts(moving);
             let img = super::render_ss(
                 pw,
                 ph,

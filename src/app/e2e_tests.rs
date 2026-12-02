@@ -2337,7 +2337,10 @@ fn objetos_aparecem_na_arvore_no_3d_e_nas_vistas() {
     let mut a = App::new();
     a.fz_rx = None;
     a.import_model(&cubo_obj(&dir, "e.obj", 10.0));
-    assert!(a.ghosts().iter().any(|g| g.alpha > 0.8), "objeto no 3D");
+    assert!(
+        a.ghosts(false).iter().any(|g| g.alpha > 0.8),
+        "objeto no 3D"
+    );
     let k0 = a.object_key();
     a.objects[0].pos.x += 1.0;
     assert_ne!(a.object_key(), k0, "mexer no objeto invalida o quadro 3D");
@@ -2548,7 +2551,7 @@ fn deslocar_a_caixa_passa_a_sobrepor_e_volta() {
         "a caixa aparece deslocada"
     );
     // os fantasmas dos componentes acompanham
-    let g = a.ghosts();
+    let g = a.ghosts(false);
     assert!(
         g.iter().any(|g| g.verts.iter().any(|v| v.x > hi.x)),
         "componentes deslocados"
@@ -2804,5 +2807,250 @@ fn verificacao_roda_sobre_a_combinacao_e_avisa_sobreposicao() {
             .any(|x| x.contains("invade a caixa em modo Manter")),
         "{t:?}"
     );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Esfera UV em OBJ (fechada, faces para fora) com `seg × seg/2` quadrados.
+fn esfera_obj(dir: &std::path::Path, nome: &str, raio: f32, seg: u32) -> String {
+    let aneis = seg / 2;
+    let mut t = String::new();
+    t.push_str(&format!("v 0 {} 0\n", -raio));
+    for i in 1..aneis {
+        let phi = std::f32::consts::PI * i as f32 / aneis as f32;
+        for j in 0..seg {
+            let th = 2.0 * std::f32::consts::PI * j as f32 / seg as f32;
+            t.push_str(&format!(
+                "v {} {} {}\n",
+                raio * phi.sin() * th.cos(),
+                -raio * phi.cos(),
+                raio * phi.sin() * th.sin()
+            ));
+        }
+    }
+    t.push_str(&format!("v 0 {} 0\n", raio));
+    let topo = 2 + (aneis - 1) * seg;
+    let id = |i: u32, j: u32| 2 + (i - 1) * seg + (j % seg);
+    for j in 0..seg {
+        t.push_str(&format!("f 1 {} {}\n", id(1, j + 1), id(1, j)));
+    }
+    for i in 1..aneis - 1 {
+        for j in 0..seg {
+            t.push_str(&format!(
+                "f {} {} {} {}\n",
+                id(i, j),
+                id(i, j + 1),
+                id(i + 1, j + 1),
+                id(i + 1, j)
+            ));
+        }
+    }
+    for j in 0..seg {
+        t.push_str(&format!(
+            "f {topo} {} {}\n",
+            id(aneis - 1, j),
+            id(aneis - 1, j + 1)
+        ));
+    }
+    let p = dir.join(nome);
+    std::fs::write(&p, t).unwrap();
+    p.to_string_lossy().to_string()
+}
+
+/// Mede o tempo por quadro ao arrastar um objeto pesado sobre a caixa.
+/// Rode: `cargo test --release -- --ignored --nocapture medicao_do_arrasto_de_objeto`
+#[test]
+#[ignore]
+fn medicao_do_arrasto_de_objeto() {
+    use crate::combine::BoxMode;
+    let dir = pasta_temp("med_obj");
+    let seg: u32 = std::env::var("SEG")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(200);
+    for modo in [BoxMode::Keep, BoxMode::CutBox] {
+        let mut a = app_com_caixa();
+        let (lo, hi) = a.solid.as_ref().unwrap().bounds();
+        a.import_model(&esfera_obj(&dir, "esfera.obj", 25.0, seg));
+        let tris = a.objects[0].mesh.as_ref().unwrap().tris.len();
+        a.objects[0].box_mode = modo;
+        a.objects[0].pos = Vec3::new(hi.x - 5.0, lo.y, (lo.z + hi.z) / 2.0);
+        a.tab = Tab::Objects;
+        a.target = (lo + hi) / 2.0;
+        a.dist = (hi - lo).length() * 1.6;
+        a.yaw = 0.6;
+        a.pitch = 0.5;
+        a.layout.focus = Some(Pane::Iso);
+        a.set_tool(Tool::Select);
+        let ctx = egui::Context::default();
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let c = a.layout_area.center();
+        // acha um ponto da tela que acerta a esfera
+        let pos0 = a.objects[0].pos;
+        let mut alvo = c;
+        'busca: for dy in (-120..=120).step_by(20) {
+            for dx in (-120..=120).step_by(20) {
+                let p = c + egui::vec2(dx as f32, dy as f32);
+                frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p)]);
+                frame(&ctx, &mut a, vec![press(p, true)]);
+                // o arrasto só começa depois que o ponteiro anda com o botão apertado
+                for k in 1..=3 {
+                    let q = p + egui::vec2(3.0 * k as f32, 0.0);
+                    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(q)]);
+                }
+                let achou = a.drag_obj.is_some();
+                frame(&ctx, &mut a, vec![press(p + egui::vec2(9.0, 0.0), false)]);
+                frame(&ctx, &mut a, vec![]);
+                a.objects[0].pos = pos0;
+                if achou {
+                    alvo = p;
+                    break 'busca;
+                }
+            }
+        }
+        frame(&ctx, &mut a, vec![egui::Event::PointerMoved(alvo)]);
+        frame(&ctx, &mut a, vec![press(alvo, true)]);
+        let antes = a.objects[0].pos;
+        let mut tempos = vec![];
+        for k in 1..=24 {
+            let p = alvo + egui::vec2(k as f32 * 2.5, 0.0);
+            let t0 = std::time::Instant::now();
+            frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p)]);
+            tempos.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+        frame(
+            &ctx,
+            &mut a,
+            vec![press(alvo + egui::vec2(60.0, 0.0), false)],
+        );
+        let t0 = std::time::Instant::now();
+        frame(&ctx, &mut a, vec![]);
+        let solto = t0.elapsed().as_secs_f64() * 1000.0;
+        tempos.sort_by(|x, y| x.total_cmp(y));
+        println!(
+            "movimento {:?} (arrasto ativo ao soltar? {})",
+            a.objects[0].pos - antes,
+            a.drag_obj.is_some()
+        );
+        println!(
+            "{:?}: {tris} triângulos · arrasto mediana {:.1} ms, pior {:.1} ms · quadro ao soltar {solto:.1} ms · posição {:?}",
+            modo,
+            tempos[tempos.len() / 2],
+            tempos[tempos.len() - 1],
+            a.objects[0].pos
+        );
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Custo de cada etapa de um quadro com objeto pesado (diagnóstico).
+#[test]
+#[ignore]
+fn medicao_das_etapas_com_objeto_pesado() {
+    use crate::combine::BoxMode;
+    let dir = pasta_temp("med_etapas");
+    let mut a = app_com_caixa();
+    let (lo, hi) = a.solid.as_ref().unwrap().bounds();
+    a.import_model(&esfera_obj(&dir, "esfera.obj", 25.0, 200));
+    a.objects[0].pos = Vec3::new(hi.x - 5.0, lo.y, (lo.z + hi.z) / 2.0);
+    let t = |nome: &str, f: &mut dyn FnMut()| {
+        let t0 = std::time::Instant::now();
+        for _ in 0..5 {
+            f();
+        }
+        println!("{nome}: {:.2} ms", t0.elapsed().as_secs_f64() * 200.0);
+    };
+    t("object_key", &mut || {
+        std::hint::black_box(a.object_key());
+    });
+    t("world_verts", &mut || {
+        std::hint::black_box(a.objects[0].world_verts());
+    });
+    t("to_solid", &mut || {
+        std::hint::black_box(a.objects[0].to_solid());
+    });
+    t("ghosts", &mut || {
+        std::hint::black_box(a.ghosts(false));
+    });
+    for modo in [BoxMode::Keep, BoxMode::CutBox, BoxMode::CutObject] {
+        a.objects[0].box_mode = modo;
+        let mut n = 0.0;
+        t(&format!("update_combined {modo:?}"), &mut || {
+            n += 0.1;
+            a.objects[0].pos.x += n;
+            a.update_combined();
+        });
+    }
+    let (b, ctx) = (&mut a, egui::Context::default());
+    b.layout.focus = Some(Pane::Iso);
+    for _ in 0..3 {
+        frame(&ctx, b, vec![]);
+    }
+    let mut n = 0.0;
+    t("quadro completo (3D)", &mut || {
+        n += 0.1;
+        b.objects[0].pos.z += n;
+        frame(&ctx, b, vec![]);
+    });
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn malha_pesada_vira_caixa_so_durante_o_movimento() {
+    let dir = pasta_temp("prev_pesada");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&esfera_obj(&dir, "e.obj", 20.0, 200));
+    let tris = a.objects[0].mesh.as_ref().unwrap().tris.len();
+    assert!(tris > super::state::HEAVY_MESH_TRIS);
+    let parado = a.ghosts(false);
+    let movendo = a.ghosts(true);
+    assert_eq!(parado.len(), 1);
+    assert_eq!(movendo.len(), 1);
+    assert!(parado[0].tris.len() > 30000, "parado: a malha inteira");
+    assert_eq!(
+        movendo[0].tris.len(),
+        12,
+        "em movimento: só a caixa envolvente"
+    );
+    // objeto leve continua inteiro
+    let mut b = App::new();
+    b.fz_rx = None;
+    b.import_model(&cubo_obj(&dir, "c.obj", 10.0));
+    assert_eq!(b.ghosts(true)[0].tris.len(), 12);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn arrastar_objeto_adia_a_combinacao_e_ao_soltar_ela_sai_exata() {
+    use crate::combine::BoxMode;
+    let dir = pasta_temp("prev_adiada");
+    let mut a = caixa_e_cubo(&dir);
+    let id = a.objects[0].id;
+    a.objects[0].box_mode = BoxMode::CutBox;
+    a.update_combined();
+    let caixa = a.solid.as_ref().unwrap().volume().abs();
+    let cortada = a.view_solid().unwrap().volume().abs();
+    assert!(cortada < caixa - 10.0);
+    // começa a arrastar: o objeto anda, mas o resultado exato espera
+    a.begin_object_drag(Vec3::ZERO);
+    a.objects[0].pos.x += 30.0;
+    a.update_combined();
+    assert!(a.combined_stale);
+    assert!(
+        (a.view_solid().unwrap().volume().abs() - caixa).abs() < 0.5,
+        "prévia: caixa inteira"
+    );
+    assert!(
+        a.combined.overlaps.contains_key(&id),
+        "a sobreposição anterior continua visível"
+    );
+    // soltar recalcula (o cubo saiu da parede: sem corte e sem sobreposição)
+    a.drag_obj = None;
+    a.update_combined();
+    assert!(!a.combined_stale);
+    assert!(a.combined.overlaps.is_empty());
+    assert!((a.view_solid().unwrap().volume().abs() - caixa).abs() < 0.5);
     let _ = std::fs::remove_dir_all(dir);
 }

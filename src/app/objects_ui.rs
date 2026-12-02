@@ -1,6 +1,7 @@
 //! Objetos 3D importados: importação, seleção (um, vários ou todos),
 //! transformação em grupo, árvore e painel.
 
+use super::interaction::Drag3D;
 use super::*;
 use crate::objects::{self, Object3D};
 use crate::solid::Solid;
@@ -48,7 +49,11 @@ impl App {
 
     /// Sólido da caixa como deve ser desenhado (deslocado e/ou combinado).
     pub(crate) fn view_solid(&self) -> Option<&Solid> {
-        self.combined.box_shown.as_ref().or(self.solid.as_ref())
+        self.combined
+            .box_shown
+            .as_ref()
+            .or(self.stale_box.as_ref())
+            .or(self.solid.as_ref())
     }
 
     /// Recalcula sobreposições e combinações quando algo relevante mudou.
@@ -82,6 +87,26 @@ impl App {
         if key == self.combined_key {
             return;
         }
+        // arrastando: mostra a caixa simples e os objetos crus; a combinação
+        // exata (que pesa com malhas grandes) sai quando o botão é solto
+        let arrastando = self.drag_obj.is_some() || matches!(self.drag3d, Some(Drag3D::Box { .. }));
+        if arrastando {
+            self.combined.box_shown = None;
+            self.combined.cut_objects.clear();
+            self.combined.merged.clear();
+            self.stale_box = match (&self.solid, self.box_offset) {
+                (Some(s), off) if off != Vec3::ZERO => Some(Solid {
+                    verts: s.verts.iter().map(|v| *v + off).collect(),
+                    tris: s.tris.clone(),
+                    edges: s.edges.clone(),
+                }),
+                _ => None,
+            };
+            self.combined_stale = true;
+            return;
+        }
+        self.combined_stale = false;
+        self.stale_box = None;
         self.combined_key = key;
         self.combined = Default::default();
         let Some(s) = &self.solid else { return };

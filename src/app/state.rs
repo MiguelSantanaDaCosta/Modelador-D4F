@@ -123,6 +123,9 @@ pub(crate) struct App {
     pub(crate) move_box: bool,
     pub(crate) combined: crate::combine::Combined,
     pub(crate) combined_key: u64,
+    /// Durante o arrasto a combinação exata é adiada (prévia simplificada).
+    pub(crate) combined_stale: bool,
+    pub(crate) stale_box: Option<Solid>,
     pub(crate) next_object_id: u32,
     pub(crate) obj_path: String,
     pub(crate) obj_move: Vec3,
@@ -226,6 +229,9 @@ pub(crate) struct App {
     pub(crate) sidebar_edit: bool,
 }
 
+/// Acima disto (triângulos) o objeto vira caixa envolvente enquanto algo se move.
+pub(crate) const HEAVY_MESH_TRIS: usize = 8000;
+
 impl App {
     pub(crate) fn new() -> Self {
         let v = View2D {
@@ -293,6 +299,8 @@ impl App {
             move_box: false,
             combined: Default::default(),
             combined_key: 0,
+            combined_stale: false,
+            stale_box: None,
             next_object_id: 0,
             obj_path: String::new(),
             obj_move: Vec3::ZERO,
@@ -671,7 +679,9 @@ impl App {
         h.finish()
     }
 
-    pub(crate) fn ghosts(&self) -> Vec<render::Ghost> {
+    /// Fantasmas da cena. Com `simple` (câmera ou objeto em movimento), objetos
+    /// com malha pesada aparecem só como a caixa envolvente, para o quadro fluir.
+    pub(crate) fn ghosts(&self, simple: bool) -> Vec<render::Ghost> {
         let mut out = vec![];
         let off = self.box_offset;
         for o in self
@@ -682,7 +692,15 @@ impl App {
             if let Some(mesh) = &o.mesh {
                 let sel = self.sel_objects.contains(&o.id);
                 // objeto cortado pela caixa aparece já com o corte
-                let (verts, tris) = match self.combined.cut_objects.get(&o.id) {
+                let cut = self.combined.cut_objects.get(&o.id);
+                let n_tris = cut.map_or(mesh.tris.len(), |s| s.tris.len());
+                if simple && n_tris > HEAVY_MESH_TRIS {
+                    let (lo, hi) = o.bounds().unwrap_or((Vec3::ZERO, Vec3::ZERO));
+                    let cor = if sel { [255, 190, 90] } else { [205, 170, 130] };
+                    out.push(render::Ghost::cuboid(lo, hi, cor, 0.6));
+                    continue;
+                }
+                let (verts, tris) = match cut {
                     Some(s) => (s.verts.clone(), s.tris.clone()),
                     None => (o.world_verts(), mesh.tris.clone()),
                 };
