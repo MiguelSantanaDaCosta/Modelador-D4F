@@ -162,8 +162,9 @@ continuam sendo só referência.
   (uniforme ou vetorial), reflexão e `LinkTransform`; cada instância mantém o
   próprio nome, e o Body não duplica a operação final. A visibilidade do
   `GuiDocument.xml` complementa a do documento. Nos arquivos de validação,
-  `modelo3d_cachorro.FCStd` fecha as 42 peças e `Montagem.FCStd` fecha 36 de
-  37 (a cópia `Scale`, 8×, foi salva com as falhas antigas). Ficam de fora por
+  `modelo3d_cachorro.FCStd` fecha as 42 peças e `Montagem.FCStd` fecha as
+  37 (inclusive a cópia `Scale`, 8×, depois de descartar triângulos de área
+  zero e projetar as curvas planas direto do 3D). Ficam de fora por
   enquanto: arrays e subelementos de link (`ElementCount`/`Sub`), B-splines
   periódicas e BREP com malha embutida. Esboços e objetos ocultos são
   ignorados.

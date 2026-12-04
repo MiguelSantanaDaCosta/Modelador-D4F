@@ -566,6 +566,17 @@ fn triangulate(
         if polys.iter().filter(|pl| point_in_polygon(pl, c)).count() % 2 == 0 {
             continue;
         }
+        // Pontos colineares na borda (comum em superfícies de extrusão, onde
+        // um arco vira uma reta em UV) podem gerar triângulos de área zero.
+        // Eles não cobrem a superfície e deixam uma corda solta na malha.
+        let q = vs.map(|v| {
+            let p = v.position();
+            DVec2::new(p.x, p.y)
+        });
+        let area2 = (q[1] - q[0]).perp_dot(q[2] - q[0]);
+        if area2.abs() < 1e-9 {
+            continue;
+        }
         let ids = vs.map(|v| v.fix());
         let (Some(a), Some(b), Some(c3)) = (
             world(&cdt, ids[0]),
@@ -627,7 +638,16 @@ fn tessellate_face(
             let reversed = w.orient.compose(e.orient) == Orient::Reversed;
             let mut uv = Vec::with_capacity(samples.s.len());
             let mut p3 = Vec::with_capacity(samples.s.len());
-            match pcurve_for(reps, b, *surface, &needed, reversed) {
+            // Em superfícies planas a curva 2D é só a projeção da curva 3D.
+            // Alguns arquivos gravam uma reta no lugar do arco; projetar o 3D
+            // mantém o contorno fiel e evita uma emenda reta no meio da peça.
+            let planar = plane_axes(surf).is_some();
+            let pcurve = if planar {
+                None
+            } else {
+                pcurve_for(reps, b, *surface, &needed, reversed)
+            };
+            match pcurve {
                 Some((pc, first, last)) => {
                     let curve2 = b.curve2(pc).ok_or("curva 2D inexistente")?;
                     for (s, q) in samples.s.iter().zip(&samples.pts) {
@@ -1105,6 +1125,58 @@ mod tests {
         assert!(point_in_polygon(&q, DVec2::new(2.0, 2.0)));
         assert!(!point_in_polygon(&q, DVec2::new(5.0, 2.0)));
         assert!((dist_to_segment(DVec2::new(2.0, 1.0), q[0], q[1]) - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn extrusao_de_arco_nao_gera_triangulo_de_area_zero() {
+        // Numa extrusão de arco a borda vira uma reta em UV. Pontos
+        // colineares podem virar um triângulo sem área e uma corda solta na
+        // malha 3D; a triangulação precisa descartá-los.
+        let r = 2.5381774252162463;
+        let surf = Surface::LinearExtrusion {
+            dir: DVec3::Z,
+            basis: Curve3::Circle {
+                ax: Axes {
+                    o: DVec3::ZERO,
+                    z: DVec3::Z,
+                    x: DVec3::X,
+                    y: DVec3::Y,
+                },
+                r,
+            },
+        };
+        let (u0, u1) = (2.06032615783921, 6.482685148093234);
+        let uv = {
+            let mut uv = Vec::new();
+            for i in 0..=8 {
+                uv.push(DVec2::new(u0 + (u1 - u0) * i as f64 / 8.0, 0.0));
+            }
+            for j in 1..=8 {
+                uv.push(DVec2::new(u1, -j as f64 / 8.0));
+            }
+            for i in (0..8).rev() {
+                uv.push(DVec2::new(u0 + (u1 - u0) * i as f64 / 8.0, -1.0));
+            }
+            for j in (1..8).rev() {
+                uv.push(DVec2::new(u0, -j as f64 / 8.0));
+            }
+            uv
+        };
+        let p3 = uv.iter().map(|q| surf.point(q.x, q.y).unwrap()).collect();
+        let loops = vec![Loop { uv, p3 }];
+        let tris = triangulate(
+            &surf,
+            &DAffine3::IDENTITY,
+            &loops,
+            &TessParams::default(),
+            false,
+        )
+        .unwrap();
+        assert!(!tris.is_empty());
+        for t in &tris {
+            let area2 = (t[1] - t[0]).cross(t[2] - t[0]).length();
+            assert!(area2 > 1e-9, "triângulo de área zero: {t:?}");
+        }
     }
 }
 
