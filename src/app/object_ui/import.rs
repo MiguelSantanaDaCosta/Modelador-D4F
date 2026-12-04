@@ -88,7 +88,7 @@ impl App {
         }
         let grupo = Vec3::new((lo.x + hi.x) / 2.0, lo.y, (lo.z + hi.z) / 2.0);
         self.push_undo();
-        let (mut ids, mut abertas) = (vec![], 0);
+        let (mut ids, mut abertas) = (vec![], vec![]);
         for (p, m) in partes.drain(..) {
             let mut mesh = m;
             let shift = objects::recenter(&mut mesh);
@@ -98,7 +98,7 @@ impl App {
             o.part = Some(p.name.clone());
             o.tess_tol = tol;
             if !p.closed {
-                abertas += 1;
+                abertas.push(p.label.clone());
             }
             ids.push(o.id);
             self.obj.list.push(o);
@@ -140,10 +140,18 @@ impl App {
             .unwrap_or("arquivo")
             .to_string();
         let mut msg = format!("FCStd importado: {} objeto(s) de {nome}", ids.len());
-        if abertas > 0 {
+        if !abertas.is_empty() {
+            let nomes: Vec<&str> = abertas.iter().take(3).map(String::as_str).collect();
+            let resto = abertas.len().saturating_sub(nomes.len());
             msg.push_str(&format!(
-                "; {abertas} com a malha aberta (furos e combinações podem falhar)"
+                "; {} com a malha aberta ({}",
+                abertas.len(),
+                nomes.join(", ")
             ));
+            if resto > 0 {
+                msg.push_str(&format!(" e mais {resto}"));
+            }
+            msg.push_str("); furos e combinações podem falhar");
         }
         if !lido.notes.is_empty() {
             msg.push_str(&format!(". Ignorado: {}", lido.notes.join("; ")));

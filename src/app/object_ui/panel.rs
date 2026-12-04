@@ -285,6 +285,11 @@ impl App {
             {
                 self.drop_objects_to_floor();
             }
+            if icon_label_button(ui, Icon::Fit, "Enquadrar", "Ajustar as vistas só à seleção")
+                .clicked()
+            {
+                self.focus_selection();
+            }
             if icon_label_button(
                 ui,
                 Icon::Duplicate,

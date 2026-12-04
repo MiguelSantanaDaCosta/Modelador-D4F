@@ -2327,6 +2327,42 @@ fn importa_seleciona_e_transforma_objetos_em_grupo() {
 }
 
 #[test]
+fn enquadrar_selecao_ignora_objeto_distante() {
+    let dir = pasta_temp("enquadrar_selecao");
+    let mut a = App::new();
+    a.fz_rx = None;
+    a.import_model(&cubo_obj(&dir, "perto.obj", 10.0));
+    a.import_model(&cubo_obj(&dir, "longe.obj", 20.0));
+    // uma peça solta a 1 m deixaria a seleção minúscula no enquadramento geral
+    a.obj.list[1].pos.x += 1000.0;
+    a.select_object(a.obj.list[0].id, false);
+    let (lo, hi) = a.obj.list[0].bounds().unwrap();
+    a.focus_selection();
+    assert_eq!(a.focus_box, Some((lo, hi)));
+    assert!((a.view3d.target - (lo + hi) / 2.0).length() < 1e-4);
+    assert!(
+        a.view3d.dist < 100.0,
+        "enquadrou o objeto distante: {}",
+        a.view3d.dist
+    );
+    // o próximo quadro consome a caixa e centraliza também as vistas 2D
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let vw = a.views[ViewKind::Top.index()];
+    let centro = (lo + hi) / 2.0;
+    assert!(
+        (vw.pan.x - centro.x).abs() < 1.0 && (vw.pan.y + centro.z).abs() < 1.0,
+        "vista Superior fora da seleção: {:?}",
+        vw.pan
+    );
+    // sem seleção, volta a enquadrar tudo
+    a.obj.selected.clear();
+    a.focus_selection();
+    assert!(a.focus_box.is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn objetos_duplicam_excluem_e_voltam_com_desfazer() {
     let dir = pasta_temp("objetos_dup");
     let mut a = App::new();

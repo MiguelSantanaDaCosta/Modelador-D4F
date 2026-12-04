@@ -41,7 +41,7 @@ impl App {
             }
         }
         if self.focus[i] {
-            if let Some((lo, hi)) = self.content_box() {
+            if let Some((lo, hi)) = self.focus_box.or_else(|| self.content_box()) {
                 let (a, b) = view_rect(kind, lo, hi);
                 let size = (b - a).max(Vec2::splat(1.0));
                 vw.zoom = (rect.width() / (size.x * 1.4))

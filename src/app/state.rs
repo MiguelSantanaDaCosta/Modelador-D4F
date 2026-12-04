@@ -165,6 +165,8 @@ pub(crate) struct App {
     /// Ponto e normal da face sob o mouse na vista 3D (pré-visualização).
     pub(crate) cut_hover: Option<(Vec3, Vec3)>,
     pub(crate) focus: [bool; 3],
+    /// Caixa usada pelo próximo enquadramento; `None` enquadra todo o conteúdo.
+    pub(crate) focus_box: Option<(Vec3, Vec3)>,
     /// Linhas-guia das formas manuais das outras vistas.
     pub(crate) show_projections: bool,
     // Fritzing
@@ -293,6 +295,7 @@ impl App {
             finish: finish::FinishSpec::default(),
             cut_hover: None,
             focus: [false; 3],
+            focus_box: None,
             show_projections: true,
             fz_index: fritzing::Index::default(),
             fz_rx,
@@ -789,11 +792,43 @@ impl App {
     }
 
     pub(crate) fn focus_content(&mut self) {
+        self.focus_box = None;
         self.focus = [true; 3];
         if let Some((lo, hi)) = self.content_box() {
-            self.view3d.target = (lo + hi) / 2.0;
-            self.view3d.dist = ((hi - lo).length() * 2.0).max(60.0);
+            self.frame_box(lo, hi);
         }
+    }
+
+    /// Enquadra só os objetos 3D selecionados. Sem seleção, enquadra tudo.
+    /// Ajuda em montagens com uma peça muito distante, que deixaria o resto
+    /// minúsculo no enquadramento geral.
+    pub(crate) fn focus_selection(&mut self) {
+        let mut lo = Vec3::splat(f32::MAX);
+        let mut hi = Vec3::splat(f32::MIN);
+        let mut any = false;
+        for o in self
+            .obj
+            .list
+            .iter()
+            .filter(|o| o.visible && self.obj.selected.contains(&o.id))
+            .filter_map(|o| o.bounds())
+        {
+            lo = lo.min(o.0);
+            hi = hi.max(o.1);
+            any = true;
+        }
+        if !any {
+            self.focus_content();
+            return;
+        }
+        self.focus_box = Some((lo, hi));
+        self.focus = [true; 3];
+        self.frame_box(lo, hi);
+    }
+
+    fn frame_box(&mut self, lo: Vec3, hi: Vec3) {
+        self.view3d.target = (lo + hi) / 2.0;
+        self.view3d.dist = ((hi - lo).length() * 2.0).max(60.0);
     }
 
     pub(crate) fn enc_state_key(&self) -> u64 {
