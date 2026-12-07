@@ -21,10 +21,18 @@ mod tests;
 struct Reader<'a> {
     params: &'a TessParams,
     docs: HashMap<PathBuf, FcStd>,
-    meshes: HashMap<(PathBuf, String), Result<tessellate::Tess, String>>,
+    meshes: HashMap<MeshKey, Result<tessellate::Tess, String>>,
     stack: HashSet<(PathBuf, String)>,
     emitted: HashSet<String>,
     result: FcRead,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct MeshKey {
+    path: PathBuf,
+    file: String,
+    /// Faces selecionadas (índices internos) para links com subelemento.
+    faces: Option<Vec<usize>>,
 }
 
 pub(super) fn read(path: &str, params: &TessParams) -> Result<FcRead, String> {
@@ -34,8 +42,8 @@ pub(super) fn read(path: &str, params: &TessParams) -> Result<FcRead, String> {
     let children: HashSet<&str> = doc
         .objects
         .iter()
-        .filter(|o| o.is_container())
-        .flat_map(|o| o.group.iter().map(String::as_str))
+        .flat_map(|o| o.group.iter().chain(o.element_list.iter()))
+        .map(String::as_str)
         .collect();
     let roots: Vec<String> = doc
         .objects
@@ -55,17 +63,19 @@ pub(super) fn read(path: &str, params: &TessParams) -> Result<FcRead, String> {
         },
     };
     for name in roots {
-        r.visit(&path, &name, DMat4::IDENTITY, false, None);
+        r.visit(&path, &name, DMat4::IDENTITY, false, None, None);
     }
     if r.result.parts.is_empty() {
-        return Err(format!(
-            "nenhum objeto visível pôde virar malha ({})",
-            r.result
-                .notes
-                .first()
-                .map(String::as_str)
-                .unwrap_or("sem formas visíveis ou hierarquia circular")
-        ));
+        let notas: Vec<&str> = r.result.notes.iter().take(3).map(String::as_str).collect();
+        let resto = r.result.notes.len().saturating_sub(notas.len());
+        let mut msg = notas.join("; ");
+        if resto > 0 {
+            msg.push_str(&format!("; e mais {resto}"));
+        }
+        if msg.is_empty() {
+            msg.push_str("sem formas visíveis ou hierarquia circular");
+        }
+        return Err(format!("nenhum objeto visível pôde virar malha ({msg})"));
     }
     Ok(r.result)
 }
@@ -86,6 +96,7 @@ impl Reader<'_> {
     }
 
     /// `alias` mantém o nome da instância, não o da forma compartilhada.
+    /// `sub` restringe a malha às faces indicadas por um link.
     fn visit(
         &mut self,
         path: &Path,
@@ -93,8 +104,9 @@ impl Reader<'_> {
         parent: DMat4,
         force: bool,
         alias: Option<(String, String)>,
+        sub: Option<Vec<String>>,
     ) {
-        if let Err(e) = self.walk(path, name, parent, force, alias) {
+        if let Err(e) = self.walk(path, name, parent, force, alias, sub) {
             self.result.notes.push(format!("{name}: {e}"));
         }
     }
@@ -106,6 +118,7 @@ impl Reader<'_> {
         parent: DMat4,
         force: bool,
         alias: Option<(String, String)>,
+        sub: Option<Vec<String>>,
     ) -> Result<(), String> {
         let o = self.object(path, name)?;
         if !force && !o.visible {
@@ -115,7 +128,7 @@ impl Reader<'_> {
         if self.stack.len() >= 128 || !self.stack.insert(stack_key.clone()) {
             return Err("referência circular ou hierarquia profunda demais".into());
         }
-        let result = self.expand(path, &o, parent, alias);
+        let result = self.expand(path, &o, parent, alias, sub);
         self.stack.remove(&stack_key);
         result
     }
@@ -126,14 +139,12 @@ impl Reader<'_> {
         o: &FcObject,
         parent: DMat4,
         alias: Option<(String, String)>,
+        sub: Option<Vec<String>>,
     ) -> Result<(), String> {
         let (id, label) = alias
             .clone()
             .unwrap_or_else(|| (o.name.clone(), o.label.clone()));
         if let Some(link) = &o.link {
-            if o.element_count != 0 || link.subelement {
-                return Err("link com array ou subelemento ainda não suportado".into());
-            }
             if !o.scale.is_finite() || o.scale.abs().min_element() < 1e-12 {
                 return Err("escala inválida no link".into());
             }
@@ -149,8 +160,34 @@ impl Reader<'_> {
             if !o.link_transform {
                 transform *= target.placement.inverse();
             }
+            let sub = if link.subelements.is_empty() {
+                sub
+            } else {
+                Some(link.subelements.clone())
+            };
+            // Um array não é uma forma única: cada elemento é uma instância
+            // própria, com o Placement gravado no LinkElement.
+            if !o.element_list.is_empty() || o.element_count != 0 {
+                if o.element_list.is_empty() {
+                    return Err("array de links sem lista de elementos".into());
+                }
+                for child in &o.element_list {
+                    let el = self.object(path, child)?;
+                    let child_alias =
+                        Some((format!("{id}/{child}"), format!("{label} / {}", el.label)));
+                    self.visit(path, child, transform, false, child_alias, sub.clone());
+                }
+                return Ok(());
+            }
             // A instância tem visibilidade própria, mesmo quando a origem está oculta.
-            return self.walk(&source, &link.object, transform, true, Some((id, label)));
+            return self.walk(
+                &source,
+                &link.object,
+                transform,
+                true,
+                Some((id, label)),
+                sub,
+            );
         }
         if o.type_name.starts_with("App::Link") {
             return Err("link sem objeto de origem".into());
@@ -159,14 +196,26 @@ impl Reader<'_> {
             if self.emitted.contains(&id) {
                 return Ok(());
             }
-            let key = (path.to_path_buf(), file.clone());
+            let faces = match sub {
+                Some(names) if !names.is_empty() => Some(tessellate::face_indices(&names)?),
+                _ => None,
+            };
+            let key = MeshKey {
+                path: path.to_path_buf(),
+                file: file.clone(),
+                faces: faces.clone(),
+            };
             if !self.meshes.contains_key(&key) {
                 let mesh = (|| {
                     let text = self.docs.get_mut(path).unwrap().read_text(file)?;
                     if text.trim().is_empty() {
                         return Err("sem geometria".into());
                     }
-                    tessellate::tessellate(&brep::parse(&text)?, self.params)
+                    let b = brep::parse(&text)?;
+                    match &faces {
+                        Some(faces) => tessellate::tessellate_faces(&b, self.params, faces),
+                        None => tessellate::tessellate(&b, self.params),
+                    }
                 })();
                 self.meshes.insert(key.clone(), mesh);
             }
@@ -197,12 +246,15 @@ impl Reader<'_> {
             // Body e operação final representam a mesma peça. Não importar os
             // membros do Body de novo, nem vazá-los quando o Body está oculto.
         } else if o.is_container() {
+            if sub.is_some() {
+                return Err("subelemento aponta para um contêiner sem forma".into());
+            }
             let transform = parent * o.placement;
             for child in &o.group {
                 let child_alias = alias
                     .as_ref()
                     .map(|(id, label)| (format!("{id}/{child}"), format!("{label} / {child}")));
-                self.visit(path, child, transform, false, child_alias);
+                self.visit(path, child, transform, false, child_alias, None);
             }
         }
         Ok(())

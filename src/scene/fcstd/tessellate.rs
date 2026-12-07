@@ -842,6 +842,40 @@ fn heal(m: &mut MeshData) {
 
 /// Malha de todo o BREP (as faces de todos os sólidos e cascas).
 pub fn tessellate(b: &Brep, p: &TessParams) -> R<Tess> {
+    tessellate_com(b, p, None)
+}
+
+/// Converte nomes de subelementos do FreeCAD (`Face1`, `Face2`) em índices
+/// internos (0-based). Só faces são suportadas para importar malha.
+pub fn face_indices(names: &[String]) -> R<Vec<usize>> {
+    let mut out = Vec::with_capacity(names.len());
+    for name in names {
+        let name = name.trim();
+        let n = name
+            .strip_prefix("Face")
+            .filter(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()))
+            .ok_or_else(|| format!("subelemento '{name}' não suportado; use FaceN"))?
+            .parse::<usize>()
+            .map_err(|_| format!("subelemento '{name}' inválido"))?;
+        if n == 0 {
+            return Err(format!(
+                "subelemento '{name}' inválido: as faces começam em 1"
+            ));
+        }
+        out.push(n - 1);
+    }
+    out.sort_unstable();
+    out.dedup();
+    Ok(out)
+}
+
+/// Malha só das faces indicadas (índices na ordem de `walk`), usada por
+/// links para subelementos como `Face1`.
+pub fn tessellate_faces(b: &Brep, p: &TessParams, faces: &[usize]) -> R<Tess> {
+    tessellate_com(b, p, Some(faces))
+}
+
+fn tessellate_com(b: &Brep, p: &TessParams, selecao: Option<&[usize]>) -> R<Tess> {
     let mut insts = vec![];
     walk(
         b,
@@ -854,14 +888,31 @@ pub fn tessellate(b: &Brep, p: &TessParams) -> R<Tess> {
     if insts.is_empty() {
         return Err("a forma não tem faces".into());
     }
+    if let Some(sel) = selecao {
+        if let Some(&bad) = sel.iter().find(|&&i| i >= insts.len()) {
+            return Err(format!(
+                "face {} não existe (a forma tem {} faces)",
+                bad + 1,
+                insts.len()
+            ));
+        }
+    }
     let mut edges: HashMap<usize, Option<EdgeSamples>> = HashMap::new();
     let mut tris: Vec<[DVec3; 3]> = vec![];
     let mut skipped = vec![];
+    let mut usadas = 0;
     for (k, inst) in insts.iter().enumerate() {
+        if selecao.is_some_and(|s| !s.contains(&k)) {
+            continue;
+        }
+        usadas += 1;
         match tessellate_face(b, inst, p, &mut edges) {
             Ok(t) => tris.extend(t),
             Err(e) => skipped.push(format!("face {}: {e}", k + 1)),
         }
+    }
+    if usadas == 0 {
+        return Err("nenhuma das faces indicadas existe".into());
     }
     if tris.is_empty() {
         return Err(format!(
@@ -879,7 +930,7 @@ pub fn tessellate(b: &Brep, p: &TessParams) -> R<Tess> {
     crate::objects::orient_outward(&mut mesh);
     Ok(Tess {
         mesh,
-        faces: insts.len(),
+        faces: usadas,
         skipped,
     })
 }
@@ -1177,6 +1228,23 @@ mod tests {
             let area2 = (t[1] - t[0]).cross(t[2] - t[0]).length();
             assert!(area2 > 1e-9, "triângulo de área zero: {t:?}");
         }
+    }
+
+    #[test]
+    fn nomes_de_face_viram_indices_sem_repeticao() {
+        let nomes = vec![
+            "Face1".to_string(),
+            "Face3".to_string(),
+            "Face1".to_string(),
+        ];
+        assert_eq!(face_indices(&nomes).unwrap(), [0, 2]);
+        assert!(
+            face_indices(&["Edge1".into()])
+                .unwrap_err()
+                .contains("Edge1")
+        );
+        assert!(face_indices(&["Face0".into()]).is_err());
+        assert!(face_indices(&["Face".into()]).is_err());
     }
 }
 

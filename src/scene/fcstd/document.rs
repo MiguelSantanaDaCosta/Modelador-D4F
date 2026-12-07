@@ -8,7 +8,8 @@ use std::io::Read;
 pub struct FcLink {
     pub file: Option<String>,
     pub object: String,
-    pub subelement: bool,
+    /// Faces ou outros subelementos do objeto ligado (ex.: `Face1`).
+    pub subelements: Vec<String>,
 }
 
 /// Um objeto do documento FreeCAD.
@@ -29,6 +30,8 @@ pub struct FcObject {
     pub link_transform: bool,
     pub scale: DVec3,
     pub element_count: usize,
+    /// Elementos de um link em array (`ElementList`), na ordem do FreeCAD.
+    pub element_list: Vec<String>,
 }
 
 impl FcObject {
@@ -107,6 +110,7 @@ pub fn parse_document(xml: &str) -> Result<Vec<FcObject>, String> {
         let mut scale = 1.0;
         let mut scale_vector = None;
         let mut element_count = 0;
+        let mut element_list = vec![];
         let props = o.children().find(|n| n.has_tag_name("Properties"));
         for p in props
             .iter()
@@ -169,16 +173,29 @@ pub fn parse_document(xml: &str) -> Result<Vec<FcObject>, String> {
                             .or_else(|| n.attribute("name"))
                             .filter(|s| !s.is_empty())
                         {
+                            let mut subelements: Vec<String> = n
+                                .attribute("sub")
+                                .filter(|s| !s.is_empty())
+                                .into_iter()
+                                .flat_map(|s| s.split(','))
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .map(str::to_string)
+                                .collect();
+                            subelements.extend(
+                                n.descendants()
+                                    .filter(|s| s.has_tag_name("Sub"))
+                                    .filter_map(|s| s.attribute("value"))
+                                    .filter(|s| !s.is_empty())
+                                    .map(str::to_string),
+                            );
                             link = Some(FcLink {
                                 file: n
                                     .attribute("file")
                                     .filter(|s| !s.is_empty())
                                     .map(str::to_string),
                                 object: name.to_string(),
-                                subelement: n.descendants().any(|s| {
-                                    s.has_tag_name("Sub")
-                                        && s.attribute("value").is_some_and(|v| !v.is_empty())
-                                }),
+                                subelements,
                             });
                         }
                     }
@@ -219,6 +236,15 @@ pub fn parse_document(xml: &str) -> Result<Vec<FcObject>, String> {
                         .parse()
                         .map_err(|_| "quantidade inválida de instâncias")?;
                 }
+                Some("ElementList") => {
+                    element_list = p
+                        .descendants()
+                        .filter(|n| n.has_tag_name("Link"))
+                        .filter_map(|n| n.attribute("value"))
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string)
+                        .collect();
+                }
                 _ => {}
             }
         }
@@ -238,6 +264,7 @@ pub fn parse_document(xml: &str) -> Result<Vec<FcObject>, String> {
             link_transform,
             scale: scale_vector.unwrap_or(DVec3::splat(scale)),
             element_count,
+            element_list,
         });
     }
     Ok(out)
@@ -451,7 +478,7 @@ mod tests {
         let link = copia.link.as_ref().unwrap();
         assert_eq!(link.file.as_deref(), Some("pecas.FCStd"));
         assert_eq!(link.object, "Origem");
-        assert!(link.subelement);
+        assert_eq!(link.subelements, ["Face1"]);
         assert!(copia.link_transform);
 
         let origem = &o[2];
@@ -526,6 +553,52 @@ mod tests {
             visivel("Sketch"),
             "sem entrada no GuiDocument, mantém o documento"
         );
+    }
+
+    #[test]
+    fn le_array_de_link_e_subelemento_no_atributo_sub() {
+        let xml = r#"<Document><Objects>
+  <Object type="App::Link" name="Array" id="1"/>
+  <Object type="Part::Feature" name="Box" id="2"/>
+</Objects><ObjectData>
+  <Object name="Array"><Properties>
+    <Property name="ElementCount" type="App::PropertyIntegerConstraint"><Integer value="3"/></Property>
+    <Property name="ElementList" type="App::PropertyLinkList">
+      <LinkList count="3"><Link value="Array_i0"/><Link value="Array_i1"/><Link value="Array_i2"/></LinkList>
+    </Property>
+    <Property name="LinkedObject" type="App::PropertyXLink">
+      <XLink file="" name="Box" sub="Face1"/>
+    </Property>
+  </Properties></Object>
+  <Object name="Box"><Properties/></Object>
+</ObjectData></Document>"#;
+        let o = parse_document(xml).unwrap();
+        assert_eq!(o[0].element_count, 3);
+        assert_eq!(o[0].element_list, ["Array_i0", "Array_i1", "Array_i2"]);
+        let link = o[0].link.as_ref().unwrap();
+        assert_eq!(link.object, "Box");
+        assert_eq!(link.subelements, ["Face1"]);
+        assert!(o[0].link_transform);
+    }
+
+    #[test]
+    fn le_varios_subelementos_do_link() {
+        let xml = r#"<Document><Objects>
+  <Object type="App::Link" name="Link" id="1"/>
+  <Object type="Part::Feature" name="Box" id="2"/>
+</Objects><ObjectData>
+  <Object name="Link"><Properties>
+    <Property name="LinkedObject" type="App::PropertyXLink">
+      <XLink file="" name="Box" count="2">
+        <Sub value="Face1"/><Sub value="Face2"/>
+      </XLink>
+    </Property>
+  </Properties></Object>
+  <Object name="Box"><Properties/></Object>
+</ObjectData></Document>"#;
+        let o = parse_document(xml).unwrap();
+        let link = o[0].link.as_ref().unwrap();
+        assert_eq!(link.subelements, ["Face1", "Face2"]);
     }
 
     #[test]

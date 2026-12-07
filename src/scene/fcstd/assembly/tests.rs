@@ -119,6 +119,107 @@ fn links_externos_preservam_rotacao_escala_reflexao_e_link_transform() {
 }
 
 #[test]
+fn array_de_links_instancia_cada_elemento_com_seu_placement() {
+    let files = Files::new("array");
+    let path = files.write(
+        "array.FCStd",
+        &[
+            ("Box", "Part::Feature", format!("{SHAPE}{HIDDEN}")),
+            (
+                "Array",
+                "App::Link",
+                r#"<Property name="LinkedObject"><XLink file="" name="Box"/></Property>
+                <Property name="LinkTransform"><Bool value="true"/></Property>
+                <Property name="LinkPlacement"><PropertyPlacement Px="100"/></Property>
+                <Property name="ElementCount"><Integer value="2"/></Property>
+                <Property name="ElementList"><LinkList><Link value="Array_i0"/><Link value="Array_i1"/></LinkList></Property>"#
+                    .into(),
+            ),
+            (
+                "Array_i0",
+                "App::LinkElement",
+                r#"<Property name="LinkedObject"><XLink file="" name="Box"/></Property>
+                <Property name="Placement"><PropertyPlacement Px="0"/></Property>"#
+                    .into(),
+            ),
+            (
+                "Array_i1",
+                "App::LinkElement",
+                r#"<Property name="LinkedObject"><XLink file="" name="Box"/></Property>
+                <Property name="Placement"><PropertyPlacement Px="5"/></Property>"#
+                    .into(),
+            ),
+        ],
+    );
+    let r = read(path.to_str().unwrap(), &TessParams::default()).unwrap();
+    assert!(r.notes.is_empty(), "{:?}", r.notes);
+    assert_eq!(r.parts.len(), 2, "{:?}", r.notes);
+    assert_eq!(r.parts[0].name, "Array/Array_i0");
+    assert_eq!(r.parts[1].name, "Array/Array_i1");
+    assert!(r.parts.iter().all(|p| p.closed));
+    let (lo0, _) = bounds(&r.parts[0]);
+    let (lo1, _) = bounds(&r.parts[1]);
+    assert!((lo1.x - lo0.x - 5.0).abs() < 1e-4, "{lo0:?} {lo1:?}");
+}
+
+#[test]
+fn link_com_subelemento_importa_apenas_as_faces_indicadas() {
+    let files = Files::new("subelemento");
+    let path = files.write(
+        "sub.FCStd",
+        &[
+            ("Box", "Part::Feature", format!("{SHAPE}{HIDDEN}")),
+            (
+                "FaceLink",
+                "App::Link",
+                r#"<Property name="LinkedObject"><XLink file="" name="Box" sub="Face1"/></Property>"#
+                    .into(),
+            ),
+        ],
+    );
+    let r = read(path.to_str().unwrap(), &TessParams::default()).unwrap();
+    assert!(r.notes.is_empty(), "{:?}", r.notes);
+    assert_eq!(r.parts.len(), 1, "{:?}", r.notes);
+    let p = &r.parts[0];
+    assert_eq!(p.name, "FaceLink");
+    assert!(!p.closed);
+    let (lo, hi) = bounds(p);
+    assert!((lo.x - hi.x).abs() < 1e-4, "{lo:?}..{hi:?}");
+    assert!(hi.y - lo.y > 1.0 && hi.z - lo.z > 1.0, "{lo:?}..{hi:?}");
+}
+
+#[test]
+fn link_com_subelemento_invalido_gera_aviso_e_nao_importa_a_peca() {
+    let files = Files::new("subelemento-invalido");
+    let path = files.write(
+        "sub.FCStd",
+        &[
+            ("Box", "Part::Feature", format!("{SHAPE}{HIDDEN}")),
+            (
+                "Aresta",
+                "App::Link",
+                r#"<Property name="LinkedObject"><XLink file="" name="Box" sub="Edge1"/></Property>"#
+                    .into(),
+            ),
+            (
+                "ForaDaFaixa",
+                "App::Link",
+                r#"<Property name="LinkedObject"><XLink file="" name="Box" sub="Face99"/></Property>"#
+                    .into(),
+            ),
+        ],
+    );
+    let r = read(path.to_str().unwrap(), &TessParams::default());
+    assert!(r.is_err());
+    let notes = r.err().unwrap();
+    assert!(notes.contains("Edge1"), "{notes}");
+    assert!(
+        notes.contains("Face99") || notes.contains("face 99"),
+        "{notes}"
+    );
+}
+
+#[test]
 fn link_interno_para_grupo_instancia_os_filhos_e_avisa_origem_ausente_e_ciclo() {
     let files = Files::new("erros");
     let path = files.write("assembly.FCStd", &[

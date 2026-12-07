@@ -211,8 +211,11 @@ Delaunay com restrições (crate `spade`); tolerância configurável no painel.
   `modelo3d_cachorro.FCStd` (42 objetos, 42 fechados). A solda de vértices
   quase coincidentes fechou as pernas `Perna T1`/`Perna T3`; o descarte de
   triângulos de área zero e a projeção das curvas planas fecharam a cópia
-  `Scale` (8×), que veio do FreeCAD com falhas antigas. Ainda falta:
-  arrays e subelementos (`ElementCount`, `Sub`), hoje recusados com aviso.
+  `Scale` (8×), que veio do FreeCAD com falhas antigas. Arrays
+  (`ElementCount`/`ElementList`) viram uma instância por elemento e `Sub`/`sub`
+  restringe a malha às faces indicadas; validado com arquivos gerados pelo
+  FreeCAD 1.1.4 (arrays com posição e escala, links para Face1..Face7 de um
+  corte). Ainda falta: subelementos que não sejam faces (arestas/vértices).
 
 ## Próximas implementações
 Ordem de prioridade (o pacote 1 vem antes de qualquer recurso novo):

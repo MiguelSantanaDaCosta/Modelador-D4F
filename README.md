@@ -164,8 +164,10 @@ continuam sendo só referência.
   `GuiDocument.xml` complementa a do documento. Nos arquivos de validação,
   `modelo3d_cachorro.FCStd` fecha as 42 peças e `Montagem.FCStd` fecha as
   37 (inclusive a cópia `Scale`, 8×, depois de descartar triângulos de área
-  zero e projetar as curvas planas direto do 3D). Ficam de fora por
-  enquanto: arrays e subelementos de link (`ElementCount`/`Sub`), B-splines
+  zero e projetar as curvas planas direto do 3D). Arrays (`ElementCount`/
+  `ElementList`) viram uma instância por elemento, e links com `Sub` importam
+  só as faces indicadas (`Face1`, `Face2`, ...); subelementos que não sejam
+  faces são recusados com aviso. Ficam de fora por enquanto: B-splines
   periódicas e BREP com malha embutida. Esboços e objetos ocultos são
   ignorados.
 - **Seleção:** clique no 3D ou na árvore; Ctrl+clique soma ou remove; "Todos".
