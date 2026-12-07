@@ -182,10 +182,14 @@ impl App {
         }
 
         egui::CentralPanel::default().show(ui, |ui| {
+            // As barras de fluxo e de dica podem ficar mais largas que o painel
+            // em janelas estreitas (texto sem quebra). O layout das vistas usa
+            // a área original para não empurrar 3D/Lateral para fora da tela.
+            let area = ui.available_rect_before_wrap();
             self.flow_bar(ui);
             self.view_bar(ui);
             self.tool_hint_bar(ui);
-            let full = ui.available_rect_before_wrap();
+            let full = ui.available_rect_before_wrap().intersect(area);
             self.layout_area = full;
             self.dock_drop(ui, full);
             let rects = self.layout.rects(full);

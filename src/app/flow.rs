@@ -323,7 +323,7 @@ impl App {
             EscAction::ClearSelection => "Esc limpa a seleção",
             EscAction::Nothing => "",
         };
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(
                 egui::RichText::new(tool_name(self.tool))
                     .strong()

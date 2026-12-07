@@ -245,6 +245,11 @@ fn barra_de_comandos_desenha_todas_as_abas_em_qualquer_largura() {
                 |ui| a.draw_ui(ui),
             );
             assert!(!out.shapes.is_empty(), "{t:?} @ {largura}");
+            assert!(
+                a.layout_area.max.x <= largura + 0.5,
+                "o layout extravasou a janela de {largura}: {:?}",
+                a.layout_area
+            );
             out.textures_delta.clear();
         }
     }
