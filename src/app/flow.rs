@@ -207,6 +207,7 @@ impl App {
             }
             EscAction::ClearSelection => {
                 self.selected = None;
+                self.limpar_extras();
                 self.sel_guide = None;
                 self.sel_mold = None;
                 self.obj.selected.clear();

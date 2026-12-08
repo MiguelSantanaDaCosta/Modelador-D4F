@@ -4531,3 +4531,123 @@ fn substituir_arquivo_existente_pede_confirmacao() {
     assert!(a.chrome.confirmar.is_none() && dir.join("novo.json").exists());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Seleção múltipla: Ctrl+clique, janela, camada; mover, girar, duplicar e excluir juntas.
+#[test]
+fn selecao_multipla_move_copia_gira_e_exclui_juntas() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.snap = 0.0;
+    a.obj_snap = false;
+    let rect = |x0: f32, y0: f32, x1: f32, y1: f32| {
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(x0, y0),
+                max: Vec2::new(x1, y1),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        )
+    };
+    for (x0, y0, x1, y1) in [
+        (0.0, 0.0, 10.0, 6.0),
+        (20.0, 0.0, 30.0, 6.0),
+        (60.0, 0.0, 70.0, 6.0),
+    ] {
+        a.add_shape(ViewKind::Top, rect(x0, y0, x1, y1));
+    }
+    a.set_tool(Tool::Select);
+    a.selected = None;
+    frame(&ctx, &mut a, vec![]);
+    let top = |a: &App, i: usize| a.sk.view(ViewKind::Top)[i].center();
+
+    // janela da esquerda para a direita pega só as duas primeiras (inteiras dentro)
+    a.selecionar_janela(
+        ViewKind::Top,
+        Vec2::new(-5.0, -5.0),
+        Vec2::new(40.0, 20.0),
+        false,
+    );
+    assert_eq!(a.todas_selecionadas().len(), 2);
+    // Ctrl+clique tira uma e põe a outra
+    a.alternar_selecao(ViewKind::Top, 0);
+    assert_eq!(a.todas_selecionadas(), vec![(ViewKind::Top, 1)]);
+    a.alternar_selecao(ViewKind::Top, 2);
+    a.alternar_selecao(ViewKind::Top, 0);
+    assert_eq!(a.todas_selecionadas().len(), 3);
+
+    // setas movem todas juntas
+    let antes: Vec<Vec2> = (0..3).map(|i| top(&a, i)).collect();
+    a.nudge_selected(5.0, 0.0, 0.0);
+    for i in 0..3 {
+        assert!(
+            (top(&a, i) - antes[i] - Vec2::new(5.0, 0.0)).length() < 1e-4,
+            "forma {i}"
+        );
+    }
+    // girar: cada uma vira 6 x 10
+    a.rotate_selected();
+    for i in 0..3 {
+        let (w, h) = a.sk.view(ViewKind::Top)[i].size().unwrap();
+        assert!(
+            (w - 6.0).abs() < 1e-3 && (h - 10.0).abs() < 1e-3,
+            "forma {i}: {w} x {h}"
+        );
+    }
+    // duplicar: 3 cópias, e as cópias ficam selecionadas
+    a.duplicate_selected();
+    assert_eq!(a.sk.view(ViewKind::Top).len(), 6);
+    assert_eq!(
+        a.todas_selecionadas(),
+        vec![(ViewKind::Top, 3), (ViewKind::Top, 4), (ViewKind::Top, 5)]
+    );
+    // excluir as cópias de uma vez; as originais ficam
+    a.delete_selected();
+    assert_eq!(a.sk.view(ViewKind::Top).len(), 3);
+    assert!(a.todas_selecionadas().is_empty());
+    // desfazer devolve as 3 cópias
+    a.do_undo();
+    assert_eq!(a.sk.view(ViewKind::Top).len(), 6);
+
+    // camada: seleciona todas da camada, de qualquer vista
+    let id = a.sk.add_layer("L");
+    for i in [0usize, 2] {
+        a.sk.view_mut(ViewKind::Top)[i].layer = id;
+    }
+    a.selecionar_camada(id);
+    assert_eq!(a.todas_selecionadas().len(), 2);
+    // índices velhos (a lista mudou) descartam os extras em vez de errar a forma
+    a.add_shape(ViewKind::Top, rect(100.0, 0.0, 110.0, 6.0));
+    assert_eq!(a.todas_selecionadas().len(), 1, "só a forma nova");
+    // Esc limpa tudo
+    a.selecionar_camada(id);
+    a.escape();
+    assert!(a.todas_selecionadas().is_empty());
+
+    // arrastar o vazio com o mouse faz a janela
+    a.set_tool(Tool::Select);
+    a.selected = None;
+    frame(&ctx, &mut a, vec![]);
+    let vw = a.views[ViewKind::Top.index()];
+    let area = a.layout_area;
+    let (p1, p2) = (
+        to_screen(area, vw, Vec2::new(-5.0, 12.0)),
+        to_screen(area, vw, Vec2::new(45.0, -12.0)),
+    );
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p1)]);
+    frame(&ctx, &mut a, vec![press(p1, true)]);
+    frame(
+        &ctx,
+        &mut a,
+        vec![egui::Event::PointerMoved(p1 + egui::vec2(30.0, 30.0))],
+    );
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p2)]);
+    frame(&ctx, &mut a, vec![press(p2, false)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(
+        a.todas_selecionadas().len() >= 2,
+        "janela pegou {:?}",
+        a.todas_selecionadas()
+    );
+}

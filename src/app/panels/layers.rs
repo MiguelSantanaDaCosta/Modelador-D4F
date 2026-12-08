@@ -28,6 +28,7 @@ impl App {
                 let ativa = self.sk.active_layer;
                 let mut nova_ativa = ativa;
                 let mut apagar = None;
+                let mut selecionar = None;
                 // só desenha: a lista real não é tocada até o usuário agir
                 for l in self.sk.layers_for_display() {
                     let (id, nome, visivel, travada) = (l.id, l.name.clone(), l.visible, l.locked);
@@ -65,6 +66,14 @@ impl App {
                             nova_ativa = id;
                         }
                     });
+                    if id == ativa
+                        && ui
+                            .small_button("Selecionar formas da camada")
+                            .on_hover_text("Seleciona as formas desta camada nas três vistas.")
+                            .clicked()
+                    {
+                        selecionar = Some(id);
+                    }
                     if id != 0 && id == ativa {
                         ui.horizontal(|ui| {
                             let mut nome_edit = nome.clone();
@@ -99,6 +108,9 @@ impl App {
                         mudou = true;
                     }
                 });
+                if let Some(id) = selecionar {
+                    self.selecionar_camada(id);
+                }
                 if let Some(id) = apagar {
                     self.sk.remove_layer(id);
                     mudou = true;
@@ -135,7 +147,12 @@ impl App {
                 }
             });
         if escolhida != atual {
-            for (view, idx, _) in self.group_shapes(k, i) {
+            let alvos = if self.todas_selecionadas().len() > 1 {
+                self.itens_da_selecao()
+            } else {
+                self.group_shapes(k, i)
+            };
+            for (view, idx, _) in alvos {
                 self.sk.view_mut(view)[idx].layer = escolhida;
             }
             self.dirty = true;

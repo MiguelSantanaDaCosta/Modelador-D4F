@@ -81,6 +81,11 @@ pub(crate) const CENARIOS: &[(&str, &str, &str)] = &[
         "Camadas valem para as três vistas. Ver oculta (some do desenho e do 3D), Trava impede selecionar e mover, e a camada ativa recebe as formas novas. Painel Camadas na aba Esboço; a forma selecionada tem o seletor de camada.",
     ),
     (
+        "selecao-multipla",
+        "Seleção múltipla",
+        "Ctrl+clique soma ou tira uma forma da seleção; arrastar no vazio faz a janela (da esquerda para a direita pega o que cabe inteiro, da direita para a esquerda também o que cruza); \"Selecionar formas da camada\" pega a camada inteira nas três vistas. Setas, arrastar, R, Ctrl+D e Del agem em todas juntas, em um passo de desfazer.",
+    ),
+    (
         "perspectiva-iso-traseira",
         "Perspectivas da vista 3D",
         "Menu Perspectiva (ou comandos ISO…ISO4, CIMA, BAIXO, FRENTE, TRAS, DIR, ESQ): quatro isométricas, de cima, de baixo e as laterais, uma por vez. Aqui, a isométrica trás-esquerda.",
@@ -272,6 +277,26 @@ pub(crate) fn aplicar(app: &mut App, nome: &str) -> Result<(), String> {
             }
             app.set_tool(Tool::Select);
             app.selected = None;
+            app.focus_content();
+        }
+        "selecao-multipla" => {
+            aba(app, RibbonTab::Sketch);
+            app.snap = 1.0;
+            for (x0, y0, x1, y1) in [
+                (0.0, -20.0, 14.0, -6.0),
+                (22.0, -30.0, 40.0, -12.0),
+                (46.0, -20.0, 60.0, -4.0),
+            ] {
+                app.add_shape(ViewKind::Top, retangulo(x0, y0, x1, y1, Op::Add));
+            }
+            app.set_tool(Tool::Select);
+            app.selecionar_janela(
+                ViewKind::Top,
+                Vec2::new(-4.0, 4.0),
+                Vec2::new(44.0, -34.0),
+                false,
+            );
+            app.layout.focus = Some(Pane::Flat(ViewKind::Top));
             app.focus_content();
         }
         "perspectiva-iso-traseira" => {

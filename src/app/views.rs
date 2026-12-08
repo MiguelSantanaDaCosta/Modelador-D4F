@@ -292,6 +292,7 @@ impl App {
         }
 
         // Formas
+        let todas_sel = self.todas_selecionadas();
         for (si, s) in self.sk.view(kind).iter().enumerate() {
             if !self.sk.is_visible(s) {
                 continue;
@@ -310,7 +311,7 @@ impl App {
             } else {
                 base
             };
-            let sel = self.selected == Some((kind, si));
+            let sel = self.selected == Some((kind, si)) || todas_sel.contains(&(kind, si));
             let stroke = Stroke::new(
                 if sel { 2.5 } else { 1.5 },
                 if sel { legend_color(3) } else { base },
@@ -575,11 +576,26 @@ impl App {
                         } else {
                             self.guide_hit(kind, p, 6.0 / vw.zoom.max(0.001))
                         };
-                        self.selected = hit.map(|h| (kind, h));
+                        // arrastar uma forma que já está numa seleção múltipla move todas
+                        let na_multipla = hit.is_some_and(|h| {
+                            let t = self.todas_selecionadas();
+                            t.len() > 1 && t.contains(&(kind, h))
+                        });
+                        if !na_multipla {
+                            self.selected = hit.map(|h| (kind, h));
+                            self.limpar_extras();
+                        }
                         self.sel_guide = gh.map(|g| (kind, g));
                         if let Some(h) = hit {
                             self.push_undo_named("Editar na vista");
-                            self.drag = Some((self.group_shapes(kind, h), p));
+                            self.drag = Some((
+                                if na_multipla {
+                                    self.itens_da_selecao()
+                                } else {
+                                    self.group_shapes(kind, h)
+                                },
+                                p,
+                            ));
                             self.drag_mold = None;
                             self.drag_guide = None;
                             self.sel_mold = None;
@@ -599,6 +615,10 @@ impl App {
                             self.drag_mold = mi.map(|i| (i, self.molds[i].pos, p));
                             self.drag = None;
                             self.drag_guide = None;
+                            if mi.is_none() {
+                                // arrasto no vazio: seleção por janela
+                                self.chrome.multi.janela = Some((kind, p));
+                            }
                         }
                     }
                 } else if resp.dragged_by(PointerButton::Primary) {
@@ -661,24 +681,32 @@ impl App {
                     } else {
                         self.guide_hit(kind, p, 6.0 / vw.zoom.max(0.001))
                     };
-                    // clicar de novo no que já está selecionado tira a seleção
-                    let (prev, prev_guide, prev_mold) =
-                        (self.selected, self.sel_guide, self.sel_mold);
-                    self.selected = hit.map(|h| (kind, h));
-                    self.sel_guide = gh.map(|g| (kind, g));
-                    self.sel_mold = if hit.is_none() && gh.is_none() {
-                        hit_mold(self, p)
+                    let ctrl = ui.input(|i| i.modifiers.command);
+                    if let (true, Some(h)) = (ctrl, hit) {
+                        // Ctrl+clique soma ou tira a forma da seleção
+                        self.alternar_selecao(kind, h);
                     } else {
-                        None
-                    };
-                    if self.selected.is_some() && self.selected == prev {
-                        self.selected = None;
-                    }
-                    if self.sel_guide.is_some() && self.sel_guide == prev_guide {
-                        self.sel_guide = None;
-                    }
-                    if self.sel_mold.is_some() && self.sel_mold == prev_mold {
-                        self.sel_mold = None;
+                        // clicar de novo no que já está selecionado tira a seleção
+                        let (prev, prev_guide, prev_mold) =
+                            (self.selected, self.sel_guide, self.sel_mold);
+                        let era_multipla = self.todas_selecionadas().len() > 1;
+                        self.selected = hit.map(|h| (kind, h));
+                        self.limpar_extras();
+                        self.sel_guide = gh.map(|g| (kind, g));
+                        self.sel_mold = if hit.is_none() && gh.is_none() {
+                            hit_mold(self, p)
+                        } else {
+                            None
+                        };
+                        if self.selected.is_some() && self.selected == prev && !era_multipla {
+                            self.selected = None;
+                        }
+                        if self.sel_guide.is_some() && self.sel_guide == prev_guide {
+                            self.sel_guide = None;
+                        }
+                        if self.sel_mold.is_some() && self.sel_mold == prev_mold {
+                            self.sel_mold = None;
+                        }
                     }
                 }
                 if resp.drag_stopped() {
@@ -866,6 +894,33 @@ impl App {
             }
         }
 
+        if let Some((jk, ini)) = self.chrome.multi.janela
+            && jk == kind
+        {
+            if let Some(fim) = press_raw.or(hover_world) {
+                let r = Rect::from_two_pos(to_screen(rect, vw, ini), to_screen(rect, vw, fim));
+                let cruzando = fim.x < ini.x;
+                let cor = if cruzando {
+                    Color32::from_rgb(110, 230, 140)
+                } else {
+                    Color32::from_rgb(80, 160, 255)
+                };
+                painter.rect(
+                    r,
+                    0.0,
+                    cor.gamma_multiply(0.12),
+                    Stroke::new(1.0, cor),
+                    StrokeKind::Middle,
+                );
+                if resp.drag_stopped() {
+                    self.chrome.multi.janela = None;
+                    let ctrl = ui.input(|i| i.modifiers.command);
+                    self.selecionar_janela(kind, ini, fim, ctrl);
+                }
+            } else if resp.drag_stopped() {
+                self.chrome.multi.janela = None;
+            }
+        }
         if self.show_nets {
             for [a, b] in circuit::segments(&self.nets, &self.molds) {
                 painter.line_segment(

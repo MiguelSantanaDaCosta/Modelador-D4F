@@ -372,6 +372,22 @@ impl App {
         {
             return;
         }
+        if self.sel_guide.is_none() && self.todas_selecionadas().len() > 1 {
+            let itens = self.itens_da_selecao();
+            self.push_undo_named("Excluir formas");
+            for k in ViewKind::ALL {
+                let mut idx: Vec<usize> = itens.iter().filter(|i| i.0 == k).map(|i| i.1).collect();
+                idx.sort_unstable_by(|a, b| b.cmp(a));
+                for i in idx {
+                    self.sk.view_mut(k).remove(i);
+                }
+            }
+            self.selected = None;
+            self.limpar_extras();
+            self.dirty = true;
+            self.status = format!("{} formas excluídas.", itens.len());
+            return;
+        }
         if let Some((k, i)) = self.sel_guide.take() {
             if i < self.guides.view(k).len() {
                 self.push_undo_named("Excluir");
@@ -400,6 +416,7 @@ impl App {
 
     pub(crate) fn set_tool(&mut self, t: Tool) {
         self.tool = t;
+        self.chrome.multi.janela = None;
         self.draft = None;
         self.poly = None;
         self.drag_guide = None;
@@ -419,6 +436,7 @@ impl App {
             shape.layer = self.sk.active_layer;
         }
         self.sk.view_mut(k).push(shape);
+        self.limpar_extras();
         self.selected = Some((k, self.sk.view(k).len() - 1));
         self.sel_guide = None;
         self.dirty = true;
@@ -501,6 +519,21 @@ impl App {
     /// Gira 90° cada forma do grupo em torno do próprio centro.
     pub(crate) fn rotate_selected(&mut self) {
         if self.sel_guide.is_some() {
+            return;
+        }
+        if self.todas_selecionadas().len() > 1 {
+            self.push_undo_named("Girar formas");
+            let mut n = 0;
+            for (k, i) in self.todas_selecionadas() {
+                if self.sk.view(k)[i].group == 0
+                    && let Some(s) = self.sk.view_mut(k).get_mut(i)
+                {
+                    s.rotate90();
+                    n += 1;
+                }
+            }
+            self.dirty = true;
+            self.status = format!("{n} forma(s) girada(s) 90°.");
             return;
         }
         let Some((k, i)) = self.selected else {

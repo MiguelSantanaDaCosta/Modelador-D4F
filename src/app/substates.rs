@@ -64,6 +64,19 @@ impl Default for CopyMirror {
     }
 }
 
+/// Seleção múltipla de formas: a forma principal fica em `App::selected` e as
+/// demais aqui (podem ser de qualquer vista).
+#[derive(Default)]
+pub(crate) struct MultiSel {
+    pub(crate) extras: Vec<(ViewKind, usize)>,
+    /// Quantas formas cada vista tinha quando `extras` foi montado: se mudar,
+    /// os índices envelheceram e a seleção extra é descartada (não dá para
+    /// arriscar mexer na forma errada).
+    pub(crate) tamanhos: [usize; 3],
+    /// Início (vista, ponto do desenho) de uma seleção por janela em andamento.
+    pub(crate) janela: Option<(ViewKind, Vec2)>,
+}
+
 /// Casca da interface: ajuda, avisos temporários, estilo e modos de edição lateral.
 pub(crate) struct Chrome {
     pub(crate) show_shapes: bool,
@@ -91,6 +104,7 @@ pub(crate) struct Chrome {
     pub(crate) confirmar: Option<(String, super::actions::AcaoConfirmada)>,
     /// Arquivos que esta sessão já gravou ou abriu (substituir de novo não pergunta).
     pub(crate) gravados: Vec<String>,
+    pub(crate) multi: MultiSel,
 }
 
 impl Default for Chrome {
@@ -114,6 +128,7 @@ impl Default for Chrome {
             hover_sim: None,
             confirmar: None,
             gravados: vec![],
+            multi: MultiSel::default(),
         }
     }
 }
