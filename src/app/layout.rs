@@ -602,6 +602,19 @@ impl App {
                     }
                 }
             });
+            ui.menu_button("Perspectiva", |ui| {
+                ui.small("Câmera da vista 3D (uma por vez).");
+                for p in crate::render::Perspectiva::TODAS {
+                    let atual = self.view3d.perspectiva == Some(p);
+                    if ui.selectable_label(atual, p.nome()).clicked() {
+                        self.view3d.usar_perspectiva(p);
+                        if !self.layout.visible(Pane::Iso) {
+                            self.layout.show(Pane::Iso);
+                        }
+                        ui.close();
+                    }
+                }
+            });
             ui.menu_button("Legenda", legend);
             if ui
                 .add_enabled(self.layout.focus.is_some(), egui::Button::new("Todas"))

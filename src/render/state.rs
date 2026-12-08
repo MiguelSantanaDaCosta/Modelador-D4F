@@ -6,7 +6,75 @@ use eframe::egui;
 use glam::Vec3;
 use std::hash::{Hash, Hasher};
 
+/// Perspectivas prontas para a vista 3D (câmera em perspectiva): uma por vez.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Perspectiva {
+    IsoFrenteDireita,
+    IsoFrenteEsquerda,
+    IsoTrasDireita,
+    IsoTrasEsquerda,
+    Cima,
+    Baixo,
+    Frente,
+    Tras,
+    Direita,
+    Esquerda,
+}
+
+impl Perspectiva {
+    pub(crate) const TODAS: [Perspectiva; 10] = [
+        Perspectiva::IsoFrenteDireita,
+        Perspectiva::IsoFrenteEsquerda,
+        Perspectiva::IsoTrasDireita,
+        Perspectiva::IsoTrasEsquerda,
+        Perspectiva::Cima,
+        Perspectiva::Baixo,
+        Perspectiva::Frente,
+        Perspectiva::Tras,
+        Perspectiva::Direita,
+        Perspectiva::Esquerda,
+    ];
+
+    pub(crate) fn nome(self) -> &'static str {
+        match self {
+            Perspectiva::IsoFrenteDireita => "Isométrica frente-direita",
+            Perspectiva::IsoFrenteEsquerda => "Isométrica frente-esquerda",
+            Perspectiva::IsoTrasDireita => "Isométrica trás-direita",
+            Perspectiva::IsoTrasEsquerda => "Isométrica trás-esquerda",
+            Perspectiva::Cima => "De cima",
+            Perspectiva::Baixo => "De baixo",
+            Perspectiva::Frente => "Frente",
+            Perspectiva::Tras => "Trás",
+            Perspectiva::Direita => "Direita",
+            Perspectiva::Esquerda => "Esquerda",
+        }
+    }
+
+    /// (guinada, elevação) da câmera, em radianos. A frente olha de +Z.
+    pub(crate) fn angulos(self) -> (f32, f32) {
+        use std::f32::consts::{FRAC_PI_2, PI};
+        const ISO: f32 = 0.7;
+        const ELEV: f32 = 0.5;
+        // as vistas de cima e de baixo param um pouco antes do polo (a câmera usa Y como "cima")
+        const POLO: f32 = 1.5;
+        match self {
+            Perspectiva::IsoFrenteDireita => (ISO, ELEV),
+            Perspectiva::IsoFrenteEsquerda => (-ISO, ELEV),
+            Perspectiva::IsoTrasDireita => (PI - ISO, ELEV),
+            Perspectiva::IsoTrasEsquerda => (PI + ISO, ELEV),
+            Perspectiva::Cima => (0.0, POLO),
+            Perspectiva::Baixo => (0.0, -POLO),
+            Perspectiva::Frente => (0.0, 0.0),
+            Perspectiva::Tras => (PI, 0.0),
+            Perspectiva::Direita => (FRAC_PI_2, 0.0),
+            Perspectiva::Esquerda => (-FRAC_PI_2, 0.0),
+        }
+    }
+}
+
 pub(crate) struct ViewState {
+    /// Perspectiva pronta em uso (some quando o usuário gira a câmera à mão).
+    pub(crate) perspectiva: Option<Perspectiva>,
     pub(crate) yaw: f32,
     pub(crate) pitch: f32,
     pub(crate) dist: f32,
@@ -27,6 +95,7 @@ pub(crate) struct ViewState {
 impl ViewState {
     pub(crate) fn new() -> Self {
         ViewState {
+            perspectiva: Some(Perspectiva::IsoFrenteDireita),
             yaw: 0.7,
             pitch: 0.5,
             dist: 160.0,
@@ -40,6 +109,14 @@ impl ViewState {
             assembly_solid: None,
             assembly_key: 0,
         }
+    }
+
+    /// Aponta a câmera para uma perspectiva pronta (mantém alvo e distância).
+    pub(crate) fn usar_perspectiva(&mut self, p: Perspectiva) {
+        let (yaw, pitch) = p.angulos();
+        self.yaw = yaw;
+        self.pitch = pitch;
+        self.perspectiva = Some(p);
     }
 
     /// Direção do olho para o alvo.

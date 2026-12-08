@@ -7,6 +7,7 @@
 //! - com um desenho em andamento, números são medidas (`40,20`, `15`, `10<45`).
 
 use super::*;
+use crate::render::Perspectiva;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Cmd {
@@ -24,6 +25,7 @@ pub(crate) enum Cmd {
     Delete,
     Rotate,
     ToggleSnap,
+    Persp(crate::render::Perspectiva),
 }
 
 /// Atalhos aceitos (português e inglês, como no AutoCAD).
@@ -43,12 +45,22 @@ pub(crate) fn alias(texto: &str) -> Option<Cmd> {
         "DEL" | "APAGAR" | "ERASE" | "EXCLUIR" => Cmd::Delete,
         "R" | "RO" | "GIRAR" | "ROTATE" => Cmd::Rotate,
         "OS" | "OSNAP" | "SNAP" => Cmd::ToggleSnap,
+        "ISO" | "ISO1" | "SEISO" => Cmd::Persp(Perspectiva::IsoFrenteDireita),
+        "ISO2" | "SWISO" => Cmd::Persp(Perspectiva::IsoFrenteEsquerda),
+        "ISO3" | "NEISO" => Cmd::Persp(Perspectiva::IsoTrasDireita),
+        "ISO4" | "NWISO" => Cmd::Persp(Perspectiva::IsoTrasEsquerda),
+        "CIMA" | "TOP" => Cmd::Persp(Perspectiva::Cima),
+        "BAIXO" | "BOTTOM" => Cmd::Persp(Perspectiva::Baixo),
+        "FRENTE" | "FRONT" => Cmd::Persp(Perspectiva::Frente),
+        "TRAS" | "TRÁS" | "BACK" => Cmd::Persp(Perspectiva::Tras),
+        "DIR" | "DIREITA" | "RIGHT" => Cmd::Persp(Perspectiva::Direita),
+        "ESQ" | "ESQUERDA" | "LEFT" => Cmd::Persp(Perspectiva::Esquerda),
         _ => return None,
     })
 }
 
 /// Tabela de comandos para a ajuda (janela e `--help`).
-pub(crate) const COMANDOS: [(&str, &str); 12] = [
+pub(crate) const COMANDOS: [(&str, &str); 13] = [
     ("REC", "retângulo"),
     ("C", "círculo"),
     ("SL", "ranhura"),
@@ -61,6 +73,7 @@ pub(crate) const COMANDOS: [(&str, &str); 12] = [
     ("DEL", "apagar a seleção"),
     ("R", "girar 90° a forma selecionada"),
     ("OS", "liga/desliga o snap de objeto"),
+    ("ISO/ISO2/ISO3/ISO4", "perspectivas isométricas do 3D"),
 ];
 
 /// Medidas digitadas: `a`, `a,b`, `a<ângulo`, `D a` (diâmetro) e `#x,y` (absoluto).
@@ -280,6 +293,13 @@ impl App {
                 return; // apagar nunca se repete sozinho
             }
             Cmd::Rotate => self.rotate_selected(),
+            Cmd::Persp(p) => {
+                self.view3d.usar_perspectiva(p);
+                if !self.layout.visible(Pane::Iso) {
+                    self.layout.show(Pane::Iso);
+                }
+                self.status = format!("Perspectiva 3D: {}.", p.nome());
+            }
             Cmd::ToggleSnap => {
                 self.obj_snap = !self.obj_snap;
                 self.status = format!(
@@ -485,5 +505,40 @@ mod tests {
         assert!(a.status.contains("desconhecido"));
         corre(&mut a, "5");
         assert!(a.status.contains("ferramenta") || a.status.contains("ponto inicial"));
+    }
+}
+
+#[cfg(test)]
+mod perspectivas {
+    use super::*;
+
+    #[test]
+    fn perspectivas_apontam_a_camera_para_o_lado_certo() {
+        let mut a = App::new();
+        let casos = [
+            ("frente", Vec3::Z),
+            ("tras", -Vec3::Z),
+            ("dir", Vec3::X),
+            ("esq", -Vec3::X),
+        ];
+        for (cmd, esperado) in casos {
+            a.chrome.cmd.buf = cmd.into();
+            a.run_command();
+            assert!(
+                a.view3d.cam_dir().distance(esperado) < 1e-3,
+                "{cmd}: {:?}",
+                a.view3d.cam_dir()
+            );
+        }
+        a.chrome.cmd.buf = "cima".into();
+        a.run_command();
+        assert!(a.view3d.cam_dir().y > 0.99);
+        a.chrome.cmd.buf = "baixo".into();
+        a.run_command();
+        assert!(a.view3d.cam_dir().y < -0.99);
+        a.view3d.usar_perspectiva(Perspectiva::IsoTrasEsquerda);
+        let d = a.view3d.cam_dir();
+        assert!(d.x < 0.0 && d.z < 0.0 && d.y > 0.0, "{d:?}");
+        assert_eq!(Perspectiva::TODAS.len(), 10);
     }
 }

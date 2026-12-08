@@ -30,6 +30,7 @@ impl App {
             } else {
                 self.view3d.yaw -= d.x * 0.01;
                 self.view3d.pitch = (self.view3d.pitch + d.y * 0.01).clamp(-1.55, 1.55);
+                self.view3d.perspectiva = None; // girou à mão
             }
         }
         if resp.dragged_by(PointerButton::Middle) || resp.dragged_by(PointerButton::Secondary) {
@@ -250,7 +251,10 @@ impl App {
         painter.text(
             rect.left_top() + egui::vec2(6.0, 4.0),
             Align2::LEFT_TOP,
-            "3D",
+            match self.view3d.perspectiva {
+                Some(p) => format!("3D · {}", p.nome()),
+                None => "3D".to_string(),
+            },
             FontId::proportional(14.0),
             Color32::from_gray(210),
         );

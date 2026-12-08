@@ -8,7 +8,7 @@ mod view3d;
 
 pub(crate) use backend::{CpuRaster, Frame, Renderer};
 pub use material::{COLORS, Material, Pattern};
-pub(crate) use state::ViewState;
+pub(crate) use state::{Perspectiva, ViewState};
 
 use crate::solid::Solid;
 use eframe::egui::ColorImage;
