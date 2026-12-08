@@ -23,7 +23,7 @@ allow = [
     "MPL-2.0",
     "BSL-1.0",
     "OFL-1.1",
-    "LicenseRef-UFL-1.0",
+    "Ubuntu-font-1.0", # fontes embutidas do egui
 ]
 confidence-threshold = 0.8
 
