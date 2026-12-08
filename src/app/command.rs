@@ -47,6 +47,22 @@ pub(crate) fn alias(texto: &str) -> Option<Cmd> {
     })
 }
 
+/// Tabela de comandos para a ajuda (janela e `--help`).
+pub(crate) const COMANDOS: [(&str, &str); 12] = [
+    ("REC", "retângulo"),
+    ("C", "círculo"),
+    ("SL", "ranhura"),
+    ("POL", "polígono regular"),
+    ("L", "polilinha (C fecha)"),
+    ("XL", "linha de construção"),
+    ("S", "selecionar"),
+    ("ZE / ZW", "enquadrar tudo / zoom por janela"),
+    ("U / REDO", "desfazer / refazer"),
+    ("DEL", "apagar a seleção"),
+    ("R", "girar 90° a forma selecionada"),
+    ("OS", "liga/desliga o snap de objeto"),
+];
+
 /// Medidas digitadas: `a`, `a,b`, `a<ângulo`, `D a` (diâmetro) e `#x,y` (absoluto).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Entrada {

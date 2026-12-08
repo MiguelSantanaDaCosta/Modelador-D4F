@@ -152,6 +152,19 @@ impl App {
                             }
                         });
                     ui.separator();
+                    ui.heading("Comandos digitados");
+                    ui.small("Digite no teclado com uma vista em foco e aperte Enter (ou Espaço).");
+                    egui::Grid::new("ajuda_comandos")
+                        .num_columns(2)
+                        .spacing([16.0, 4.0])
+                        .show(ui, |ui| {
+                            for (k, d) in super::COMANDOS {
+                                ui.label(egui::RichText::new(k).strong().monospace());
+                                ui.label(d);
+                                ui.end_row();
+                            }
+                        });
+                    ui.separator();
                     ui.heading("Mouse");
                     egui::Grid::new("ajuda_mouse")
                         .num_columns(2)

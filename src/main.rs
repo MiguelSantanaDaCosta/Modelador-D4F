@@ -1,4 +1,5 @@
 mod app;
+mod cli;
 mod render;
 #[cfg(test)]
 mod seguranca_tests;
@@ -22,5 +23,19 @@ pub(crate) use m3d_scene::{
 pub(crate) use eframe::egui;
 
 fn main() -> eframe::Result {
-    app::run()
+    match cli::analisar(std::env::args_os().skip(1)) {
+        cli::Cli::Ajuda => {
+            print!("{}", cli::ajuda());
+            Ok(())
+        }
+        cli::Cli::Versao => {
+            println!("{}", cli::versao());
+            Ok(())
+        }
+        cli::Cli::Erro(e) => {
+            eprintln!("modelador3d: {e}\nUse --help para ver as opções.");
+            std::process::exit(2);
+        }
+        cli::Cli::Abrir(_) => app::run(),
+    }
 }

@@ -26,6 +26,7 @@ mod tasks;
 mod tree;
 mod views;
 
+pub(crate) use command::COMANDOS;
 pub(crate) use dialogs::DialogTarget;
 pub(crate) use flow::tool_cursor;
 pub(crate) use layout::{Layout, Pane, legend_color};

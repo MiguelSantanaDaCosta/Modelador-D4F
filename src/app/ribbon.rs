@@ -140,7 +140,7 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(6.0);
                 if ui
-                    .add(egui::Button::new("Ajuda").selected(self.chrome.show_help))
+                    .add(egui::Button::new("? Ajuda").selected(self.chrome.show_help))
                     .on_hover_text("Atalhos e roteiro de uso (F1)")
                     .clicked()
                 {
