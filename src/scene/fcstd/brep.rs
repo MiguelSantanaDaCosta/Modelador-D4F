@@ -1016,10 +1016,10 @@ fn read_shapes(sc: &mut Scan, n: usize) -> R<Vec<TShape>> {
                 // versões 2 e 3 podem trazer o índice da malha embutida aqui;
                 // as bandeiras têm exatamente sete 0/1, então um inteiro
                 // curto antes delas é esse índice
-                if let Some(w) = sc.peek_word() {
-                    if !(w.len() == 7 && w.bytes().all(|c| c == b'0' || c == b'1')) {
-                        sc.word()?;
-                    }
+                if let Some(w) = sc.peek_word()
+                    && !(w.len() == 7 && w.bytes().all(|c| c == b'0' || c == b'1'))
+                {
+                    sc.word()?;
                 }
                 read_flags(sc)?;
                 let children = read_children(sc, n)?;

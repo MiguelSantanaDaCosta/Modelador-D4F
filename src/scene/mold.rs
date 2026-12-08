@@ -498,12 +498,11 @@ pub fn load_user_library(dir: &str) -> Vec<Component> {
     let mut out = vec![];
     if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd.flatten() {
-            if e.path().extension().is_some_and(|x| x == "json") {
-                if let Ok(s) = crate::safeio::ler_texto(e.path(), 1 << 20) {
-                    if let Ok(c) = serde_json::from_str::<Component>(&s) {
-                        out.push(c);
-                    }
-                }
+            if e.path().extension().is_some_and(|x| x == "json")
+                && let Ok(s) = crate::safeio::ler_texto(e.path(), 1 << 20)
+                && let Ok(c) = serde_json::from_str::<Component>(&s)
+            {
+                out.push(c);
             }
         }
     }
@@ -548,7 +547,7 @@ pub fn load_stl(path: &str) -> Result<(Vec3, MeshData), String> {
             }
         }
     }
-    if raw.len() < 3 || raw.len() % 3 != 0 {
+    if raw.len() < 3 || !raw.len().is_multiple_of(3) {
         return Err("STL inválido ou vazio".into());
     }
     if !raw

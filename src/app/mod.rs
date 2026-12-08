@@ -55,10 +55,10 @@ use std::sync::mpsc;
 
 pub(crate) fn expand_path(p: &str) -> std::path::PathBuf {
     let p = p.trim();
-    if let Some(rest) = p.strip_prefix("~/") {
-        if let Some(h) = std::env::var_os("HOME") {
-            return std::path::PathBuf::from(h).join(rest);
-        }
+    if let Some(rest) = p.strip_prefix("~/")
+        && let Some(h) = std::env::var_os("HOME")
+    {
+        return std::path::PathBuf::from(h).join(rest);
     }
     std::path::PathBuf::from(p)
 }

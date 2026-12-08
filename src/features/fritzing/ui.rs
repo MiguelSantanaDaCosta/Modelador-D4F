@@ -425,10 +425,10 @@ impl App {
         {
             self.fz_results = self.fz_index.search("", 80);
         }
-        if self.fz_sel.is_none() {
-            if let Some(&i) = self.fz_results.first() {
-                self.select_fz_part(i);
-            }
+        if self.fz_sel.is_none()
+            && let Some(&i) = self.fz_results.first()
+        {
+            self.select_fz_part(i);
         }
         ui.small(format!(
             "{} resultado(s). Clique para ver a prévia; arraste a peça para uma vista.",

@@ -25,8 +25,12 @@ impl eframe::App for Native {
                                 image.height() as u32,
                             )
                             .unwrap();
-                            for (dst, src) in
-                                pixmap.data_mut().chunks_exact_mut(4).zip(&image.pixels)
+                            for (dst, src) in pixmap
+                                .data_mut()
+                                .as_chunks_mut::<4>()
+                                .0
+                                .iter_mut()
+                                .zip(&image.pixels)
                             {
                                 dst.copy_from_slice(&src.to_array());
                             }

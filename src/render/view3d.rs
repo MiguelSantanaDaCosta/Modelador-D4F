@@ -225,18 +225,18 @@ impl App {
         }
 
         // Regiões de balanço que precisam de apoio (verificação de impressão)
-        if let (true, Some(r)) = (self.print.show_overhangs, &self.print.report) {
-            if self.print.report_is_current(self.check_stamp()) {
-                for x in r.overhang.regions.iter().filter(|x| x.needs_support) {
-                    if let Some(p) = project(x.center + if r.world { Vec3::ZERO } else { off }) {
-                        let rad = (x.area.sqrt() * 0.25).clamp(5.0, 14.0);
-                        painter.circle_stroke(
-                            p,
-                            rad,
-                            Stroke::new(2.5, Color32::from_rgb(255, 160, 40)),
-                        );
-                        painter.circle_filled(p, 2.5, Color32::from_rgb(255, 160, 40));
-                    }
+        if let (true, Some(r)) = (self.print.show_overhangs, &self.print.report)
+            && self.print.report_is_current(self.check_stamp())
+        {
+            for x in r.overhang.regions.iter().filter(|x| x.needs_support) {
+                if let Some(p) = project(x.center + if r.world { Vec3::ZERO } else { off }) {
+                    let rad = (x.area.sqrt() * 0.25).clamp(5.0, 14.0);
+                    painter.circle_stroke(
+                        p,
+                        rad,
+                        Stroke::new(2.5, Color32::from_rgb(255, 160, 40)),
+                    );
+                    painter.circle_filled(p, 2.5, Color32::from_rgb(255, 160, 40));
                 }
             }
         }

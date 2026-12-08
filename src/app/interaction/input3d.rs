@@ -239,11 +239,11 @@ impl App {
         }
         if let Some(d) = &self.obj.drag {
             let start = d.start;
-            if resp.dragged_by(PointerButton::Primary) {
-                if let Some(p) = wray.plane(1, start.y) {
-                    let delta = self.snap_pt(Vec2::new(p.x - start.x, p.z - start.z));
-                    self.drag_objects_to(delta);
-                }
+            if resp.dragged_by(PointerButton::Primary)
+                && let Some(p) = wray.plane(1, start.y)
+            {
+                let delta = self.snap_pt(Vec2::new(p.x - start.x, p.z - start.z));
+                self.drag_objects_to(delta);
             }
             if resp.drag_stopped() {
                 self.obj.drag = None;

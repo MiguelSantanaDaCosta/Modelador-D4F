@@ -185,10 +185,8 @@ impl App {
             self.obj.list[i].ops.remove(k);
             changed = true;
         }
-        if changed {
-            if let Err(e) = self.obj.list[i].rebuild() {
-                self.status = format!("Operação inválida: {e}");
-            }
+        if changed && let Err(e) = self.obj.list[i].rebuild() {
+            self.status = format!("Operação inválida: {e}");
         }
         ui.separator();
         ui.label("Cortar por plano");

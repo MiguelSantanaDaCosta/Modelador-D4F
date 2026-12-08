@@ -911,14 +911,14 @@ fn tessellate_com(b: &Brep, p: &TessParams, selecao: Option<&[usize]>) -> R<Tess
     if insts.is_empty() {
         return Err("a forma não tem faces".into());
     }
-    if let Some(sel) = selecao {
-        if let Some(&bad) = sel.iter().find(|&&i| i >= insts.len()) {
-            return Err(format!(
-                "face {} não existe (a forma tem {} faces)",
-                bad + 1,
-                insts.len()
-            ));
-        }
+    if let Some(sel) = selecao
+        && let Some(&bad) = sel.iter().find(|&&i| i >= insts.len())
+    {
+        return Err(format!(
+            "face {} não existe (a forma tem {} faces)",
+            bad + 1,
+            insts.len()
+        ));
     }
     let mut edges: HashMap<usize, Option<EdgeSamples>> = HashMap::new();
     let mut tris: Vec<[DVec3; 3]> = vec![];

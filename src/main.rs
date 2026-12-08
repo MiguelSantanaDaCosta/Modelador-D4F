@@ -1,3 +1,12 @@
+// Funções de geometria recebem muitos escalares (eixos, limites) e tipos
+// compostos de arrasto; agrupá-los em structs só para satisfazer o lint pioraria
+// a leitura. Os laços indexados de grade/matriz espelham as fórmulas do texto.
+#![allow(
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    clippy::needless_range_loop
+)]
+
 mod app;
 mod core;
 mod features;

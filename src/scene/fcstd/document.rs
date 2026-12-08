@@ -167,37 +167,35 @@ pub fn parse_document(xml: &str) -> Result<Vec<FcObject>, String> {
                     if let Some(n) = p
                         .children()
                         .find(|n| n.has_tag_name("Link") || n.has_tag_name("XLink"))
-                    {
-                        if let Some(name) = n
+                        && let Some(name) = n
                             .attribute("value")
                             .or_else(|| n.attribute("name"))
                             .filter(|s| !s.is_empty())
-                        {
-                            let mut subelements: Vec<String> = n
-                                .attribute("sub")
+                    {
+                        let mut subelements: Vec<String> = n
+                            .attribute("sub")
+                            .filter(|s| !s.is_empty())
+                            .into_iter()
+                            .flat_map(|s| s.split(','))
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(str::to_string)
+                            .collect();
+                        subelements.extend(
+                            n.descendants()
+                                .filter(|s| s.has_tag_name("Sub"))
+                                .filter_map(|s| s.attribute("value"))
                                 .filter(|s| !s.is_empty())
-                                .into_iter()
-                                .flat_map(|s| s.split(','))
-                                .map(str::trim)
+                                .map(str::to_string),
+                        );
+                        link = Some(FcLink {
+                            file: n
+                                .attribute("file")
                                 .filter(|s| !s.is_empty())
-                                .map(str::to_string)
-                                .collect();
-                            subelements.extend(
-                                n.descendants()
-                                    .filter(|s| s.has_tag_name("Sub"))
-                                    .filter_map(|s| s.attribute("value"))
-                                    .filter(|s| !s.is_empty())
-                                    .map(str::to_string),
-                            );
-                            link = Some(FcLink {
-                                file: n
-                                    .attribute("file")
-                                    .filter(|s| !s.is_empty())
-                                    .map(str::to_string),
-                                object: name.to_string(),
-                                subelements,
-                            });
-                        }
+                                .map(str::to_string),
+                            object: name.to_string(),
+                            subelements,
+                        });
                     }
                 }
                 Some("LinkTransform") => {

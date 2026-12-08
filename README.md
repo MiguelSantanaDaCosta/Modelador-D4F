@@ -513,3 +513,8 @@ elétricas, importação, geometria de caixa/tampa, interferência na montagem,
 malhas fechadas, histórico, persistência, exportação e interação da interface
 sem janela. Testes com a biblioteca/exemplos locais são adicionais aos casos
 autocontidos.
+
+## Licença
+
+Duplo licenciamento, à sua escolha: [MIT](LICENSE-MIT) ou [Apache-2.0](LICENSE-APACHE).
+Vulnerabilidades: veja [SECURITY.md](SECURITY.md). Histórico: [CHANGELOG.md](CHANGELOG.md).

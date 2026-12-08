@@ -547,7 +547,7 @@ impl App {
                     }
                 }
             });
-            ui.menu_button("Legenda", |ui| legend(ui));
+            ui.menu_button("Legenda", legend);
             if ui
                 .add_enabled(self.layout.focus.is_some(), egui::Button::new("Todas"))
                 .on_hover_text("Mostrar todas as vistas visíveis (tecla 0)")

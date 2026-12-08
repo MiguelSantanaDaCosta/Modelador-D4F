@@ -540,10 +540,10 @@ impl App {
                 dv(ui, &mut self.feat_post_h, "Altura ", 1.0, 100.0);
                 dv(ui, &mut self.feat_base_y, "Base Y ", -50.0, 500.0);
             });
-            if ui.small_button("Base = piso da caixa").clicked() {
-                if let Ok(l) = layout(&self.molds, &self.enc) {
-                    self.feat_base_y = l.cav_min.y;
-                }
+            if ui.small_button("Base = piso da caixa").clicked()
+                && let Ok(l) = layout(&self.molds, &self.enc)
+            {
+                self.feat_base_y = l.cav_min.y;
             }
         }
         if ui

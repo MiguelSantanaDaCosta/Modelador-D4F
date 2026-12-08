@@ -463,20 +463,20 @@ impl App {
             }
             return;
         }
-        if let Some((k, i)) = self.selected.take() {
-            if i < self.sk.view(k).len() {
-                self.push_undo();
-                // formas do mesmo grupo (poste + furo, recorte, etc.) saem juntas
-                let g = self.sk.view(k)[i].group;
-                if g != 0 {
-                    for v in &mut self.sk.views {
-                        v.retain(|s| s.group != g);
-                    }
-                } else {
-                    self.sk.view_mut(k).remove(i);
+        if let Some((k, i)) = self.selected.take()
+            && i < self.sk.view(k).len()
+        {
+            self.push_undo();
+            // formas do mesmo grupo (poste + furo, recorte, etc.) saem juntas
+            let g = self.sk.view(k)[i].group;
+            if g != 0 {
+                for v in &mut self.sk.views {
+                    v.retain(|s| s.group != g);
                 }
-                self.dirty = true;
+            } else {
+                self.sk.view_mut(k).remove(i);
             }
+            self.dirty = true;
         }
     }
 
@@ -674,24 +674,24 @@ impl App {
                 out.push(render::Ghost::cuboid(lo, hi, [255, 170, 60], 0.28));
             }
         }
-        if self.view3d.assembly {
-            if let Some(s) = &self.view3d.assembly_solid {
-                let offset = self
-                    .view3d
-                    .explosion_offset(self.enc_part == enclosure::Part::Base);
-                out.push(render::Ghost {
-                    verts: s
-                        .verts
-                        .iter()
-                        .map(|v| *v + Vec3::Y * offset + off)
-                        .collect(),
-                    tris: s.tris.clone(),
-                    edges: s.edges.clone(),
-                    color: [180, 195, 230],
-                    alpha: 0.35,
-                    shade: true,
-                });
-            }
+        if self.view3d.assembly
+            && let Some(s) = &self.view3d.assembly_solid
+        {
+            let offset = self
+                .view3d
+                .explosion_offset(self.enc_part == enclosure::Part::Base);
+            out.push(render::Ghost {
+                verts: s
+                    .verts
+                    .iter()
+                    .map(|v| *v + Vec3::Y * offset + off)
+                    .collect(),
+                tris: s.tris.clone(),
+                edges: s.edges.clone(),
+                color: [180, 195, 230],
+                alpha: 0.35,
+                shade: true,
+            });
         }
         if self.show_nets {
             for [a, b] in circuit::segments(&self.nets, &self.molds) {

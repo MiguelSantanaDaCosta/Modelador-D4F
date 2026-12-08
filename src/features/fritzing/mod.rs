@@ -503,11 +503,11 @@ pub fn scan(root: &Path) -> Index {
     // Pacotes adicionados pelo usuário continuam disponíveis na próxima abertura.
     if let Ok(entries) = std::fs::read_dir(root.join("packages")) {
         for entry in entries.flatten() {
-            if entry.path().extension().is_some_and(|e| e == "fzpz") {
-                if let Ok(parts) = load_fzpz(&entry.path()) {
-                    for part in parts {
-                        idx.add(part);
-                    }
+            if entry.path().extension().is_some_and(|e| e == "fzpz")
+                && let Ok(parts) = load_fzpz(&entry.path())
+            {
+                for part in parts {
+                    idx.add(part);
                 }
             }
         }
@@ -638,9 +638,7 @@ pub fn guess_height(title: &str, family: &str, package: &str) -> f32 {
         8.6
     } else if has(&["led"]) && has(&["3mm", "3 mm"]) {
         6.0
-    } else if has(&["to-220", "to220"]) {
-        4.5
-    } else if has(&["to-92", "to92"]) {
+    } else if has(&["to-220", "to220", "to-92", "to92"]) {
         4.5
     } else if has(&[
         "soic", "sot", "smd", "0603", "0805", "1206", "qfn", "tqfp", "qfp",
@@ -711,18 +709,20 @@ pub fn render_svg(svg: &str, width: u32, height: u32, background: [u8; 4]) -> Op
         db.load_system_fonts();
         std::sync::Arc::new(db)
     });
-    let mut options = resvg::usvg::Options::default();
-    options.fontdb = fonts.clone();
     // Alguns SVGs do Fritzing pedem "Droid Sans". A substituição evita fontes
     // variáveis que alguns sistemas rasterizam de forma inconsistente.
-    options.style_sheet = Some(
-        "text { font-family: 'Noto Sans', 'DejaVu Sans', 'Liberation Sans', sans-serif; }"
-            .to_string(),
-    );
     // SVGs vêm de pacotes de terceiros: nunca abrir caminhos do disco por
     // `<image href="/etc/...">`. Só imagens embutidas (data:) são aceitas.
-    options.image_href_resolver = resvg::usvg::ImageHrefResolver {
-        resolve_string: Box::new(|_, _| None),
+    let options = resvg::usvg::Options {
+        fontdb: fonts.clone(),
+        style_sheet: Some(
+            "text { font-family: 'Noto Sans', 'DejaVu Sans', 'Liberation Sans', sans-serif; }"
+                .to_string(),
+        ),
+        image_href_resolver: resvg::usvg::ImageHrefResolver {
+            resolve_string: Box::new(|_, _| None),
+            ..Default::default()
+        },
         ..Default::default()
     };
     let tree = resvg::usvg::Tree::from_str(svg, &options).ok()?;
@@ -788,7 +788,7 @@ pub fn import_fzz(path: &Path, index: &Index) -> Result<Imported, String> {
 
 fn import_text(text: &str, custom: &[PartInfo], index: &Index) -> Result<Imported, String> {
     let doc = Document::parse_with_options(
-        &text,
+        text,
         roxmltree::ParsingOptions {
             allow_dtd: true,
             ..Default::default()
@@ -1050,14 +1050,14 @@ fn import_text(text: &str, custom: &[PartInfo], index: &Index) -> Result<Importe
         if graph_molds.iter().any(|m| m.instance == instance) {
             continue;
         }
-        if let Some(p) = custom.iter().find(|p| p.id == id).or_else(|| index.get(id)) {
-            if !p.buses.is_empty() {
-                let mut c = crate::mold::custom_component(&p.title, Vec3::ONE);
-                c.buses = p.buses.clone();
-                let mut m = PlacedMold::new(c);
-                m.instance = instance.into();
-                graph_molds.push(m);
-            }
+        if let Some(p) = custom.iter().find(|p| p.id == id).or_else(|| index.get(id))
+            && !p.buses.is_empty()
+        {
+            let mut c = crate::mold::custom_component(&p.title, Vec3::ONE);
+            c.buses = p.buses.clone();
+            let mut m = PlacedMold::new(c);
+            m.instance = instance.into();
+            graph_molds.push(m);
         }
     }
     let mut nets = crate::circuit::from_document(&doc, &graph_molds);
@@ -1417,7 +1417,10 @@ mod tests {
         assert_eq!(px.len(), 80 * 60 * 4);
         assert_eq!(&px[0..4], &[255, 255, 255, 255]);
         assert!(
-            px.chunks_exact(4).any(|p| p[0] < 60 && p[3] == 255),
+            px.as_chunks::<4>()
+                .0
+                .iter()
+                .any(|p| p[0] < 60 && p[3] == 255),
             "o desenho não apareceu"
         );
     }

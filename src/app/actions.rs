@@ -104,10 +104,10 @@ impl App {
         match res {
             Ok(mut p) => {
                 for m in &mut p.molds {
-                    if let Some(path) = m.comp.stl_path.clone() {
-                        if let Ok((_, mesh)) = mold::load_stl(&path) {
-                            m.comp.mesh = Some(std::rc::Rc::new(mesh));
-                        }
+                    if let Some(path) = m.comp.stl_path.clone()
+                        && let Ok((_, mesh)) = mold::load_stl(&path)
+                    {
+                        m.comp.mesh = Some(std::rc::Rc::new(mesh));
                     }
                 }
                 self.restore_project(p);

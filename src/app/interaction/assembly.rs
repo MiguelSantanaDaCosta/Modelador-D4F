@@ -23,14 +23,14 @@ impl App {
             enclosure::Part::Base
         };
         let mut sk = self.other_sk.clone();
-        if self.enc_auto || sk.views.iter().all(Vec::is_empty) {
-            if let Ok(g) = enclosure::generate(&self.molds, &self.enc, other, self.next_group) {
-                for v in &mut sk.views {
-                    v.retain(|s| !s.auto);
-                }
-                for (v, s) in g.shapes {
-                    sk.view_mut(v).push(s);
-                }
+        if (self.enc_auto || sk.views.iter().all(Vec::is_empty))
+            && let Ok(g) = enclosure::generate(&self.molds, &self.enc, other, self.next_group)
+        {
+            for v in &mut sk.views {
+                v.retain(|s| !s.auto);
+            }
+            for (v, s) in g.shapes {
+                sk.view_mut(v).push(s);
             }
         }
         self.view3d.assembly_solid = solid::build(&sk, BuildOpts::default());

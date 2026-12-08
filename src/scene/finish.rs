@@ -444,8 +444,10 @@ mod tests {
 
     #[test]
     fn profundidade_grava_para_dentro_e_relevo_para_fora() {
-        let mut s = FinishSpec::default();
-        s.depth = 0.8;
+        let mut s = FinishSpec {
+            depth: 0.8,
+            ..Default::default()
+        };
         let (a, b) = s.span(30.0, 1.0);
         assert!(a < 30.0 && (30.0 - a - 0.8).abs() < 1e-4 && b > 30.0);
         let (a, b) = s.span(0.0, -1.0);

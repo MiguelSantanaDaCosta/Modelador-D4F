@@ -207,7 +207,7 @@ pub fn profile(kind: PortKind, center: Vec2, width: f32, height: f32) -> Geometr
 
 /// Descobre o perfil pelo nome do conector (ex.: "micro-USB", "HDMI", "Tela").
 pub fn infer_connector(name: &str) -> PortKind {
-    let n = name.to_lowercase().replace('_', "-").replace(' ', "-");
+    let n = name.to_lowercase().replace(['_', ' '], "-");
     if n.contains("micro-hdmi") || n.contains("microhdmi") {
         PortKind::MicroHdmi
     } else if n.contains("mini-hdmi") || n.contains("minihdmi") {

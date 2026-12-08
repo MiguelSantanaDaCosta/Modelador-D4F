@@ -158,8 +158,10 @@ fn arestas_arredondadas_ou_chanfradas_tiram_volume_e_mantem_as_medidas() {
 #[test]
 fn raio_de_aresta_maior_que_a_parede_e_limitado() {
     let ms = molds();
-    let mut p = EncParams::default();
-    p.edge_r = 50.0;
+    let mut p = EncParams {
+        edge_r: 50.0,
+        ..Default::default()
+    };
     let l = layout(&ms, &p).unwrap();
     let (rb, rt) = edge_radii(&p, &l);
     assert!(

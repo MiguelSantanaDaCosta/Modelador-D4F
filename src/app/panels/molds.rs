@@ -24,12 +24,12 @@ impl App {
             ui.add(egui::Label::new("↗ Arraste o componente para uma vista").sense(Sense::drag()));
         drag.dnd_set_drag_payload(DragPayload::Library(self.lib_idx));
         ui.horizontal(|ui| {
-            if ui.button("Adicionar ao projeto").clicked() {
-                if let Some(c) = self.library.get(self.lib_idx).cloned() {
-                    self.molds.push(PlacedMold::new(c));
-                    self.sel_mold = Some(self.molds.len() - 1);
-                    self.sel_guide = None;
-                }
+            if ui.button("Adicionar ao projeto").clicked()
+                && let Some(c) = self.library.get(self.lib_idx).cloned()
+            {
+                self.molds.push(PlacedMold::new(c));
+                self.sel_mold = Some(self.molds.len() - 1);
+                self.sel_guide = None;
             }
             if ui.button("Componente em branco").clicked() {
                 self.molds.push(PlacedMold::new(mold::custom_component(
@@ -230,18 +230,17 @@ impl App {
                 };
             }
         }
-        if let Some(source) = self.molds[mi].comp.source.clone() {
-            if ui.button("Ver aparência e esquema no Fritzing").clicked() {
-                if let Some(i) = self.fz_index.parts.iter().position(|p| p.id == source) {
-                    self.select_fz_part(i);
-                    self.fz_query = self.fz_index.parts[i].title.clone();
-                    self.fz_results = self.fz_index.search(&self.fz_query, 80);
-                    self.tab = Tab::Fritz;
-                    self.status = format!("Prévia de {}", self.fz_index.parts[i].title);
-                } else {
-                    self.status =
-                        "A peça original não está na biblioteca Fritzing indexada.".into();
-                }
+        if let Some(source) = self.molds[mi].comp.source.clone()
+            && ui.button("Ver aparência e esquema no Fritzing").clicked()
+        {
+            if let Some(i) = self.fz_index.parts.iter().position(|p| p.id == source) {
+                self.select_fz_part(i);
+                self.fz_query = self.fz_index.parts[i].title.clone();
+                self.fz_results = self.fz_index.search(&self.fz_query, 80);
+                self.tab = Tab::Fritz;
+                self.status = format!("Prévia de {}", self.fz_index.parts[i].title);
+            } else {
+                self.status = "A peça original não está na biblioteca Fritzing indexada.".into();
             }
         }
         for (view, geom, span) in cut_requests {
