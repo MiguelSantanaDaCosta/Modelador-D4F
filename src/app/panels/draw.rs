@@ -29,10 +29,11 @@ impl App {
                     .speed(0.1)
                     .range(0.0..=50.0),
             );
-            ui.checkbox(&mut self.obj_snap, "Pontos");
+            ui.checkbox(&mut self.obj_snap, "Pontos")
+                .on_hover_text("Snap de objeto: ponto final, médio, centro, quadrante, interseção e perpendicular. O marcador mostra qual foi capturado.");
         });
         ui.separator();
-        ui.small("Retângulo, círculo e slot: arrastar. Polígono regular: arraste do centro ao vértice. Linha livre: clique nos pontos; duplo clique, Enter ou clicar no 1º ponto fecha; Esc cancela. Linha-guia: arraste; Del apaga.");
+        ui.small("Retângulo, círculo e slot: dois cliques ou arrastar. Polígono regular: arraste do centro ao vértice. Linha livre: clique nos pontos; duplo clique, Enter ou clicar no 1º ponto fecha; Esc cancela. Linha-guia: arraste; Del apaga.");
         ui.small(
             "2D: scroll = zoom, botão direito/meio = pan. 3D: arrastar = orbitar, Shift = pan.",
         );

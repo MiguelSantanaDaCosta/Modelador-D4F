@@ -183,7 +183,7 @@ fn linha_guia_avulsa_tem_snap_e_apaga_com_desfazer() {
     assert_eq!(a.sel_guide, Some((ViewKind::Top, 0)));
 
     // Qualquer ponto da guia serve de snap.
-    let near = Vec2::new(110.4, 5.4);
+    let near = Vec2::new(104.4, 2.4); // longe das pontas e do meio da guia
     let screen = to_screen(rect, a.views[1], near);
     let snapped = a.snap_world(ViewKind::Top, rect, a.views[1], screen);
     let on_line = projections::nearest_on_segment(g0, g1, near);

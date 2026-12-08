@@ -18,6 +18,7 @@ mod persistence;
 mod projections;
 mod ribbon;
 mod shapes;
+mod snap;
 mod state;
 mod substates;
 mod tasks;

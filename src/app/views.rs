@@ -367,7 +367,8 @@ impl App {
         }
 
         // Entrada do mouse
-        let hover_w = resp.hover_pos().map(|h| self.snap_world(kind, rect, vw, h));
+        let hover_hit = resp.hover_pos().map(|h| self.snap_hit(kind, rect, vw, h));
+        let hover_w = hover_hit.map(|h| h.p);
         let press_w = resp
             .interact_pointer_pos()
             .map(|h| self.snap_world(kind, rect, vw, h));
@@ -764,14 +765,8 @@ impl App {
             }
         }
         // Marcador do ponto de snap
-        if let Some(h) = hover_w {
-            let c = to_screen(rect, vw, h);
-            painter.rect_stroke(
-                Rect::from_center_size(c, egui::vec2(7.0, 7.0)),
-                0.0,
-                Stroke::new(1.0, Color32::from_rgb(255, 255, 120)),
-                StrokeKind::Middle,
-            );
+        if let Some(h) = hover_hit {
+            snap::desenhar_marcador(&painter, to_screen(rect, vw, h.p), h.kind);
         }
 
         painter.rect_stroke(
