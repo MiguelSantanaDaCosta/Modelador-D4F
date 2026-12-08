@@ -137,6 +137,74 @@ fn span_of(s: &Shape) -> (f64, f64) {
     (a.min(b) as f64, a.max(b) as f64)
 }
 
+/// Contorno deslocado `delta` mm para fora (positivo) ou para dentro (negativo).
+/// Devolve o maior contorno resultante, ou `None` se a forma some.
+pub fn offset_polygon(pts: &[glam::Vec2], delta: f32) -> Option<Vec<glam::Vec2>> {
+    if pts.len() < 3 || !delta.is_finite() || delta.abs() > 1e4 {
+        return None;
+    }
+    let poly: Vec<[f64; 2]> = pts.iter().map(|p| [p.x as f64, p.y as f64]).collect();
+    let cs = CrossSection::from_polygons(&[poly]).offset(delta as f64, JoinType::Miter, 2.0, 24);
+    cs.to_polygons()
+        .into_iter()
+        .max_by(|a, b| {
+            let area = |p: &Vec<[f64; 2]>| {
+                (0..p.len())
+                    .map(|i| p[i][0] * p[(i + 1) % p.len()][1] - p[(i + 1) % p.len()][0] * p[i][1])
+                    .sum::<f64>()
+                    .abs()
+            };
+            area(a).total_cmp(&area(b))
+        })
+        .filter(|p| p.len() >= 3)
+        .map(|p| {
+            p.into_iter()
+                .map(|[x, y]| glam::Vec2::new(x as f32, y as f32))
+                .collect()
+        })
+}
+
+/// Cópia da forma deslocada `delta` mm (positivo = cresce, negativo = encolhe).
+pub fn offset_shape(s: &Shape, delta: f32) -> Option<Shape> {
+    use crate::sketch::Geometry;
+    let mut o = s.clone();
+    match &mut o.geom {
+        Geometry::Rect { min, max, .. } => {
+            let (lo, hi) = (
+                min.min(*max) - glam::Vec2::splat(delta),
+                min.max(*max) + glam::Vec2::splat(delta),
+            );
+            if hi.x - lo.x < 1e-3 || hi.y - lo.y < 1e-3 {
+                return None;
+            }
+            *min = lo;
+            *max = hi;
+        }
+        Geometry::Circle { radius, .. } => {
+            *radius = radius.abs() + delta;
+            if *radius < 1e-3 {
+                return None;
+            }
+        }
+        Geometry::Slot { length, width, .. } => {
+            *length = length.abs() + 2.0 * delta;
+            *width = width.abs() + 2.0 * delta;
+            if *width < 1e-3 || *length < *width {
+                return None;
+            }
+        }
+        Geometry::Poly { .. } => {
+            let pts = offset_polygon(&s.outline(), delta)?;
+            let n = pts.len();
+            o.geom = Geometry::Poly {
+                pts,
+                corners: vec![crate::sketch::Corner::default(); n],
+            };
+        }
+    }
+    o.is_valid().then_some(o)
+}
+
 /// Eixos (x, y, z) que as formas "Base" já definem. Cada vista com uma Base
 /// define dois eixos; um 3D só nasce quando os três estão definidos.
 pub fn constrained_axes(sk: &Sketches) -> [bool; 3] {

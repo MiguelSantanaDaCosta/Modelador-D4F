@@ -6,6 +6,7 @@
 //! - um atalho (`REC`, `C`, `L`, `ZE`, `U`…) troca a ferramenta ou age;
 //! - com um desenho em andamento, números são medidas (`40,20`, `15`, `10<45`).
 
+use super::edicao::ModoEdicao;
 use super::*;
 use crate::render::Perspectiva;
 
@@ -25,6 +26,7 @@ pub(crate) enum Cmd {
     Delete,
     Rotate,
     ToggleSnap,
+    Editar(super::edicao::ModoEdicao),
     Persp(crate::render::Perspectiva),
 }
 
@@ -45,6 +47,14 @@ pub(crate) fn alias(texto: &str) -> Option<Cmd> {
         "DEL" | "APAGAR" | "ERASE" | "EXCLUIR" => Cmd::Delete,
         "R" | "RO" | "GIRAR" | "ROTATE" => Cmd::Rotate,
         "OS" | "OSNAP" | "SNAP" => Cmd::ToggleSnap,
+        "M" | "MOVER" | "MOVE" => Cmd::Editar(ModoEdicao::Mover),
+        "CO" | "COPIAR" | "COPY" | "CP" => Cmd::Editar(ModoEdicao::Copiar),
+        "MI" | "ESPELHAR" | "MIRROR" => Cmd::Editar(ModoEdicao::Espelhar),
+        "O" | "DESLOCAR" | "OFFSET" => Cmd::Editar(ModoEdicao::Deslocar),
+        "F" | "FILETE" | "FILLET" => Cmd::Editar(ModoEdicao::Filete),
+        "CHA" | "CHANFRO" | "CHAMFER" => Cmd::Editar(ModoEdicao::Chanfro),
+        "TR" | "APARAR" | "TRIM" => Cmd::Editar(ModoEdicao::Aparar),
+        "EX" | "ESTENDER" | "EXTEND" => Cmd::Editar(ModoEdicao::Estender),
         "ISO" | "ISO1" | "SEISO" => Cmd::Persp(Perspectiva::IsoFrenteDireita),
         "ISO2" | "SWISO" => Cmd::Persp(Perspectiva::IsoFrenteEsquerda),
         "ISO3" | "NEISO" => Cmd::Persp(Perspectiva::IsoTrasDireita),
@@ -60,7 +70,7 @@ pub(crate) fn alias(texto: &str) -> Option<Cmd> {
 }
 
 /// Tabela de comandos para a ajuda (janela e `--help`).
-pub(crate) const COMANDOS: [(&str, &str); 13] = [
+pub(crate) const COMANDOS: [(&str, &str); 17] = [
     ("REC", "retângulo"),
     ("C", "círculo"),
     ("SL", "ranhura"),
@@ -73,6 +83,10 @@ pub(crate) const COMANDOS: [(&str, &str); 13] = [
     ("DEL", "apagar a seleção"),
     ("R", "girar 90° a forma selecionada"),
     ("OS", "liga/desliga o snap de objeto"),
+    ("M / CO", "mover / copiar a seleção com ponto base"),
+    ("MI / O", "espelhar por um eixo / deslocar (offset)"),
+    ("F / CHA", "filete / chanfro num vértice (digite o raio)"),
+    ("TR / EX", "aparar / estender linhas de construção"),
     ("ISO/ISO2/ISO3/ISO4", "perspectivas isométricas do 3D"),
 ];
 
@@ -250,7 +264,11 @@ impl App {
                     key: egui::Key::Escape,
                     pressed: true,
                     ..
-                } if !self.chrome.cmd.buf.is_empty() || self.chrome.cmd.zoom_window => {
+                } if !self.chrome.cmd.buf.is_empty()
+                    || self.chrome.cmd.zoom_window
+                    || self.editando() =>
+                {
+                    self.cancelar_edicao();
                     self.chrome.cmd.buf.clear();
                     self.chrome.cmd.zoom_window = false;
                     self.chrome.cmd.zoom_start = None;
@@ -322,6 +340,12 @@ impl App {
                 return; // apagar nunca se repete sozinho
             }
             Cmd::Rotate => self.rotate_selected(),
+            Cmd::Editar(m) => {
+                self.iniciar_edicao(m);
+                if self.chrome.edit.modo.is_none() {
+                    return; // sem seleção: não vira "último comando"
+                }
+            }
             Cmd::Persp(p) => {
                 self.view3d.usar_perspectiva(p);
                 if !self.layout.visible(Pane::Iso) {
@@ -345,6 +369,9 @@ impl App {
 
     /// Aplica medidas digitadas ao desenho em andamento (ou marca o ponto inicial).
     pub(crate) fn aplicar_entrada(&mut self, e: Entrada) -> Result<(), String> {
+        if self.editando() {
+            return self.edicao_entrada(e);
+        }
         let k = self.chrome.cmd.view;
         // sem desenho em andamento: x,y marca o primeiro ponto
         if !self.desenhando() {

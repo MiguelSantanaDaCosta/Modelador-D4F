@@ -6,6 +6,7 @@ mod command;
 mod dialogs;
 #[cfg(test)]
 mod e2e_tests;
+mod edicao;
 mod editing;
 mod export_parts;
 mod feature_ui;

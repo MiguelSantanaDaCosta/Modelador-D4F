@@ -4651,3 +4651,48 @@ fn selecao_multipla_move_copia_gira_e_exclui_juntas() {
         a.todas_selecionadas()
     );
 }
+
+/// M + cliques na vista: o comando de mover funciona com o mouse de verdade.
+#[test]
+fn comando_mover_com_cliques_do_mouse() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.snap = 0.0;
+    a.obj_snap = false;
+    a.add_shape(
+        ViewKind::Top,
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(0.0, 0.0),
+                max: Vec2::new(10.0, 6.0),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        ),
+    );
+    a.set_tool(Tool::Select);
+    a.definir_selecao(vec![(ViewKind::Top, 0)]);
+    frame(&ctx, &mut a, vec![]);
+    let texto = |s: &str| egui::Event::Text(s.to_string());
+    frame(&ctx, &mut a, vec![texto("m")]);
+    frame(
+        &ctx,
+        &mut a,
+        vec![key(egui::Key::Enter, true), key(egui::Key::Enter, false)],
+    );
+    assert!(a.editando(), "{}", a.status);
+    let area = a.layout_area;
+    let vw = a.views[ViewKind::Top.index()];
+    let base = to_screen(area, vw, Vec2::new(5.0, 3.0));
+    let destino = to_screen(area, vw, Vec2::new(35.0, 3.0));
+    for p in [base, destino] {
+        frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p)]);
+        frame(&ctx, &mut a, vec![press(p, true)]);
+        frame(&ctx, &mut a, vec![press(p, false)]);
+    }
+    frame(&ctx, &mut a, vec![]);
+    let c = a.sk.view(ViewKind::Top)[0].center();
+    assert!((c.x - 35.0).abs() < 0.6, "moveu 30 mm: centro em {c:?}");
+    assert!(!a.editando());
+}

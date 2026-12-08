@@ -105,6 +105,7 @@ pub(crate) struct Chrome {
     /// Arquivos que esta sessão já gravou ou abriu (substituir de novo não pergunta).
     pub(crate) gravados: Vec<String>,
     pub(crate) multi: MultiSel,
+    pub(crate) edit: super::edicao::Edicao,
 }
 
 impl Default for Chrome {
@@ -129,6 +130,7 @@ impl Default for Chrome {
             confirmar: None,
             gravados: vec![],
             multi: MultiSel::default(),
+            edit: Default::default(),
         }
     }
 }

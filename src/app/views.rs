@@ -490,7 +490,7 @@ impl App {
         resp.context_menu(|ui| self.view_context_menu(ui));
 
         // durante o zoom janela o arrasto não desenha nem seleciona
-        let ferramenta = if self.chrome.cmd.zoom_window {
+        let ferramenta = if self.chrome.cmd.zoom_window || self.editando() {
             Tool::Cut3d
         } else {
             self.tool
@@ -894,6 +894,18 @@ impl App {
             }
         }
 
+        // comandos de edição (M, CO, MI, O, F, CHA, TR, EX): cliques e pré-visualização
+        if self.editando() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+            if let Some(h) = hover_w {
+                self.edicao_previa(&painter, rect, vw, kind, h);
+            }
+            if resp.clicked_by(PointerButton::Primary)
+                && let Some(p) = press_w
+            {
+                self.edicao_clique(kind, p, vw.zoom);
+            }
+        }
         if let Some((jk, ini)) = self.chrome.multi.janela
             && jk == kind
         {

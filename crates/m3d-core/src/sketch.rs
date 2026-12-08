@@ -294,6 +294,73 @@ impl Shape {
         s
     }
 
+    /// Espelha em torno da reta que passa por `a` e `b`. Retas verticais e
+    /// horizontais mantêm o tipo da forma; as inclinadas viram polígono (menos
+    /// círculos e ranhuras, que só mudam de lugar e de ângulo).
+    pub fn reflected(&self, a: Vec2, b: Vec2) -> Option<Shape> {
+        let d = (b - a).try_normalize()?;
+        if d.x.abs() < 1e-5 {
+            return Some(self.mirrored(true, a.x));
+        }
+        if d.y.abs() < 1e-5 {
+            return Some(self.mirrored(false, a.y));
+        }
+        let f = |p: Vec2| {
+            let v = p - a;
+            a + d * (2.0 * d.dot(v)) - v
+        };
+        let mut s = self.clone();
+        match &mut s.geom {
+            Geometry::Circle { center, .. } => *center = f(*center),
+            Geometry::Slot { center, angle, .. } => {
+                *center = f(*center);
+                *angle = 2.0 * d.to_angle() - *angle;
+            }
+            _ => {
+                let mut pts: Vec<Vec2> = self.outline().iter().map(|p| f(*p)).collect();
+                pts.reverse(); // o espelho inverte o sentido; o contorno deve ser anti-horário
+                let n = pts.len();
+                s.geom = Geometry::Poly {
+                    pts,
+                    corners: vec![Corner::default(); n],
+                };
+            }
+        }
+        Some(s)
+    }
+
+    /// Posição dos vértices clicáveis (cantos do retângulo ou pontos do polígono).
+    pub fn vertices(&self) -> Vec<Vec2> {
+        match &self.geom {
+            Geometry::Rect { min, max, .. } => {
+                vec![*min, Vec2::new(max.x, min.y), *max, Vec2::new(min.x, max.y)]
+            }
+            Geometry::Poly { pts, .. } => pts.clone(),
+            _ => vec![],
+        }
+    }
+
+    /// Arredonda (ou chanfra) o vértice `i`. No retângulo o canto vale para os quatro.
+    pub fn set_corner(&mut self, i: usize, size: f32, chamfer: bool) -> bool {
+        let c = Corner { size, chamfer };
+        match &mut self.geom {
+            Geometry::Rect { corner, .. } => {
+                *corner = c;
+                true
+            }
+            Geometry::Poly { corners, pts } => {
+                corners.resize(pts.len(), Corner::default());
+                if let Some(x) = corners.get_mut(i) {
+                    *x = c;
+                    true
+                } else {
+                    false
+                }
+            }
+            _ => false,
+        }
+    }
+
     /// Gira 90° no plano da vista, em torno do próprio centro.
     pub fn rotate90(&mut self) {
         let around = self.center();

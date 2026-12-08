@@ -344,6 +344,9 @@ impl App {
             if !esc.is_empty() {
                 ui.label(egui::RichText::new(format!("·  {esc}")).weak());
             }
+            if self.editando() {
+                ui.label(egui::RichText::new(self.prompt_edicao()).color(ACCENT));
+            }
             if !self.chrome.cmd.buf.is_empty() {
                 ui.label(
                     egui::RichText::new(format!("Comando: {}▏", self.chrome.cmd.buf))
