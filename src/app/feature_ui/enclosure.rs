@@ -329,15 +329,15 @@ impl App {
         egui::CollapsingHeader::new("Paredes e folgas")
             .default_open(true)
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     dv(ui, &mut self.enc.wall, "Parede ", 0.8, 10.0);
                     dv(ui, &mut self.enc.floor, "Piso ", 0.8, 10.0);
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     dv(ui, &mut self.enc.lid, "Tampa ", 0.8, 10.0);
                     dv(ui, &mut self.enc.corner_r, "Raio canto ", 0.0, 30.0);
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     dv(ui, &mut self.enc.gap, "Folga lateral ", 0.0, 20.0);
                     dv(ui, &mut self.enc.gap_top, "Folga topo ", 0.0, 30.0);
                 });
@@ -360,7 +360,7 @@ impl App {
                 }
             });
         egui::CollapsingHeader::new("Borda da tampa").show(ui, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 dv(ui, &mut self.enc.lip_h, "Altura ", 0.5, 20.0);
                 dv(ui, &mut self.enc.lip_w, "Espessura ", 0.4, 5.0);
             });
@@ -369,7 +369,7 @@ impl App {
         egui::CollapsingHeader::new("Parafusos")
             .default_open(true)
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     for (n, d) in [("M2", 2.0), ("M2.5", 2.5), ("M3", 3.0), ("M4", 4.0)] {
                         if ui
                             .selectable_label((self.enc.screw_d - d).abs() < 1e-3, n)
@@ -392,7 +392,7 @@ impl App {
                     hole_diameter(self.enc.screw_mode, self.enc.screw_d),
                     hole_diameter(ScrewMode::Clearance, self.enc.screw_d)
                 ));
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     dv(ui, &mut self.enc.post_wall, "Parede do poste ", 0.8, 6.0);
                     dv(ui, &mut self.enc.pilot_depth, "Profund. ", 2.0, 40.0);
                 });
@@ -407,7 +407,7 @@ impl App {
                 ui.small("Use a ferramenta Livre (aba Caixa) e clique na vista Superior. Os valores abaixo podem ser editados.");
                 let mut remove = None;
                 for (i, s) in self.enc.lid_screws.iter_mut().enumerate() {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.add(egui::DragValue::new(&mut s[0]).speed(0.1).prefix("X "));
                         ui.add(egui::DragValue::new(&mut s[1]).speed(0.1).prefix("Z "));
                         if ui.small_button("Remover").clicked() {
@@ -431,7 +431,7 @@ impl App {
                     "Dobradiça de pino na parede de trás",
                 );
                 if self.enc.hinge.on {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         dv(ui, &mut self.enc.hinge.pin_d, "Pino Ø ", 2.0, 6.0);
                         dv(ui, &mut self.enc.hinge.gap, "Folga ", 0.2, 1.0);
                     });
@@ -457,7 +457,7 @@ impl App {
                     "Cotovelos triangulares nos 4 cantos internos",
                 );
                 if self.enc.braces.on {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         dv(ui, &mut self.enc.braces.size, "Cateto ", 3.0, 40.0);
                         dv(ui, &mut self.enc.braces.height, "Altura ", 2.0, 60.0);
                     });
@@ -475,11 +475,11 @@ impl App {
                         }
                     });
                 if self.enc.ears.layout != EarLayout::None {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         dv(ui, &mut self.enc.ears.len, "Saída ", 4.0, 40.0);
                         dv(ui, &mut self.enc.ears.width, "Largura ", 6.0, 40.0);
                     });
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         dv(ui, &mut self.enc.ears.thick, "Espessura ", 1.5, 10.0);
                         dv(ui, &mut self.enc.ears.hole, "Furo Ø ", 2.0, 10.0);
                     });
@@ -511,7 +511,7 @@ impl App {
                     ui.selectable_value(&mut self.enc.snap, SnapKind::Bump, "Ressalto (pressão)");
                     ui.selectable_value(&mut self.enc.snap, SnapKind::Hook, "Gancho flexível");
                 });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.add(egui::DragValue::new(&mut self.enc.snap_per_side).range(1..=4).prefix("Por lado "));
                 dv(ui, &mut self.enc.snap_w, "Largura ", 2.0, 40.0);
             });
@@ -536,7 +536,7 @@ impl App {
                 | Feature::FitPin
                 | Feature::FitSocket
         ) {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 dv(ui, &mut self.feat_post_h, "Altura ", 1.0, 100.0);
                 dv(ui, &mut self.feat_base_y, "Base Y ", -50.0, 500.0);
             });

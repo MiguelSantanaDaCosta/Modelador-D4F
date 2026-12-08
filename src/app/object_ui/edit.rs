@@ -122,7 +122,7 @@ impl App {
         let (mut swap, mut remove) = (None, None);
         let n = self.obj.list[i].ops.len();
         for (k, op) in self.obj.list[i].ops.iter_mut().enumerate() {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(format!("{}. {}", k + 1, op.name()));
                 if ui
                     .small_button("Cima")
@@ -149,7 +149,7 @@ impl App {
                 }
             });
             if let ObjOp::Hole { depth, shift, .. } = op {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     changed |= ui
                         .add(
                             egui::DragValue::new(depth)
@@ -193,7 +193,7 @@ impl App {
         let (lo, hi) = self.obj.list[i]
             .bounds()
             .unwrap_or((Vec3::ZERO, Vec3::ZERO));
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for (a, nome) in ["X", "Y", "Z"].iter().enumerate() {
                 ui.selectable_value(&mut self.obj.plane_axis, a, *nome);
             }

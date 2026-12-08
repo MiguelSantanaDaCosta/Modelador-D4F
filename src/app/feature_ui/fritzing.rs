@@ -349,7 +349,7 @@ impl App {
     }
 
     pub(crate) fn tab_fritzing(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.heading("Componentes");
             if self.fz.rx.is_some() {
                 ui.spinner();
@@ -398,7 +398,7 @@ impl App {
             });
 
         ui.separator();
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(egui::RichText::new("Buscar peça").strong());
             if self.fz.rx.is_some() {
                 ui.small("indexando a biblioteca…");
@@ -406,7 +406,7 @@ impl App {
                 ui.small(format!("{} peças disponíveis", self.fz.index.parts.len()));
             }
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let width = (ui.available_width() - 62.0).max(120.0);
             let edit = ui.add_sized(
                 [width, 24.0],
@@ -461,7 +461,7 @@ impl App {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         for (i, title, detail) in &rows {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 if ui
                                     .small_button("+")
                                     .on_hover_text("Adicionar ao projeto")
@@ -529,7 +529,7 @@ impl App {
                     // Cada prévia tem 3 px de margem interna em cada lado.
                     let width = ((ui.available_width() - gap - 12.0) / 2.0).max(80.0);
                     let preview_h = width / FZ_PREVIEW_ASPECT;
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = gap;
                         ui.vertical(|ui| {
                             ui.small("Aparência")
@@ -568,7 +568,7 @@ impl App {
                     }
                     let guess = fritzing::guess_height(&p.title, &p.family, &p.package);
                     ui.add_space(4.0);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("Altura:");
                         ui.add(
                             egui::DragValue::new(&mut self.fz.height)
@@ -580,7 +580,7 @@ impl App {
                             ui.small("(estimada — confira no físico)");
                         }
                     });
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         let button =
                             egui::Button::new(egui::RichText::new("Adicionar ao projeto").strong())
                                 .fill(Color32::from_rgb(46, 104, 74));
@@ -628,14 +628,14 @@ impl App {
         });
 
         egui::CollapsingHeader::new("Biblioteca e conexões").show(ui, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("Pasta:");
                 ui.add(
                     egui::TextEdit::singleline(&mut self.fz.dir)
                         .desired_width(f32::INFINITY),
                 );
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if ui
                     .add_enabled(self.dialog.is_none(), egui::Button::new("Escolher pasta…"))
                     .on_hover_text("Abre o gerenciador de arquivos e indexa a pasta escolhida")

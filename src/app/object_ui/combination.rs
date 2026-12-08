@@ -56,7 +56,7 @@ impl App {
             return;
         }
         ui.small("Posição da caixa no mundo (mm)");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let o = &mut self.obj.box_offset;
             ui.add(egui::DragValue::new(&mut o.x).speed(0.5).prefix("X "));
             ui.add(egui::DragValue::new(&mut o.y).speed(0.5).prefix("Y "));
@@ -69,7 +69,7 @@ impl App {
             .on_hover_text("Com isto ligado, arrastar a caixa pelo 3D a leva sobre os objetos");
         for k in 0..self.obj.list.len() {
             let id = self.obj.list[k].id;
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(&self.obj.list[k].name);
                 let mut mode = self.obj.list[k].box_mode;
                 egui::ComboBox::from_id_salt(("modo_caixa", id))

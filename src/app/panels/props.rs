@@ -28,7 +28,7 @@ impl App {
         if current.auto && !allowed {
             ui.add_space(2.0);
             ui.label("Esta peça é gerada pela caixa. Mude as medidas na aba Caixa; editar aqui é substituído quando a caixa for gerada de novo.");
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if ui.button("Editar mesmo assim").clicked() {
                     self.edit_auto = Some((k, i));
                 }
@@ -39,7 +39,7 @@ impl App {
             return;
         }
         if current.auto {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.colored_label(
                     Color32::from_rgb(230, 190, 80),
                     "Peça gerada: edição será substituída.",
@@ -70,7 +70,7 @@ impl App {
         let mut delete = false;
 
         if !grouped {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 for op in [Op::Add, Op::Join, Op::Cut] {
                     if ui.selectable_value(&mut s.op, op, op.label()).changed() {
                         changed = true;
@@ -85,7 +85,7 @@ impl App {
 
             // Oca: só a parede, com a espessura medida para dentro do contorno
             if s.op == Op::Add {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let mut oca = s.wall > 0.0;
                     if ui
                         .checkbox(&mut oca, "Oca (só a parede)")
@@ -137,7 +137,7 @@ impl App {
                 Op::Add => {}
             }
             if let Some((a, b)) = &mut s.span {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     changed |= ui
                         .add(
                             egui::DragValue::new(a)
@@ -156,7 +156,7 @@ impl App {
                 Geometry::Rect { min, max, corner } => {
                     let (mut w, mut h) = (max.x - min.x, max.y - min.y);
                     let old_min = *min;
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         changed |= ui
                             .add(egui::DragValue::new(&mut min.x).speed(0.1).prefix("X "))
                             .changed();
@@ -166,7 +166,7 @@ impl App {
                     });
                     *max += *min - old_min;
                     let (w0, h0) = (w, h);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.add(egui::DragValue::new(&mut w).speed(0.1).prefix("Larg "));
                         ui.add(egui::DragValue::new(&mut h).speed(0.1).prefix("Alt "));
                     });
@@ -175,7 +175,7 @@ impl App {
                         max.y = min.y + h;
                         changed = true;
                     }
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         changed |= ui
                             .selectable_value(&mut corner.chamfer, false, "Raio")
                             .changed();
@@ -193,7 +193,7 @@ impl App {
                     });
                 }
                 Geometry::Circle { center, radius } => {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         changed |= ui
                             .add(egui::DragValue::new(&mut center.x).speed(0.1).prefix("X "))
                             .changed();
@@ -221,7 +221,7 @@ impl App {
                     width,
                     angle,
                 } => {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         changed |= ui
                             .add(egui::DragValue::new(&mut center.x).speed(0.1).prefix("X "))
                             .changed();
@@ -230,7 +230,7 @@ impl App {
                             .changed();
                     });
                     let (mut l, mut w) = (*length, *width);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         changed |= ui
                             .add(
                                 egui::DragValue::new(&mut l)
@@ -272,7 +272,7 @@ impl App {
                     corners.resize(pts.len(), Corner::default());
                     ui.small("Vértices: X, Y, raio/chanfro (C = chanfro)");
                     for (p, c) in pts.iter_mut().zip(corners.iter_mut()) {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             changed |= ui.add(egui::DragValue::new(&mut p.x).speed(0.1)).changed();
                             changed |= ui.add(egui::DragValue::new(&mut p.y).speed(0.1)).changed();
                             changed |= ui
@@ -291,7 +291,7 @@ impl App {
 
         // Ações principais e, recolhidas, copiar em matriz e espelhar
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if !grouped {
                 rotate |= ui.button("Girar 90° (R+Enter)").clicked();
             }
@@ -302,7 +302,7 @@ impl App {
             .default_open(false)
             .show(ui, |ui| {
                 ui.label("Copiar (matriz)");
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.add(
                         egui::DragValue::new(&mut self.copy.dx)
                             .speed(0.1)
@@ -321,7 +321,7 @@ impl App {
                 });
                 copy |= ui.button("Copiar").clicked();
                 ui.label("Espelhar (cria cópia)");
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.selectable_value(&mut self.copy.mirror_vertical, true, "eixo X =");
                     ui.selectable_value(&mut self.copy.mirror_vertical, false, "eixo Y =");
                     ui.add(

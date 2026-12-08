@@ -133,8 +133,13 @@ impl App {
                         .min_size(egui::vec2(84.0, 24.0)),
                 );
                 if r.clicked() {
-                    self.select_ribbon_tab(t);
-                    open = true;
+                    if on && open {
+                        // clicar de novo na aba ativa recolhe a barra
+                        open = false;
+                    } else {
+                        self.select_ribbon_tab(t);
+                        open = true;
+                    }
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

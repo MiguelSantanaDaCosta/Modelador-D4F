@@ -172,12 +172,26 @@ impl App {
         self.sync_ribbon();
         egui::Panel::top("ribbon").show(ui, |ui| self.ribbon_bar(ui));
         egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
-        egui::Panel::left("painel")
+        egui::Panel::left("painel_lateral")
             .default_size(panel_default)
             .min_size(200.0)
             .max_size(panel_max)
             .resizable(true)
-            .show(ui, |ui| self.side_panel(ui));
+            .show(ui, |ui| {
+                // O conteúdo não pode empurrar o painel: ele tem a largura que o
+                // usuário escolheu. Um filho solto não entra no tamanho mínimo do painel.
+                let area = ui.available_rect_before_wrap();
+                let mut filho = ui.new_child(egui::UiBuilder::new().max_rect(area));
+                filho.set_clip_rect(area.intersect(ui.clip_rect()));
+                // o que não couber na largura rola na horizontal (em vez de cortar)
+                let saida = egui::ScrollArea::horizontal()
+                    .id_salt("painel_horizontal")
+                    .auto_shrink([false, false])
+                    .show(&mut filho, |ui| self.side_panel(ui));
+                self.chrome.side_content_w = saida.content_size.x;
+                self.chrome.side_avail_w = area.width();
+                ui.allocate_rect(area, Sense::hover());
+            });
 
         // O painel de formas só serve nas abas de desenho.
         if self.chrome.show_shapes && matches!(self.ribbon, RibbonTab::Sketch | RibbonTab::Features)

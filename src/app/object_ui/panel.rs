@@ -16,7 +16,7 @@ impl App {
             .show(ui, |ui| {
                 let mut pick = None;
                 for o in self.obj.list.iter_mut() {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.checkbox(&mut o.visible, "")
                             .on_hover_text("Mostrar ou ocultar");
                         if ui
@@ -54,7 +54,7 @@ impl App {
                     let ctx = ui.ctx().clone();
                     self.browse(&ctx, DialogTarget::Model3D);
                 }
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.text_edit_singleline(&mut self.obj.path);
                     if ui
                         .button("Importar")
@@ -65,7 +65,7 @@ impl App {
                         self.import_model(&p);
                     }
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.add(
                         egui::DragValue::new(&mut self.obj.fc_tol)
                             .speed(0.005)
@@ -85,7 +85,7 @@ impl App {
             ui.weak("Nenhum objeto importado ainda.");
             return;
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(format!(
                 "{} de {} selecionado(s)",
                 self.obj.selected.len(),
@@ -175,21 +175,21 @@ impl App {
             ui.add(egui::DragValue::new(v).speed(speed).prefix(p));
         };
         ui.label("Posição (mm)");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let o = &mut self.obj.list[i];
             dv(ui, &mut o.pos.x, "X ", 0.2);
             dv(ui, &mut o.pos.y, "Y ", 0.2);
             dv(ui, &mut o.pos.z, "Z ", 0.2);
         });
         ui.label("Rotação (graus)");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let o = &mut self.obj.list[i];
             dv(ui, &mut o.rot.x, "X ", 1.0);
             dv(ui, &mut o.rot.y, "Y ", 1.0);
             dv(ui, &mut o.rot.z, "Z ", 1.0);
         });
         ui.label("Escala");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let o = &mut self.obj.list[i];
             let mut u = o.scale.x;
             if ui
@@ -205,7 +205,7 @@ impl App {
                 o.scale = Vec3::splat(u);
             }
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let o = &mut self.obj.list[i];
             dv(ui, &mut o.scale.x, "X ", 0.01);
             dv(ui, &mut o.scale.y, "Y ", 0.01);
@@ -223,7 +223,7 @@ impl App {
             ));
         }
         ui.label("Mover o conjunto (mm)");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::DragValue::new(&mut self.obj.move_by.x)
                     .speed(0.5)
@@ -246,7 +246,7 @@ impl App {
             self.move_objects(d);
         }
         ui.label("Escalar o conjunto");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::DragValue::new(&mut self.obj.scale_pct)
                     .range(1.0..=1000.0)

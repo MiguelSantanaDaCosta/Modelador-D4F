@@ -4294,3 +4294,76 @@ fn camadas_travam_ocultam_e_recebem_formas_novas() {
     assert!(!b.sk.layers[1].visible);
     assert_eq!(b.sk.active_layer, id);
 }
+
+/// O conteúdo de nenhuma aba pode empurrar o painel lateral: ele mantém a
+/// largura padrão (menor que antes) e o que não couber rola na horizontal.
+/// Também confere com um projeto real (componentes, caixa, forma selecionada).
+#[test]
+fn painel_lateral_nao_cresce_com_o_conteudo() {
+    let abas = [
+        Tab::Draw,
+        Tab::Molds,
+        Tab::Fritz,
+        Tab::Enc,
+        Tab::Print,
+        Tab::Finish,
+        Tab::Objects,
+    ];
+    let mut a = app();
+    if let Some((mut index, files)) = examples()
+        && let Some(file) = files.first()
+    {
+        a.fz.index = std::mem::take(&mut index);
+        a.fz.proj = file.to_string_lossy().into();
+        a.fz.replace = true;
+        a.import_fz_project();
+        a.sel_mold = Some(0);
+        a.mark_on_box();
+    }
+    a.add_shape(
+        ViewKind::Top,
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::new(20.0, 10.0),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        ),
+    );
+    for tab in abas {
+        let ctx = egui::Context::default();
+        a.tab = tab;
+        for _ in 0..4 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let painel = a.layout_area.min.x;
+        assert!(painel < 300.0, "{tab:?}: painel com {painel} px");
+    }
+}
+
+/// Clicar na aba ativa da barra de comandos recolhe; clicar de novo abre.
+#[test]
+fn clicar_na_aba_ativa_recolhe_a_barra() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let aba = Pos2::new(80.0, 16.0); // aba Esboço (ativa)
+    let clique = |a: &mut App, ctx: &egui::Context| {
+        frame(ctx, a, vec![egui::Event::PointerMoved(aba)]);
+        frame(ctx, a, vec![press(aba, true)]);
+        frame(ctx, a, vec![press(aba, false)]);
+        frame(ctx, a, vec![]);
+    };
+    let altura = |a: &App| a.layout_area.min.y;
+    let fechada = altura(&a);
+    clique(&mut a, &ctx); // abre
+    let aberta = altura(&a);
+    assert!(aberta > fechada + 20.0, "abriu: {fechada} -> {aberta}");
+    clique(&mut a, &ctx); // mesma aba de novo: recolhe
+    assert!(
+        (altura(&a) - fechada).abs() < 1.0,
+        "recolheu: {}",
+        altura(&a)
+    );
+}

@@ -118,7 +118,7 @@ impl App {
     /// Mostra o resultado da verificação com os avisos e a orientação.
     fn print_check_controls(&mut self, ui: &mut egui::Ui) {
         ui.label(egui::RichText::new("Verificação de impressão").strong());
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui
                 .button("Verificar tudo")
                 .on_hover_text("Balanços, detalhes pequenos, folgas, interferência e espessura")
@@ -329,7 +329,7 @@ impl App {
     /// Análise de espessura mínima de parede.
     fn thickness_controls(&mut self, ui: &mut egui::Ui) {
         ui.label("Espessura de parede");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::DragValue::new(&mut self.print.thick_limit)
                     .speed(0.05)
@@ -460,7 +460,7 @@ impl App {
                 .suffix(" mm"),
         );
         if self.profile.printer == Printer::Custom {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 for (k, n) in ["X ", "Y ", "Z "].iter().enumerate() {
                     ui.add(egui::DragValue::new(&mut self.profile.volume[k]).prefix(*n));
                 }
@@ -515,11 +515,11 @@ impl App {
 
         ui.separator();
         ui.label("Exportar (mm, Z para cima)");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label("Nome:");
             ui.text_edit_singleline(&mut self.file);
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui.button("Exportar STL").clicked() {
                 self.export(false);
             }

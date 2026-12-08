@@ -23,7 +23,7 @@ impl App {
         let drag =
             ui.add(egui::Label::new("↗ Arraste o componente para uma vista").sense(Sense::drag()));
         drag.dnd_set_drag_payload(DragPayload::Library(self.lib_idx));
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui.button("Adicionar ao projeto").clicked()
                 && let Some(c) = self.library.get(self.lib_idx).cloned()
             {
@@ -41,7 +41,7 @@ impl App {
             }
         });
         ui.label("Importar STL como molde");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui
                 .add_enabled(
                     self.dialog.is_none(),
@@ -84,13 +84,13 @@ impl App {
             let wall = self.cut_depth;
             let m = &mut self.molds[mi];
             ui.text_edit_singleline(&mut m.comp.name);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.add(egui::DragValue::new(&mut m.pos.x).speed(0.2).prefix("X "));
                 ui.add(egui::DragValue::new(&mut m.pos.y).speed(0.2).prefix("Y "));
                 ui.add(egui::DragValue::new(&mut m.pos.z).speed(0.2).prefix("Z "));
             });
             ui.small("Posição = canto mínimo do corpo (Y = altura, Z = profundidade)");
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if ui.button("Girar 90°").clicked() {
                     m.rot = (m.rot + 1) % 4;
                 }
@@ -112,7 +112,7 @@ impl App {
                 }
                 ui.checkbox(&mut m.comp.height_guessed, "Altura ainda não conferida");
                 ui.checkbox(&mut m.comp.port, "Criar abertura na parede mais próxima");
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.add(
                         egui::DragValue::new(&mut m.comp.size.x)
                             .speed(0.1)
@@ -144,7 +144,7 @@ impl App {
                 if total == 0 {
                     continue;
                 }
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let mut all = on == total;
                     if ui
                         .checkbox(&mut all, format!("{} ({on}/{total})", g.label()))
@@ -182,7 +182,7 @@ impl App {
                     };
                     let cname = m.comp.connectors[ci].name.clone();
                     let current = m.comp.connectors[ci].kind;
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.checkbox(&mut m.comp.connectors[ci].mark, "")
                             .on_hover_text("Marcar este item na caixa");
                         ui.label(&cname);

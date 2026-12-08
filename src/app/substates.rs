@@ -77,6 +77,10 @@ pub(crate) struct Chrome {
     pub(crate) sidebar_edit: bool,
     pub(crate) panel_edit_active: bool,
     pub(crate) cmd: super::command::CommandLine,
+    /// Largura que o conteúdo do painel lateral pediu no último quadro.
+    pub(crate) side_content_w: f32,
+    /// Largura disponível para esse conteúdo (painel menos as margens).
+    pub(crate) side_avail_w: f32,
 }
 
 impl Default for Chrome {
@@ -93,6 +97,8 @@ impl Default for Chrome {
             sidebar_edit: false,
             panel_edit_active: false,
             cmd: Default::default(),
+            side_content_w: 0.0,
+            side_avail_w: 0.0,
         }
     }
 }

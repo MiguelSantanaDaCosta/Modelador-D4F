@@ -45,7 +45,7 @@ impl App {
             }
             FinishKind::Slots | FinishKind::Dots => {
                 let dots = f.kind == FinishKind::Dots;
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.add(
                         egui::DragValue::new(&mut f.cols)
                             .range(1..=40)
@@ -57,7 +57,7 @@ impl App {
                             .prefix("Linhas "),
                     );
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.add(
                         egui::DragValue::new(&mut f.size_a)
                             .speed(0.1)
@@ -75,7 +75,7 @@ impl App {
                         );
                     }
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.add(
                         egui::DragValue::new(&mut f.pitch_x)
                             .speed(0.1)
@@ -96,7 +96,7 @@ impl App {
                 }
             }
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut f.emboss, false, "Gravado (corta)");
             ui.selectable_value(&mut f.emboss, true, "Relevo (une)");
         });
