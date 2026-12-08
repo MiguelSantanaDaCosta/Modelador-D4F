@@ -106,8 +106,24 @@ impl App {
 
     /// Barra superior: abas, acesso rápido e comandos da aba ativa.
     pub(crate) fn ribbon_bar(&mut self, ui: &mut Ui) {
+        let open_id = egui::Id::unique("ribbon_open");
+        let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
+            if ui
+                .add(
+                    egui::Button::new(if open { "▾" } else { "▸" })
+                        .min_size(egui::vec2(24.0, 24.0)),
+                )
+                .on_hover_text(if open {
+                    "Recolher a barra de comandos (mais espaço para a malha)"
+                } else {
+                    "Mostrar a barra de comandos"
+                })
+                .clicked()
+            {
+                open = !open;
+            }
             for t in RibbonTab::ALL {
                 let on = self.ribbon == t;
                 let text = egui::RichText::new(t.label()).strong().size(13.0);
@@ -118,6 +134,7 @@ impl App {
                 );
                 if r.clicked() {
                     self.select_ribbon_tab(t);
+                    open = true;
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -149,6 +166,10 @@ impl App {
                 }
             });
         });
+        ui.data_mut(|d| d.insert_temp(open_id, open));
+        if !open {
+            return;
+        }
         ui.separator();
         // Em janelas estreitas a faixa de comandos rola em vez de cortar.
         egui::ScrollArea::horizontal()
