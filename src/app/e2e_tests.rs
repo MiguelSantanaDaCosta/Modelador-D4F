@@ -3913,3 +3913,22 @@ fn medir_renderizador_cpu_por_triangulos() {
         }
     }
 }
+
+#[test]
+fn tarefa_lenta_estoura_o_prazo_e_o_usuario_ve_o_motivo() {
+    let mut a = app();
+    a.tasks.sincronas = false;
+    let job = crate::jobs::Job::spawn_com_prazo(
+        "lenta",
+        Some(std::time::Duration::from_millis(20)),
+        || {
+            while !crate::jobs::cancelada() {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            crate::jobs::traduzir_prazo::<u8>(Err(crate::jobs::CANCELADO.into())).map(|_| ())
+        },
+    );
+    let e = job.wait().unwrap_err();
+    assert!(e.contains("demorou demais"), "{e}");
+    let _ = &mut a;
+}

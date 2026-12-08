@@ -67,6 +67,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y cmake libgtk-3-dev libxkbcommon-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
       - run: scripts/seguranca.sh
+      - name: Fuzz do Manifold sob AddressSanitizer
+        run: |
+          rustup toolchain install nightly --profile minimal
+          ITER=5000 scripts/asan-manifold.sh
 
   manifold-prebuilt:
     name: Bibliotecas do Manifold (${{ matrix.os }})

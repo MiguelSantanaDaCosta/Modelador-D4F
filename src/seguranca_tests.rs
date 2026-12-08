@@ -333,3 +333,50 @@ fn svg_nao_carrega_imagem_de_caminho_local() {
     let _ = std::fs::remove_file(png);
     assert_eq!(centro, [255, 255, 255], "a imagem local foi carregada");
 }
+
+/// Cadeia de suprimentos: o Manifold que o build baixou (por tag) precisa ser
+/// exatamente o commit fixado em `manifold.pin`. Se a tag upstream for movida,
+/// este teste falha. Fica de fora (com aviso) quando o build usou bibliotecas
+/// pré-compiladas, que `scripts/build-prebuilt.sh` já confere por checksum.
+#[test]
+fn manifold_baixado_e_o_commit_fixado() {
+    let pin =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/manifold.pin")).unwrap();
+    let pin = pin.split_whitespace().next().unwrap().to_string();
+    assert_eq!(
+        pin.len(),
+        40,
+        "manifold.pin deve começar com o SHA completo"
+    );
+    // sobe pelos ancestrais do executável até achar `build/manifold-csg-sys/*/out/manifold-src`
+    let exe = std::env::current_exe().unwrap();
+    let mut achados = vec![];
+    for anc in exe.ancestors() {
+        let raiz = anc.join("build/manifold-csg-sys");
+        if let Ok(rd) = std::fs::read_dir(&raiz) {
+            for e in rd.flatten() {
+                let src = e.path().join("out/manifold-src");
+                if src.is_dir() {
+                    achados.push(src);
+                }
+            }
+            break;
+        }
+    }
+    if achados.is_empty() {
+        eprintln!("manifold-src não encontrado (build pré-compilado?): verificação pulada");
+        return;
+    }
+    for src in achados {
+        let out = std::process::Command::new("git")
+            .args(["-C", &src.to_string_lossy(), "rev-parse", "HEAD"])
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .expect("git é necessário para conferir o pin do Manifold");
+        let sha = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        assert_eq!(
+            sha, pin,
+            "o Manifold baixado ({sha}) difere do fixado em manifold.pin; a tag upstream mudou?"
+        );
+    }
+}

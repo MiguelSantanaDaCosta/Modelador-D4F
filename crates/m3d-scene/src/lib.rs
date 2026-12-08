@@ -2,7 +2,7 @@
 //! Reexporta os módulos do `m3d-core` na raiz para que `crate::sketch` etc.
 //! continuem valendo dentro dos arquivos.
 
-pub use m3d_core::{handles, jobs, safeio, sketch, solid, thickness};
+pub use m3d_core::{handles, jobs, meshguard, safeio, sketch, solid, thickness};
 
 pub mod circuit;
 pub mod combine;

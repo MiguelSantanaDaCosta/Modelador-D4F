@@ -3,7 +3,7 @@
 //! Reexporta os módulos das camadas de baixo na raiz para que `crate::mold`,
 //! `crate::sketch` etc. continuem valendo dentro dos arquivos.
 
-pub use m3d_core::{handles, jobs, safeio, sketch, solid, thickness};
+pub use m3d_core::{handles, jobs, meshguard, safeio, sketch, solid, thickness};
 pub use m3d_scene::{
     circuit, combine, cuts, fcstd, finish, guides, mold, objects, objedit, picking, ports,
     primitives,

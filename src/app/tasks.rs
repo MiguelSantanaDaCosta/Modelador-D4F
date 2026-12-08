@@ -56,10 +56,11 @@ impl App {
         concluir: impl FnOnce(&mut App, Result<R, String>) + Send + 'static,
     ) {
         let rotulo = rotulo.into();
-        let job = Job::spawn(rotulo.clone(), move || {
-            let r = trabalho();
-            Ok(Box::new(move |app: &mut App| concluir(app, r)) as Aplicar)
-        });
+        let job =
+            Job::spawn_com_prazo(rotulo.clone(), Some(crate::jobs::PRAZO_PADRAO), move || {
+                let r = crate::jobs::traduzir_prazo(trabalho());
+                Ok(Box::new(move |app: &mut App| concluir(app, r)) as Aplicar)
+            });
         self.tasks.em_andamento.push(Tarefa { job });
         if self.tasks.sincronas {
             self.esperar_tarefas();

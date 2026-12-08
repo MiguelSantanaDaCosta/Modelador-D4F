@@ -10,7 +10,25 @@ impl App {
             self.import_fcstd(&path);
             return;
         }
-        match objects::load_model(&path) {
+        let caminho = path.clone();
+        let destino = path.clone();
+        let nome = std::path::Path::new(&path)
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("arquivo")
+            .to_string();
+        self.status = format!("Importando {nome}…");
+        self.executar(
+            format!("Importando {nome}"),
+            move || objects::load_model(&caminho),
+            move |app, r| app.concluir_importacao_malha(&destino, r),
+        );
+    }
+
+    /// Cria o objeto 3D a partir da malha lida em segundo plano (STL ou OBJ).
+    fn concluir_importacao_malha(&mut self, path: &str, r: Result<crate::mold::MeshData, String>) {
+        let path = path.to_string();
+        match r {
             Ok(mesh) => {
                 let name = std::path::Path::new(&path)
                     .file_stem()
@@ -49,6 +67,7 @@ impl App {
                     size.x, size.z, size.y
                 );
             }
+            Err(e) if e == crate::jobs::CANCELADO => self.status = "Importação cancelada.".into(),
             Err(e) => self.status = format!("Não foi possível importar: {e}"),
         }
     }

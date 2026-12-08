@@ -67,9 +67,7 @@ pub struct Combined {
 }
 
 pub fn to_manifold(s: &Solid) -> Option<Manifold> {
-    let v: Vec<f32> = s.verts.iter().flat_map(|v| v.to_array()).collect();
-    let i: Vec<u32> = s.tris.iter().flatten().copied().collect();
-    Manifold::from_mesh_f32(&v, 3, &i).ok()
+    crate::meshguard::para_manifold(&s.verts, &s.tris).ok()
 }
 
 /// Área e perímetro da sombra (vista de cima) de um sólido.

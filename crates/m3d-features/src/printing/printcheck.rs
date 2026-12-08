@@ -382,9 +382,7 @@ pub fn small_features(sk: &Sketches, min: f32) -> Vec<SmallFeature> {
 }
 
 fn to_manifold(s: &Solid) -> Option<manifold3d::Manifold> {
-    let v: Vec<f32> = s.verts.iter().flat_map(|v| v.to_array()).collect();
-    let i: Vec<u32> = s.tris.iter().flatten().copied().collect();
-    manifold3d::Manifold::from_mesh_f32(&v, 3, &i).ok()
+    crate::meshguard::para_manifold(&s.verts, &s.tris).ok()
 }
 
 /// Volume (mm³) em que a caixa e a tampa, montadas, ocupam o mesmo lugar.

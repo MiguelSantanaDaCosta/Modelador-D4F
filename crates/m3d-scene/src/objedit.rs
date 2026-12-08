@@ -63,10 +63,8 @@ pub fn frame(normal: Vec3) -> (Vec3, Vec3, Vec3) {
 }
 
 fn to_manifold(m: &MeshData) -> Result<Manifold, String> {
-    let v: Vec<f32> = m.verts.iter().flat_map(|v| v.to_array()).collect();
-    let i: Vec<u32> = m.tris.iter().flatten().copied().collect();
-    Manifold::from_mesh_f32(&v, 3, &i)
-        .map_err(|_| "a malha não é um sólido fechado; não dá para editar".to_string())
+    crate::meshguard::para_manifold(&m.verts, &m.tris)
+        .map_err(|e| format!("a malha não é um sólido fechado; não dá para editar ({e})"))
 }
 
 fn hole_tool(
