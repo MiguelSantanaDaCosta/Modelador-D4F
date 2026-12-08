@@ -54,7 +54,7 @@ impl App {
                         }
                         let texto = format!("{nome} ({formas})");
                         let rot = if id == ativa {
-                            egui::RichText::new(format!("▶ {texto}")).strong().color(ACCENT_LAYER)
+                            egui::RichText::new(format!("▸ {texto}")).strong().color(ACCENT_LAYER)
                         } else {
                             egui::RichText::new(texto)
                         };
