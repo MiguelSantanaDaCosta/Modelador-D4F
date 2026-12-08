@@ -5,7 +5,7 @@ use crate::mold::MeshData;
 use crate::solid::Solid;
 use glam::{EulerRot, Mat4, Quat, Vec3};
 use serde::{Deserialize, Serialize};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// Vértices a menos de 0,0001 mm contam como o mesmo ponto.
 const WELD_STEP: f32 = 1e-4;
@@ -19,10 +19,10 @@ pub struct Object3D {
     pub source: String,
     /// Malha editada (original + operações); é a que aparece e exporta.
     #[serde(skip)]
-    pub mesh: Option<Rc<MeshData>>,
+    pub mesh: Option<Arc<MeshData>>,
     /// Malha como veio do arquivo.
     #[serde(skip)]
-    pub original: Option<Rc<MeshData>>,
+    pub original: Option<Arc<MeshData>>,
     /// Edições não destrutivas, em ordem.
     #[serde(default)]
     pub ops: Vec<crate::objedit::ObjOp>,
@@ -49,8 +49,8 @@ impl Object3D {
             id,
             name: name.into(),
             source: source.into(),
-            original: Some(Rc::new(mesh.clone())),
-            mesh: Some(Rc::new(mesh)),
+            original: Some(Arc::new(mesh.clone())),
+            mesh: Some(Arc::new(mesh)),
             ops: vec![],
             pos: Vec3::ZERO,
             rot: Vec3::ZERO,
@@ -67,7 +67,7 @@ impl Object3D {
     pub fn rebuild(&mut self) -> Result<(), String> {
         let base = self.original.as_ref().ok_or("objeto sem malha")?;
         let m = crate::objedit::apply(base, &self.ops)?;
-        self.mesh = Some(Rc::new(m));
+        self.mesh = Some(Arc::new(m));
         Ok(())
     }
 

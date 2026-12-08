@@ -17,6 +17,7 @@ mod projections;
 mod ribbon;
 mod shapes;
 mod state;
+mod tasks;
 mod tree;
 mod views;
 
@@ -91,7 +92,7 @@ impl App {
     pub(crate) fn draw_ui(&mut self, ui: &mut egui::Ui) {
         self.setup_style(ui.ctx());
         self.poll_dialog();
-        self.poll_importacao(ui.ctx());
+        self.poll_tarefas(ui.ctx());
         let (agora, mouse_ocupado) = ui.input(|i| (i.time, i.pointer.any_down()));
         self.tick_autosave(agora, mouse_ocupado);
         self.janela_de_recuperacao(ui.ctx());

@@ -3683,7 +3683,7 @@ fn importacao_de_fcstd_reais_pelo_app() {
 }
 
 #[test]
-fn importacao_de_fcstd_pode_ser_cancelada_e_nao_trava_a_interface() {
+fn importacao_de_fcstd_roda_em_segundo_plano_e_pode_ser_cancelada() {
     let dir = pasta_temp("fcstd_cancela");
     let arq = fcstd_de_teste(&dir, "peca.FCStd");
     // a leitura percebe o cancelamento e devolve o erro padrão
@@ -3697,42 +3697,98 @@ fn importacao_de_fcstd_pode_ser_cancelada_e_nao_trava_a_interface() {
     job.cancel();
     assert_eq!(job.wait().unwrap_err(), crate::jobs::CANCELADO);
 
-    // no app: o resultado só chega pelo quadro (poll), sem bloquear a chamada
+    // no app: a chamada não bloqueia; o resultado chega pelo quadro (poll)
     let mut a = App::new();
     a.fz_rx = None;
-    let params = crate::fcstd::TessParams::default();
-    let c2 = arq.clone();
-    a.obj.fc_job = Some(crate::app::object_ui::FcJob {
-        job: crate::jobs::Job::spawn("importar", move || crate::fcstd::read_file(&c2, &params)),
-        path: arq,
-        tol: 0.1,
-    });
+    a.tasks.sincronas = false;
+    a.import_model(&arq);
     let ctx = egui::Context::default();
     for _ in 0..500 {
-        a.poll_importacao(&ctx);
-        if a.obj.fc_job.is_none() {
+        a.poll_tarefas(&ctx);
+        if !a.tasks.ocupado() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    assert!(a.obj.fc_job.is_none(), "a importação não terminou");
+    assert!(!a.tasks.ocupado(), "a importação não terminou");
     assert!(!a.obj.list.is_empty(), "{}", a.status);
-    // cancelar descarta o trabalho sem importar nada
+
+    // cancelar logo após pedir não importa nada
     let mut b = App::new();
     b.fz_rx = None;
-    b.obj.fc_job = Some(crate::app::object_ui::FcJob {
-        job: crate::jobs::Job::spawn("lenta", || {
-            while !crate::jobs::cancelada() {
-                std::thread::sleep(std::time::Duration::from_millis(2));
-            }
-            Err(crate::jobs::CANCELADO.into())
-        }),
-        path: "x".into(),
-        tol: 0.1,
-    });
-    b.cancelar_importacao();
-    assert!(b.obj.fc_job.is_none());
+    b.tasks.sincronas = false;
+    b.import_model(&arq);
+    b.cancelar_tarefas();
+    assert!(!b.tasks.ocupado());
+    for _ in 0..50 {
+        b.poll_tarefas(&ctx);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
     assert!(b.obj.list.is_empty());
     assert!(b.status.contains("cancelada"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn verificar_exportar_e_abrir_nao_bloqueiam_e_dao_o_mesmo_resultado() {
+    let dir = pasta_temp("async_pesadas");
+    let monta = || {
+        let mut a = app();
+        a.molds.push(PlacedMold::new(a.library[0].clone()));
+        a.mark_on_box();
+        a.solid = solid::build(&a.sk, BuildOpts::default());
+        a.solid_version += 1;
+        a
+    };
+    let ctx = egui::Context::default();
+    let espera = |a: &mut App| {
+        for _ in 0..1000 {
+            a.poll_tarefas(&ctx);
+            if !a.tasks.ocupado() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("a tarefa não terminou: {}", a.status);
+    };
+    // verificação: igual com a tarefa síncrona (teste) e assíncrona (uso real)
+    let mut s = monta();
+    s.run_print_check();
+    let mut b = monta();
+    b.tasks.sincronas = false;
+    b.run_print_check();
+    assert!(b.tasks.ocupado(), "deveria ter ido para segundo plano");
+    assert!(b.print.report.is_none(), "o resultado só chega no poll");
+    espera(&mut b);
+    assert!(s.print.report.is_some() && b.print.report.is_some());
+    assert_eq!(
+        s.print.report.as_ref().unwrap().warnings(),
+        b.print.report.as_ref().unwrap().warnings()
+    );
+    assert_eq!(s.status, b.status);
+    assert!(b.print.report_is_current(b.check_stamp()));
+
+    // exportação em segundo plano grava o mesmo arquivo
+    let mut c = monta();
+    c.tasks.sincronas = false;
+    c.file = dir.join("peca").to_string_lossy().into();
+    c.export(false);
+    assert!(c.tasks.ocupado());
+    espera(&mut c);
+    assert!(c.status.starts_with("Exportado"), "{}", c.status);
+    assert!(dir.join("peca.stl").metadata().unwrap().len() > 100);
+
+    // abrir projeto em segundo plano restaura os componentes
+    let mut d = monta();
+    d.project_path = dir.join("p.json").to_string_lossy().into();
+    d.save_project();
+    let mut e = app();
+    e.tasks.sincronas = false;
+    e.project_path = d.project_path.clone();
+    e.load_project();
+    assert!(e.tasks.ocupado() && e.molds.is_empty());
+    espera(&mut e);
+    assert_eq!(e.molds.len(), 1, "{}", e.status);
+    assert!(e.status.starts_with("Projeto aberto"), "{}", e.status);
     let _ = std::fs::remove_dir_all(dir);
 }

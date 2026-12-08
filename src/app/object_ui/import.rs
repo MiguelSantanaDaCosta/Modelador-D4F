@@ -62,50 +62,19 @@ impl App {
             tol: tol as f64,
             ..Default::default()
         };
-        if self.obj.fc_job.is_some() {
-            self.status = "Já há uma importação em andamento; aguarde ou cancele.".into();
-            return;
-        }
         let caminho = path.to_string();
-        let job = crate::jobs::Job::spawn(format!("importar {path}"), move || {
-            fcstd::read_file(&caminho, &params)
-        });
-        self.obj.fc_job = Some(super::FcJob {
-            job,
-            path: path.to_string(),
-            tol,
-        });
-        self.status = format!("Importando {path}…");
-        // nos testes e na linha de comando não há quadro para consultar o resultado
-        #[cfg(test)]
-        self.esperar_importacao();
-    }
-
-    /// Consulta a importação em segundo plano; conclui quando ela termina.
-    pub(crate) fn poll_importacao(&mut self, ctx: &egui::Context) {
-        let Some(f) = &self.obj.fc_job else { return };
-        match f.job.poll() {
-            None => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
-            Some(r) => {
-                let f = self.obj.fc_job.take().expect("checado acima");
-                self.concluir_importacao(&f.path, f.tol, r);
-            }
-        }
-    }
-
-    /// Bloqueia até a importação acabar (só testes e `native::run`).
-    pub(crate) fn esperar_importacao(&mut self) {
-        if let Some(f) = self.obj.fc_job.take() {
-            let r = f.job.wait();
-            self.concluir_importacao(&f.path, f.tol, r);
-        }
-    }
-
-    pub(crate) fn cancelar_importacao(&mut self) {
-        if let Some(f) = self.obj.fc_job.take() {
-            f.job.cancel();
-            self.status = "Importação cancelada.".into();
-        }
+        let destino = path.to_string();
+        let nome = std::path::Path::new(path)
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("arquivo")
+            .to_string();
+        self.status = format!("Importando {nome}…");
+        self.executar(
+            format!("Importando {nome}"),
+            move || fcstd::read_file(&caminho, &params),
+            move |app, r| app.concluir_importacao(&destino, tol, r),
+        );
     }
 
     fn concluir_importacao(&mut self, path: &str, tol: f32, r: Result<fcstd::FcRead, String>) {
@@ -273,7 +242,7 @@ impl App {
                 };
                 match carregada {
                     Ok(m) => {
-                        let m = std::rc::Rc::new(m);
+                        let m = std::sync::Arc::new(m);
                         o.original = Some(m.clone());
                         o.mesh = Some(m);
                         if let Err(e) = o.rebuild() {

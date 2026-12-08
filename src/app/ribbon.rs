@@ -580,18 +580,22 @@ impl App {
     /// Barra de status inferior.
     pub(crate) fn status_bar(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            if let Some(f) = &self.obj.fc_job {
+            let ativas = self.tasks.rotulos();
+            if !ativas.is_empty() {
                 ui.spinner();
-                ui.label(format!(
-                    "Importando… {:.0} s",
-                    f.job.elapsed().as_secs_f32()
-                ));
+                let (rotulo, seg) = &ativas[0];
+                let mais = if ativas.len() > 1 {
+                    format!(" (+{})", ativas.len() - 1)
+                } else {
+                    String::new()
+                };
+                ui.label(format!("{rotulo}… {seg:.0} s{mais}"));
                 if ui
                     .button("Cancelar")
-                    .on_hover_text(format!("Interrompe: {}", f.job.label))
+                    .on_hover_text("Interrompe a tarefa em andamento")
                     .clicked()
                 {
-                    self.cancelar_importacao();
+                    self.cancelar_tarefas();
                 }
                 ui.separator();
             }

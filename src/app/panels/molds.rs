@@ -269,7 +269,7 @@ impl App {
                     .unwrap_or("STL".into());
                 let mut c = mold::custom_component(&name, size);
                 c.stl_path = Some(self.stl_path.clone());
-                c.mesh = Some(std::rc::Rc::new(mesh));
+                c.mesh = Some(std::sync::Arc::new(mesh));
                 self.molds.push(PlacedMold::new(c));
                 self.sel_mold = Some(self.molds.len() - 1);
                 self.sel_guide = None;

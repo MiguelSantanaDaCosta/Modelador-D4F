@@ -129,7 +129,7 @@ pub struct Component {
     #[serde(default)]
     pub port_kind: ports::PortKind,
     #[serde(skip)]
-    pub mesh: Option<std::rc::Rc<MeshData>>,
+    pub mesh: Option<std::sync::Arc<MeshData>>,
 }
 
 impl Component {

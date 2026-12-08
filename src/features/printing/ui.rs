@@ -13,50 +13,84 @@ impl App {
     /// orientação escolhida, detalhes pequenos, folgas, interferência entre
     /// caixa e tampa, orientação sugerida e espessura de parede.
     pub(crate) fn run_print_check(&mut self) {
+        if self.solid.is_none() {
+            self.status = "Sem sólido para verificar: desenhe ou gere a caixa primeiro.".into();
+            return;
+        }
+        // a análise roda numa cópia de trabalho, fora da thread da interface
+        let stamp = self.check_stamp();
+        let versao = self.solid_version;
+        let limite = self.print.thick_limit;
+        self.executar_em_copia(
+            "Verificando impressão",
+            move |w| w.calcular_verificacao(stamp, limite),
+            move |app, r| app.concluir_verificacao(versao, r),
+        );
+    }
+
+    /// Calcula o relatório de impressão e a espessura sobre o estado deste `App`.
+    /// Não altera nada: devolve os resultados para quem chamou aplicar.
+    pub(crate) fn calcular_verificacao(
+        &self,
+        stamp: u64,
+        limite_espessura: f32,
+    ) -> Result<(PrintReport, thickness::Report), String> {
         // fora do escopo "só a caixa", analisa o conjunto como será exportado
         let merged = if self.print.scope == ExportScope::Box {
             None
         } else {
-            match self.export_pieces(BuildOpts::default(), false) {
-                Ok(p) => {
-                    let refs: Vec<&solid::Solid> = p.iter().map(|x| &x.solid).collect();
-                    Some(export::merge(&refs))
-                }
-                Err(e) => {
-                    self.status = e;
-                    return;
-                }
+            let p = self.export_pieces(BuildOpts::default(), false)?;
+            let refs: Vec<&solid::Solid> = p.iter().map(|x| &x.solid).collect();
+            Some(export::merge(&refs))
+        };
+        let solid = merged
+            .as_ref()
+            .or(self.solid.as_ref())
+            .ok_or("Sem sólido para verificar: desenhe ou gere a caixa primeiro.")?;
+        // a outra peça serve para medir a interferência da montagem
+        let other = if self.other_sk.views.iter().flatten().next().is_some() {
+            solid::build(&self.other_sk, BuildOpts::default())
+        } else {
+            None
+        };
+        let own = self.solid.as_ref();
+        let (base, lid) = match self.enc_part {
+            crate::enclosure::Part::Base => (own, other.as_ref()),
+            crate::enclosure::Part::Lid => (other.as_ref(), own),
+        };
+        let mut report = check::run(
+            stamp,
+            solid,
+            self.print.face,
+            self.print.flip,
+            base,
+            lid,
+            [&self.sk, &self.other_sk],
+            &self.enc,
+            &self.profile,
+        );
+        report.world = merged.is_some();
+        let espessura = thickness::analyze(
+            self.solid.as_ref().ok_or("Sem sólido para analisar.")?,
+            limite_espessura,
+            3000,
+        );
+        Ok((report, espessura))
+    }
+
+    /// Guarda o resultado da verificação (roda na interface).
+    fn concluir_verificacao(
+        &mut self,
+        versao: u64,
+        r: Result<(PrintReport, thickness::Report), String>,
+    ) {
+        let (mut report, espessura) = match r {
+            Ok(x) => x,
+            Err(e) => {
+                self.status = e;
+                return;
             }
         };
-        let mut report = {
-            let Some(solid) = merged.as_ref().or(self.solid.as_ref()) else {
-                self.status = "Sem sólido para verificar: desenhe ou gere a caixa primeiro.".into();
-                return;
-            };
-            // a outra peça serve para medir a interferência da montagem
-            let other = if self.other_sk.views.iter().flatten().next().is_some() {
-                solid::build(&self.other_sk, BuildOpts::default())
-            } else {
-                None
-            };
-            let own = self.solid.as_ref();
-            let (base, lid) = match self.enc_part {
-                crate::enclosure::Part::Base => (own, other.as_ref()),
-                crate::enclosure::Part::Lid => (other.as_ref(), own),
-            };
-            check::run(
-                self.check_stamp(),
-                solid,
-                self.print.face,
-                self.print.flip,
-                base,
-                lid,
-                [&self.sk, &self.other_sk],
-                &self.enc,
-                &self.profile,
-            )
-        };
-        report.world = merged.is_some();
         if self.print.scope == ExportScope::Combination {
             report.notes = self
                 .keep_overlaps()
@@ -65,14 +99,20 @@ impl App {
                 .collect();
         }
         let n = report.warnings();
-        self.status = if n == 0 {
-            "Verificação de impressão: nada a corrigir.".into()
-        } else {
-            format!("Verificação de impressão: {n} ponto(s) de atenção (veja a aba Imprimir).")
-        };
         self.print.report = Some(report);
         self.print.show_overhangs = true;
-        self.run_thickness();
+        self.status = match espessura.min {
+            Some(m) => format!(
+                "Espessura mínima {m:.2} mm ({} regiões finas).",
+                espessura.thin.len()
+            ),
+            None if n == 0 => "Verificação de impressão: nada a corrigir.".into(),
+            None => {
+                format!("Verificação de impressão: {n} ponto(s) de atenção (veja a aba Imprimir).")
+            }
+        };
+        self.print.thick = Some((versao, espessura));
+        self.print.show_thin = true;
     }
 
     /// Mostra o resultado da verificação com os avisos e a orientação.

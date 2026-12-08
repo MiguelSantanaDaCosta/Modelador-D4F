@@ -89,6 +89,7 @@ pub(crate) struct App {
     pub(crate) sk: Sketches,
     pub(crate) guides: Guides,
     pub(crate) auto: super::persistence::Autosave,
+    pub(crate) tasks: super::tasks::Tarefas,
     pub(crate) undo: Vec<Project>,
     pub(crate) redo: Vec<Project>,
     pub(crate) panel_edit_active: bool,
@@ -201,12 +202,22 @@ pub(crate) const HEAVY_MESH_TRIS: usize = 8000;
 
 impl App {
     pub(crate) fn new() -> Self {
+        Self::construir(true)
+    }
+
+    /// App sem janela, biblioteca do disco, varredura do Fritzing nem autosave:
+    /// serve de "copia de trabalho" para tarefas em segundo plano (ver `tasks`).
+    pub(crate) fn sem_janela() -> Self {
+        Self::construir(false)
+    }
+
+    fn construir(servicos: bool) -> Self {
         let v = View2D {
             pan: Vec2::new(30.0, 10.0),
             zoom: 4.0,
         };
         let fz_dir = fritzing::default_parts_dir();
-        let fz_rx = if !cfg!(test) && fz_dir.join("core").exists() {
+        let fz_rx = if servicos && !cfg!(test) && fz_dir.join("core").exists() {
             let (tx, rx) = mpsc::channel();
             let d = fz_dir.clone();
             std::thread::spawn(move || {
@@ -217,7 +228,9 @@ impl App {
             None
         };
         let mut library = mold::builtin_library();
-        library.extend(mold::load_user_library("moldes"));
+        if servicos {
+            library.extend(mold::load_user_library("moldes"));
+        }
         App {
             sk: Sketches::default(),
             guides: Guides::default(),
@@ -273,8 +286,10 @@ impl App {
             material: render::Material::default(),
             file: "peca".into(),
             project_path: "projeto.modelador.json".into(),
+            tasks: super::tasks::Tarefas::new(),
             auto: super::persistence::Autosave::novo(
-                (!cfg!(test)).then(|| super::persistence::pasta_de_dados().join("autosave.json")),
+                (servicos && !cfg!(test))
+                    .then(|| super::persistence::pasta_de_dados().join("autosave.json")),
             ),
             dialog: None,
             status: "Desenhe em qualquer vista. O 3D se monta sozinho.".into(),

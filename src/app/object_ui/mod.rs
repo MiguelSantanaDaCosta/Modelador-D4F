@@ -9,7 +9,7 @@ mod selection;
 mod state;
 mod transform;
 
-pub(crate) use state::{FcJob, ObjectsState};
+pub(crate) use state::ObjectsState;
 
 use super::interaction::Drag3D;
 use super::*;
