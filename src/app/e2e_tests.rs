@@ -4209,3 +4209,38 @@ fn desenhar_uma_vista_nao_gera_3d_mas_duas_geram() {
     frame(&ctx, &mut a, vec![]);
     assert!(a.solid.is_some(), "Superior + Frontal geram o 3D");
 }
+
+/// Polilinha nasce oca (parede escolhida no painel) e a espessura sobrevive ao salvar.
+#[test]
+fn polilinha_nasce_oca_com_a_parede_do_painel() {
+    let mut a = app();
+    a.wall_default = 3.0;
+    a.poly = Some((
+        ViewKind::Top,
+        vec![
+            Vec2::new(0.0, 0.0),
+            Vec2::new(40.0, 0.0),
+            Vec2::new(20.0, 30.0),
+        ],
+    ));
+    a.finish_poly();
+    let s = a.sk.view(ViewKind::Top)[0].clone();
+    assert_eq!(s.wall, 3.0);
+    let json = serde_json::to_string(&a.project()).unwrap();
+    let mut b = app();
+    b.restore_project(serde_json::from_str(&json).unwrap());
+    assert_eq!(b.sk.view(ViewKind::Top)[0].wall, 3.0);
+    // retângulo continua maciço
+    a.add_shape(
+        ViewKind::Front,
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::new(10.0, 10.0),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        ),
+    );
+    assert_eq!(a.sk.view(ViewKind::Front)[0].wall, 0.0);
+}

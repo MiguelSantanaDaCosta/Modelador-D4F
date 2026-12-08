@@ -135,7 +135,18 @@ pub struct Shape {
     /// árvore. Vazio em formas desenhadas à mão.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub name: String,
+    /// Espessura da parede (mm). 0 = sólido; maior que 0 = oco: só uma parede
+    /// com essa espessura, medida para dentro do contorno (como a polilinha).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub wall: f32,
 }
+
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
+}
+
+/// Espessura de parede padrão das polilinhas novas (mm).
+pub const DEFAULT_WALL: f32 = 2.0;
 
 pub const CIRCLE_SEGMENTS: usize = 64;
 
@@ -154,6 +165,7 @@ impl Shape {
             auto: false,
             pre: false,
             name: String::new(),
+            wall: 0.0,
         }
     }
 

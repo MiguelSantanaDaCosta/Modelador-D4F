@@ -21,6 +21,16 @@ impl App {
             ui.label("Lados");
             ui.add(egui::DragValue::new(&mut self.poly_sides).range(3..=64));
         });
+        ui.horizontal(|ui| {
+            ui.label("Parede da polilinha");
+            ui.add(
+                egui::DragValue::new(&mut self.wall_default)
+                    .speed(0.1)
+                    .range(0.0..=100.0)
+                    .suffix(" mm"),
+            )
+            .on_hover_text("As polilinhas novas nascem ocas: só a parede, com esta espessura. 0 = sólido. Dá para mudar depois, forma por forma, nas propriedades.");
+        });
         ui.small("Base extrudada: volume da peça · Saliência: pino ou reforço · Corte: furo ou recorte (escolha na barra, grupo Extrusão).");
         ui.horizontal(|ui| {
             ui.label("Snap (mm)");

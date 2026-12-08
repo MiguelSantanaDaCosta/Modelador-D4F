@@ -113,6 +113,8 @@ pub(crate) struct App {
     pub(crate) obj_snap: bool,
     pub(crate) slot_width: f32,
     pub(crate) poly_sides: u32,
+    /// Espessura de parede das polilinhas novas (mm).
+    pub(crate) wall_default: f32,
     pub(crate) selected: Option<(ViewKind, usize)>,
     pub(crate) sel_guide: Option<(ViewKind, usize)>,
     pub(crate) draft: Option<(ViewKind, Vec2)>,
@@ -234,6 +236,7 @@ impl App {
             obj_snap: true,
             slot_width: 6.0,
             poly_sides: 6,
+            wall_default: crate::sketch::DEFAULT_WALL,
             selected: None,
             sel_guide: None,
             draft: None,
@@ -434,7 +437,12 @@ impl App {
                 pts.pop();
             }
             let corners = vec![Corner::default(); pts.len()];
-            self.add_shape(k, Shape::new(Geometry::Poly { pts, corners }, self.new_op));
+            let mut shape = Shape::new(Geometry::Poly { pts, corners }, self.new_op);
+            // polilinha é parede: nasce oca, com a espessura escolhida no painel
+            if self.new_op == Op::Add {
+                shape.wall = self.wall_default;
+            }
+            self.add_shape(k, shape);
         }
     }
 

@@ -81,6 +81,31 @@ impl App {
                 }
             });
 
+            // Oca: só a parede, com a espessura medida para dentro do contorno
+            if s.op == Op::Add {
+                ui.horizontal(|ui| {
+                    let mut oca = s.wall > 0.0;
+                    if ui
+                        .checkbox(&mut oca, "Oca (só a parede)")
+                        .on_hover_text("Desmarcado = sólido, maciço por dentro.")
+                        .changed()
+                    {
+                        s.wall = if oca { self.wall_default.max(0.4) } else { 0.0 };
+                        changed = true;
+                    }
+                    if s.wall > 0.0 {
+                        changed |= ui
+                            .add(
+                                egui::DragValue::new(&mut s.wall)
+                                    .speed(0.05)
+                                    .range(0.1..=200.0)
+                                    .suffix(" mm"),
+                            )
+                            .changed();
+                    }
+                });
+            }
+
             // Profundidade (cego / une)
             let axis = k.depth_axis_name();
             match s.op {

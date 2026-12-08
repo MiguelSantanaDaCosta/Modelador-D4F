@@ -44,18 +44,47 @@ pub struct Solid {
     pub edges: Vec<[u32; 2]>,
 }
 
-fn shape_section(s: &Shape, grow: f32) -> CrossSection {
+fn solid_section(s: &Shape) -> CrossSection {
     let pts: Vec<[f64; 2]> = s
         .outline()
         .iter()
         .map(|p| [p.x as f64, p.y as f64])
         .collect();
-    let cs = CrossSection::from_polygons(&[pts]);
+    CrossSection::from_polygons(&[pts])
+}
+
+/// Parte de dentro do contorno de uma forma oca (o vazio que a parede cerca).
+fn hollow_inside(cs: &CrossSection, wall: f32) -> CrossSection {
+    cs.offset(-(wall as f64), JoinType::Miter, 2.0, 24)
+}
+
+fn shape_section(s: &Shape, grow: f32) -> CrossSection {
+    let mut cs = solid_section(s);
+    if s.wall > 0.0 {
+        // oca: só a parede (o contorno menos o interior encolhido)
+        cs = cs.difference(&hollow_inside(&cs, s.wall));
+    }
     if grow > 0.0 {
         cs.offset(grow as f64, JoinType::Round, 2.0, 24)
     } else {
         cs
     }
+}
+
+/// Contornos internos de uma forma oca (para desenhar a espessura nas vistas).
+pub fn wall_inner(s: &Shape) -> Vec<Vec<glam::Vec2>> {
+    if s.wall <= 0.0 {
+        return vec![];
+    }
+    hollow_inside(&solid_section(s), s.wall)
+        .to_polygons()
+        .into_iter()
+        .map(|p| {
+            p.into_iter()
+                .map(|[x, y]| glam::Vec2::new(x as f32, y as f32))
+                .collect()
+        })
+        .collect()
 }
 
 fn union_all(list: impl Iterator<Item = CrossSection>) -> Option<CrossSection> {
@@ -381,6 +410,28 @@ mod tests {
         r.auto = true;
         auto.view_mut(ViewKind::Top).push(r);
         assert!(is_defined(&auto));
+    }
+
+    #[test]
+    fn forma_oca_vira_so_parede() {
+        let mut sk = caixa(); // 40 x 30 (Superior) por 20 de altura (Frontal)
+        let cheio = build(&sk, BuildOpts::default()).unwrap().volume();
+        assert!((cheio - 40.0 * 30.0 * 20.0).abs() < 1.0);
+        sk.view_mut(ViewKind::Top)[0].wall = 2.0;
+        let oco = build(&sk, BuildOpts::default()).unwrap();
+        // anel de 2 mm: (40*30 - 36*26) * 20
+        assert!(
+            (oco.volume() - (1200.0 - 936.0) * 20.0).abs() < 5.0,
+            "{}",
+            oco.volume()
+        );
+        assert_bounds(&oco, [0., 0., 0.], [40., 20., 30.]);
+        // parede grossa demais para o vão: vira maciço
+        sk.view_mut(ViewKind::Top)[0].wall = 50.0;
+        let v = build(&sk, BuildOpts::default()).unwrap().volume();
+        assert!((v - cheio).abs() < 1.0);
+        let interno = wall_inner(&sk.view(ViewKind::Top)[0]);
+        assert!(interno.is_empty() || interno[0].is_empty());
     }
 
     #[test]

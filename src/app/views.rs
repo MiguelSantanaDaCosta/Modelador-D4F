@@ -312,6 +312,22 @@ impl App {
             } else {
                 painter.add(egui::Shape::closed_line(pts, stroke));
             }
+            // forma oca: mostra a espessura da parede com o contorno interno tracejado
+            if s.wall > 0.0 {
+                for inner in crate::solid::wall_inner(s) {
+                    let mut pts: Vec<Pos2> =
+                        inner.iter().map(|p| to_screen(rect, vw, *p)).collect();
+                    if let Some(&first) = pts.first() {
+                        pts.push(first);
+                    }
+                    painter.extend(egui::Shape::dashed_line(
+                        &pts,
+                        Stroke::new(1.0, base.gamma_multiply(0.8)),
+                        4.0,
+                        3.0,
+                    ));
+                }
+            }
             // O rótulo de profundidade só aparece na forma selecionada ou sob o
             // mouse; escrever um por forma virava um borrão (ex.: texto gravado).
             let hovered_shape = !sel && hover_world.is_some_and(|h| s.contains(h));
