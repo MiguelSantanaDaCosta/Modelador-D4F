@@ -203,12 +203,12 @@ impl Node {
             let band = if *side_by_side {
                 Rect::from_center_size(
                     pos2(ra.max.x + GAP / 2.0, r.center().y),
-                    vec2(6.0, r.height()),
+                    vec2(8.0, r.height()),
                 )
             } else {
                 Rect::from_center_size(
                     pos2(r.center().x, ra.max.y + GAP / 2.0),
-                    vec2(r.width(), 6.0),
+                    vec2(r.width(), 8.0),
                 )
             };
             out.push(Divider {
@@ -261,6 +261,54 @@ pub(crate) struct Divider {
     area: Rect,
     pub(crate) band: Rect,
     side_by_side: bool,
+}
+
+impl Divider {
+    /// Posição da linha (x se for vertical, y se for horizontal).
+    fn coord(&self) -> f32 {
+        if self.side_by_side {
+            self.band.center().x
+        } else {
+            self.band.center().y
+        }
+    }
+}
+
+/// Divisórias que formam a mesma linha reta que `ds[i]` (inclui a própria).
+/// Mexer em uma delas leva as outras junto, como numa grade de janelas.
+pub(crate) fn collinear(ds: &[Divider], i: usize) -> Vec<usize> {
+    (0..ds.len())
+        .filter(|&j| {
+            j == i
+                || (ds[j].side_by_side == ds[i].side_by_side
+                    && (ds[j].coord() - ds[i].coord()).abs() < 2.0)
+        })
+        .collect()
+}
+
+/// Cruzamento entre uma divisória horizontal e uma vertical: arrastar move as duas.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Junction {
+    pub(crate) pos: egui::Pos2,
+    pub(crate) h: usize,
+    pub(crate) v: usize,
+}
+
+pub(crate) fn junctions(ds: &[Divider]) -> Vec<Junction> {
+    let mut out: Vec<Junction> = vec![];
+    for (h, dh) in ds.iter().enumerate().filter(|(_, d)| !d.side_by_side) {
+        for (v, dv) in ds.iter().enumerate().filter(|(_, d)| d.side_by_side) {
+            let (hc, vc) = (dh.coord(), dv.coord());
+            let toca_h = vc >= dh.area.min.x - 1.0 && vc <= dh.area.max.x + 1.0;
+            let toca_v =
+                (dv.area.min.y - hc).abs() <= GAP + 1.0 || (dv.area.max.y - hc).abs() <= GAP + 1.0;
+            let pos = pos2(vc, hc);
+            if toca_h && toca_v && !out.iter().any(|j| j.pos.distance(pos) < 3.0) {
+                out.push(Junction { pos, h, v });
+            }
+        }
+    }
+    out
 }
 
 /// Zona de encaixe sob o ponteiro dentro de `r`.
@@ -446,6 +494,13 @@ impl Layout {
         }
     }
 
+    /// Move várias divisórias de uma vez para o ponteiro.
+    pub(crate) fn drag_group(&mut self, ds: &[Divider], idx: &[usize], pointer: egui::Pos2) {
+        for &i in idx {
+            self.drag_divider(&ds[i], pointer);
+        }
+    }
+
     pub(crate) fn reset_divider(&mut self, d: &Divider) {
         if let Some(f) = self.root.frac_at(&d.path) {
             *f = 0.5;
@@ -593,24 +648,68 @@ impl App {
         }
     }
 
-    /// Divisórias arrastáveis entre as vistas.
+    /// Divisórias arrastáveis entre as vistas, no estilo de janelas em
+    /// mosaico: uma divisória leva junto as que estão na mesma linha, o
+    /// quadradinho do cruzamento move as duas direções de uma vez, e Alt
+    /// move só a divisória sob o mouse. Duplo clique volta ao meio.
     pub(crate) fn layout_dividers(&mut self, ui: &mut egui::Ui, full: Rect) {
-        for (i, d) in self.layout.dividers(full).into_iter().enumerate() {
+        let ds = self.layout.dividers(full);
+        let alt = ui.input(|i| i.modifiers.alt);
+        let accent = Color32::from_rgb(80, 160, 255);
+        let mut realce: Vec<Rect> = vec![];
+        for (i, d) in ds.iter().enumerate() {
             let r = ui
                 .interact(d.band, ui.scope_id().with(("div", i)), Sense::drag())
                 .on_hover_cursor(if d.side_by_side {
                     egui::CursorIcon::ResizeHorizontal
                 } else {
                     egui::CursorIcon::ResizeVertical
-                });
+                })
+                .on_hover_text("Arraste: move esta linha e as alinhadas com ela. Alt: só esta. Duplo clique: centraliza.");
+            let grupo = if alt { vec![i] } else { collinear(&ds, i) };
             if r.dragged()
                 && let Some(p) = ui.input(|i| i.pointer.interact_pos())
             {
-                self.layout.drag_divider(&d, p);
+                self.layout.drag_group(&ds, &grupo, p);
             }
             if r.double_clicked() {
-                self.layout.reset_divider(&d);
+                for &k in &grupo {
+                    self.layout.reset_divider(&ds[k]);
+                }
             }
+            if r.hovered() || r.dragged() {
+                realce.extend(grupo.iter().map(|&k| ds[k].band));
+            }
+        }
+        // cruzamentos: por cima das divisórias, movem as duas direções
+        for (n, j) in junctions(&ds).into_iter().enumerate() {
+            let area = Rect::from_center_size(j.pos, vec2(16.0, 16.0));
+            let r = ui
+                .interact(area, ui.scope_id().with(("junc", n)), Sense::drag())
+                .on_hover_cursor(egui::CursorIcon::Move)
+                .on_hover_text(
+                    "Arraste: redimensiona todas as vistas ao redor. Duplo clique: centraliza.",
+                );
+            let (gh, gv) = (collinear(&ds, j.h), collinear(&ds, j.v));
+            if r.dragged()
+                && let Some(p) = ui.input(|i| i.pointer.interact_pos())
+            {
+                self.layout.drag_group(&ds, &gh, p);
+                self.layout.drag_group(&ds, &gv, p);
+            }
+            if r.double_clicked() {
+                for &k in gh.iter().chain(gv.iter()) {
+                    self.layout.reset_divider(&ds[k]);
+                }
+            }
+            if r.hovered() || r.dragged() {
+                realce.extend(gh.iter().chain(gv.iter()).map(|&k| ds[k].band));
+                ui.painter().rect_filled(area.shrink(3.0), 3.0, accent);
+            }
+        }
+        for b in realce {
+            ui.painter()
+                .rect_filled(b.shrink2(vec2(2.0, 2.0)), 2.0, accent.gamma_multiply(0.6));
         }
     }
 
@@ -760,6 +859,34 @@ mod tests {
         let r = l.rects(full());
         let top = r.iter().find(|(p, _)| *p == TOP).unwrap().1;
         assert!((top.height() - (full().height() - GAP) / 2.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn divisorias_alinhadas_andam_juntas_e_o_cruzamento_move_as_duas_direcoes() {
+        let mut l = Layout::default();
+        let ds = l.dividers(full());
+        assert_eq!(ds.len(), 3);
+        let h = ds.iter().position(|d| !d.side_by_side).unwrap();
+        let v = ds.iter().position(|d| d.side_by_side).unwrap();
+        // as duas verticais (linha de cima e de baixo) formam uma linha só
+        assert_eq!(collinear(&ds, v).len(), 2);
+        assert_eq!(collinear(&ds, h).len(), 1);
+        let js = junctions(&ds);
+        assert_eq!(js.len(), 1, "um cruzamento no centro da grade");
+        // arrastar o cruzamento: 3D e Frontal/Lateral acompanham juntos
+        let j = js[0];
+        let alvo = pos2(j.pos.x + 100.0, j.pos.y - 80.0);
+        l.drag_group(&ds, &collinear(&ds, j.h), alvo);
+        l.drag_group(&ds, &collinear(&ds, j.v), alvo);
+        let r = l.rects(full());
+        let rect = |x: Pane| r.iter().find(|(p, _)| *p == x).unwrap().1;
+        assert!(
+            (rect(TOP).max.x - rect(FRONT).max.x).abs() < 1.0,
+            "colunas alinhadas"
+        );
+        assert!(rect(TOP).max.x > full().center().x + 90.0);
+        assert!(rect(TOP).max.y < full().center().y - 70.0);
+        no_overlap(&r);
     }
 
     #[test]
