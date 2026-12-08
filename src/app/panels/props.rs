@@ -81,6 +81,8 @@ impl App {
                 }
             });
 
+            self.layer_picker(ui, k, i);
+
             // Oca: só a parede, com a espessura medida para dentro do contorno
             if s.op == Op::Add {
                 ui.horizontal(|ui| {

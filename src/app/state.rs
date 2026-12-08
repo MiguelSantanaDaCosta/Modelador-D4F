@@ -413,6 +413,9 @@ impl App {
             shape.span = Some(self.near_face_span(k));
         }
         self.push_undo_named("Desenhar forma");
+        if !shape.auto {
+            shape.layer = self.sk.active_layer;
+        }
         self.sk.view_mut(k).push(shape);
         self.selected = Some((k, self.sk.view(k).len() - 1));
         self.sel_guide = None;
@@ -701,7 +704,7 @@ impl App {
             }
             let depth = self.projection_depth(source);
             for (i, s) in self.sk.view(source).iter().enumerate() {
-                if s.auto {
+                if s.auto || !self.sk.is_visible(s) {
                     continue;
                 }
                 if let Some(r) = projections::rect(source, s, target, depth) {

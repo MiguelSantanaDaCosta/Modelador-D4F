@@ -139,6 +139,13 @@ pub struct Shape {
     /// com essa espessura, medida para dentro do contorno (como a polilinha).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub wall: f32,
+    /// Camada a que a forma pertence (vale para qualquer vista). 0 = "Padrão".
+    #[serde(default, skip_serializing_if = "is_zero_id")]
+    pub layer: u32,
+}
+
+fn is_zero_id(v: &u32) -> bool {
+    *v == 0
 }
 
 fn is_zero(v: &f32) -> bool {
@@ -166,6 +173,7 @@ impl Shape {
             pre: false,
             name: String::new(),
             wall: 0.0,
+            layer: 0,
         }
     }
 
@@ -463,13 +471,143 @@ fn point_in_polygon(poly: &[Vec2], p: Vec2) -> bool {
     inside
 }
 
+/// Camada: agrupa formas de qualquer vista. Oculta = fora do desenho e do 3D;
+/// travada = aparece e entra no 3D, mas não dá para selecionar nem mexer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Layer {
+    pub id: u32,
+    pub name: String,
+    pub visible: bool,
+    pub locked: bool,
+}
+
 /// Os três conjuntos de formas, um por vista.
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Sketches {
     pub views: [Vec<Shape>; 3],
+    /// Camadas (a 0, "Padrão", existe de forma implícita até ser editada).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<Layer>,
+    /// Camada que recebe as formas novas.
+    #[serde(default, skip_serializing_if = "is_zero_id")]
+    pub active_layer: u32,
 }
 
 impl Sketches {
+    pub fn layer(&self, id: u32) -> Option<&Layer> {
+        self.layers.iter().find(|l| l.id == id)
+    }
+
+    /// Camada para editar; a 0 é criada na lista se ainda for implícita.
+    pub fn layer_mut(&mut self, id: u32) -> Option<&mut Layer> {
+        if id == 0 {
+            self.ensure_default_layer();
+        }
+        self.layers.iter_mut().find(|l| l.id == id)
+    }
+
+    /// Camadas para mostrar: a "Padrão" aparece mesmo sem estar na lista.
+    pub fn layers_for_display(&self) -> Vec<Layer> {
+        let mut v = self.layers.clone();
+        if self.layer(0).is_none() {
+            v.insert(
+                0,
+                Layer {
+                    id: 0,
+                    name: "Padrão".into(),
+                    visible: true,
+                    locked: false,
+                },
+            );
+        }
+        v
+    }
+
+    /// Camadas desconhecidas contam como visíveis e destravadas.
+    pub fn is_visible(&self, s: &Shape) -> bool {
+        self.layer(s.layer).is_none_or(|l| l.visible)
+    }
+
+    pub fn is_locked(&self, s: &Shape) -> bool {
+        self.layer(s.layer).is_some_and(|l| l.locked)
+    }
+
+    /// Dá para clicar, arrastar e editar a forma?
+    pub fn is_pickable(&self, s: &Shape) -> bool {
+        self.is_visible(s) && !self.is_locked(s)
+    }
+
+    /// Garante a camada 0 na lista (para poder ocultá-la e travá-la).
+    pub fn ensure_default_layer(&mut self) {
+        if self.layer(0).is_none() {
+            self.layers.insert(
+                0,
+                Layer {
+                    id: 0,
+                    name: "Padrão".into(),
+                    visible: true,
+                    locked: false,
+                },
+            );
+        }
+    }
+
+    pub fn add_layer(&mut self, name: impl Into<String>) -> u32 {
+        self.ensure_default_layer();
+        let id = self.layers.iter().map(|l| l.id).max().unwrap_or(0) + 1;
+        self.layers.push(Layer {
+            id,
+            name: name.into(),
+            visible: true,
+            locked: false,
+        });
+        id
+    }
+
+    /// Apaga a camada; as formas dela voltam para a "Padrão". A 0 não se apaga.
+    pub fn remove_layer(&mut self, id: u32) -> bool {
+        if id == 0 || self.layer(id).is_none() {
+            return false;
+        }
+        self.layers.retain(|l| l.id != id);
+        for s in self.views.iter_mut().flatten() {
+            if s.layer == id {
+                s.layer = 0;
+            }
+        }
+        if self.active_layer == id {
+            self.active_layer = 0;
+        }
+        true
+    }
+
+    pub fn shapes_in_layer(&self, id: u32) -> usize {
+        self.views
+            .iter()
+            .flatten()
+            .filter(|s| s.layer == id)
+            .count()
+    }
+
+    /// Remove a lista de camadas (usado para não filtrar duas vezes).
+    pub fn without_layers(mut self) -> Sketches {
+        self.layers.clear();
+        self
+    }
+
+    pub fn has_hidden(&self) -> bool {
+        self.layers.iter().any(|l| !l.visible)
+    }
+
+    /// Cópia sem as formas de camadas ocultas (o que vai para o 3D).
+    pub fn visible_only(&self) -> Sketches {
+        let mut out = self.clone();
+        for v in out.views.iter_mut() {
+            v.retain(|s| self.is_visible(s));
+        }
+        out
+    }
+
     pub fn view(&self, k: ViewKind) -> &Vec<Shape> {
         &self.views[k.index()]
     }

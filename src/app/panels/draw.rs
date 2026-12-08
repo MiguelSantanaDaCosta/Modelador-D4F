@@ -9,6 +9,8 @@ impl App {
             self.cut3d_controls(ui);
         }
         ui.add_space(4.0);
+        self.layers_panel(ui);
+        ui.add_space(4.0);
         ui.label("Parâmetros do esboço");
         ui.horizontal(|ui| {
             ui.label("Ranhura");

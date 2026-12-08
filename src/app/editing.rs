@@ -34,7 +34,11 @@ impl App {
 
     /// Seleciona o que está sob `p`: forma, linha de construção ou componente.
     pub(crate) fn select_at(&mut self, kind: ViewKind, p: Vec2, zoom: f32) {
-        let shape = self.sk.view(kind).iter().rposition(|s| s.contains(p));
+        let shape = self
+            .sk
+            .view(kind)
+            .iter()
+            .rposition(|s| self.sk.is_pickable(s) && s.contains(p));
         let guide = if shape.is_none() {
             self.guide_hit(kind, p, 6.0 / zoom.max(0.001))
         } else {

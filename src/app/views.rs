@@ -286,12 +286,22 @@ impl App {
 
         // Formas
         for (si, s) in self.sk.view(kind).iter().enumerate() {
+            if !self.sk.is_visible(s) {
+                continue;
+            }
+            let travada = self.sk.is_locked(s);
             let world = s.outline();
             let pts: Vec<Pos2> = world.iter().map(|p| to_screen(rect, vw, *p)).collect();
             let base = match s.op {
                 Op::Add => legend_color(0),
                 Op::Join => legend_color(1),
                 Op::Cut => legend_color(2),
+            };
+            // camada travada: aparece apagada, sem reagir ao mouse
+            let base = if travada {
+                Color32::from_gray(150).gamma_multiply(0.7)
+            } else {
+                base
             };
             let sel = self.selected == Some((kind, si));
             let stroke = Stroke::new(
@@ -330,7 +340,7 @@ impl App {
             }
             // O rótulo de profundidade só aparece na forma selecionada ou sob o
             // mouse; escrever um por forma virava um borrão (ex.: texto gravado).
-            let hovered_shape = !sel && hover_world.is_some_and(|h| s.contains(h));
+            let hovered_shape = !sel && !travada && hover_world.is_some_and(|h| s.contains(h));
             if let (true, Op::Cut | Op::Join, Some((a, b))) = (sel || hovered_shape, s.op, s.span) {
                 painter.text(
                     to_screen(rect, vw, s.center()),
@@ -548,7 +558,10 @@ impl App {
                         let hit = if mi.is_some() {
                             None
                         } else {
-                            self.sk.view(kind).iter().rposition(|s| s.contains(p))
+                            self.sk
+                                .view(kind)
+                                .iter()
+                                .rposition(|s| self.sk.is_pickable(s) && s.contains(p))
                         };
                         let gh = if mi.is_some() || hit.is_some() {
                             None
@@ -631,7 +644,10 @@ impl App {
                     let hit = if mi.is_some() {
                         None
                     } else {
-                        self.sk.view(kind).iter().rposition(|s| s.contains(p))
+                        self.sk
+                            .view(kind)
+                            .iter()
+                            .rposition(|s| self.sk.is_pickable(s) && s.contains(p))
                     };
                     let gh = if mi.is_some() || hit.is_some() {
                         None

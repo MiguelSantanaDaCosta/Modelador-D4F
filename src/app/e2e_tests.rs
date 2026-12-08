@@ -4244,3 +4244,53 @@ fn polilinha_nasce_oca_com_a_parede_do_painel() {
     );
     assert_eq!(a.sk.view(ViewKind::Front)[0].wall, 0.0);
 }
+
+/// Camada travada não se seleciona; oculta some das projeções; formas novas
+/// vão para a camada ativa.
+#[test]
+fn camadas_travam_ocultam_e_recebem_formas_novas() {
+    let mut a = app();
+    let rect = |x0: f32, y0: f32, x1: f32, y1: f32| {
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(x0, y0),
+                max: Vec2::new(x1, y1),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        )
+    };
+    a.add_shape(ViewKind::Top, rect(0.0, 0.0, 20.0, 20.0));
+    let id = a.sk.add_layer("Tampa");
+    a.sk.active_layer = id;
+    a.add_shape(ViewKind::Top, rect(30.0, 0.0, 50.0, 20.0));
+    assert_eq!(a.sk.view(ViewKind::Top)[0].layer, 0);
+    assert_eq!(
+        a.sk.view(ViewKind::Top)[1].layer,
+        id,
+        "a nova vai para a camada ativa"
+    );
+
+    // travar: clicar na forma não a seleciona
+    a.sk.layers[1].locked = true;
+    a.select_at(ViewKind::Top, Vec2::new(40.0, 10.0), 1.0);
+    assert!(a.selected.is_none());
+    a.select_at(ViewKind::Top, Vec2::new(10.0, 10.0), 1.0);
+    assert_eq!(a.selected, Some((ViewKind::Top, 0)));
+
+    // ocultar: a forma some das projeções das outras vistas
+    a.sk.layers[1].locked = false;
+    let n = a.projections(ViewKind::Front).len();
+    a.sk.layers[1].visible = false;
+    assert_eq!(a.projections(ViewKind::Front).len(), n - 1);
+    a.select_at(ViewKind::Top, Vec2::new(40.0, 10.0), 1.0);
+    assert!(a.selected.is_none(), "oculta não é clicável");
+
+    // as camadas sobrevivem ao salvar e ao desfazer
+    let json = serde_json::to_string(&a.project()).unwrap();
+    let mut b = app();
+    b.restore_project(serde_json::from_str(&json).unwrap());
+    assert_eq!(b.sk.layers.len(), 2);
+    assert!(!b.sk.layers[1].visible);
+    assert_eq!(b.sk.active_layer, id);
+}

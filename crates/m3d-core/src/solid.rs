@@ -142,7 +142,11 @@ fn span_of(s: &Shape) -> (f64, f64) {
 pub fn constrained_axes(sk: &Sketches) -> [bool; 3] {
     let mut c = [false; 3];
     for k in ViewKind::ALL {
-        if sk.view(k).iter().any(|s| s.op == Op::Add && s.is_valid()) {
+        if sk
+            .view(k)
+            .iter()
+            .any(|s| s.op == Op::Add && s.is_valid() && sk.is_visible(s))
+        {
             let axes = match k {
                 ViewKind::Front => [0, 1],
                 ViewKind::Top => [0, 2],
@@ -173,6 +177,10 @@ pub fn build_defined(sk: &Sketches, opts: BuildOpts) -> Option<Solid> {
 }
 
 pub fn build(sk: &Sketches, opts: BuildOpts) -> Option<Solid> {
+    // camadas ocultas ficam fora do sólido
+    if sk.has_hidden() {
+        return build(&sk.visible_only().without_layers(), opts);
+    }
     let mut solid: Option<Manifold> = None;
     let mut constrained = [false; 3]; // x, y, z
 
@@ -432,6 +440,33 @@ mod tests {
         assert!((v - cheio).abs() < 1.0);
         let interno = wall_inner(&sk.view(ViewKind::Top)[0]);
         assert!(interno.is_empty() || interno[0].is_empty());
+    }
+
+    #[test]
+    fn camada_oculta_sai_do_solid_e_apagar_devolve_as_formas() {
+        let mut sk = caixa();
+        let id = sk.add_layer("Tampa");
+        assert_eq!(id, 1);
+        sk.view_mut(ViewKind::Top)[0].layer = id;
+        let todo = build(&sk, BuildOpts::default()).unwrap().volume();
+        assert!(todo > 1000.0);
+        sk.layers[1].visible = false;
+        assert!(sk.has_hidden());
+        // sem a base da Superior só sobra a Frontal (espessura padrão)
+        let sem = build(&sk, BuildOpts::default()).unwrap();
+        assert!((sem.volume() - 40.0 * 20.0 * DEFAULT_SPAN as f32).abs() < 1.0);
+        assert!(!is_defined(&sk), "oculta não conta para definir o 3D");
+        sk.layers[1].visible = true;
+        sk.layers[1].locked = true;
+        assert!(sk.is_visible(&sk.view(ViewKind::Top)[0]));
+        assert!(!sk.is_pickable(&sk.view(ViewKind::Top)[0]));
+        assert!(
+            (build(&sk, BuildOpts::default()).unwrap().volume() - todo).abs() < 1e-2,
+            "travada continua no 3D"
+        );
+        assert!(!sk.remove_layer(0), "a Padrão não se apaga");
+        assert!(sk.remove_layer(id));
+        assert_eq!(sk.view(ViewKind::Top)[0].layer, 0);
     }
 
     #[test]

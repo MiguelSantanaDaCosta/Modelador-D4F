@@ -97,7 +97,7 @@ impl App {
             .map(|(_, i, _)| i);
         let mut segs: Vec<(Vec2, Vec2)> = vec![];
         for (si, s) in self.sk.view(kind).iter().enumerate() {
-            if editing == Some(si) {
+            if editing == Some(si) || !self.sk.is_visible(s) {
                 continue;
             }
             match &s.geom {
