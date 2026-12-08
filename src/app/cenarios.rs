@@ -88,6 +88,11 @@ pub(crate) const CENARIOS: &[(&str, &str, &str)] = &[
         "Ctrl+clique soma ou tira uma forma da seleção; arrastar no vazio faz a janela (da esquerda para a direita pega o que cabe inteiro, da direita para a esquerda também o que cruza); \"Selecionar formas da camada\" pega a camada inteira nas três vistas. Setas, arrastar, R, Ctrl+D e Del agem em todas juntas, em um passo de desfazer.",
     ),
     (
+        "edicao-ponto-base",
+        "Editar com ponto base: mover, copiar, espelhar, deslocar",
+        "Selecione formas e digite M (mover), CO (copiar), MI (espelhar), O (deslocar), F (filete), CHA (chanfro), TR (aparar) ou EX (estender) e Enter. Clique o ponto base e o destino, ou digite dx,dy · distância<ângulo; a pré-visualização acompanha o mouse e Esc cancela. Deslocar e filete usam a medida digitada; aparar e estender agem nas linhas de construção.",
+    ),
+    (
         "perspectiva-iso-traseira",
         "Perspectivas da vista 3D",
         "Menu Perspectiva (ou comandos ISO…ISO4, CIMA, BAIXO, FRENTE, TRAS, DIR, ESQ): quatro isométricas, de cima, de baixo e as laterais, uma por vez. Aqui, a isométrica trás-esquerda.",
@@ -298,6 +303,25 @@ pub(crate) fn aplicar(app: &mut App, nome: &str) -> Result<(), String> {
                 Vec2::new(64.0, -34.0),
                 false,
             );
+            app.layout.focus = Some(Pane::Flat(ViewKind::Top));
+            app.focus_content();
+        }
+        "edicao-ponto-base" => {
+            aba(app, RibbonTab::Sketch);
+            app.snap = 1.0;
+            for (x0, y0, x1, y1) in [(0.0, -20.0, 14.0, -6.0), (22.0, -30.0, 40.0, -12.0)] {
+                app.add_shape(ViewKind::Top, retangulo(x0, y0, x1, y1, Op::Add));
+            }
+            app.set_tool(Tool::Select);
+            app.selecionar_janela(
+                ViewKind::Top,
+                Vec2::new(-4.0, 4.0),
+                Vec2::new(44.0, -34.0),
+                false,
+            );
+            app.iniciar_edicao(crate::app::edicao::ModoEdicao::Copiar);
+            app.chrome.edit.base = Some((ViewKind::Top, Vec2::new(7.0, -13.0)));
+            app.chrome.hover_sim = Some((ViewKind::Top, Vec2::new(57.0, -13.0)));
             app.layout.focus = Some(Pane::Flat(ViewKind::Top));
             app.focus_content();
         }

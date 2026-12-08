@@ -444,20 +444,30 @@ impl App {
         let mut hover_hit = hover_pos.map(|h| self.snap_hit(kind, rect, vw, h));
         // Polilinha: o próximo ponto é puxado para 90° (ou para os eixos), exceto
         // quando um snap de objeto (ponto final, centro...) já o capturou.
+        // (Linha de construção e ranhura também: a partir do ponto inicial, sem segmento anterior.)
         let mut polar: Option<polar::Polar> = None;
-        if self.tool == Tool::Poly
-            && let Some((k, pts)) = &self.poly
-            && *k == kind
-            && let (Some(&ultimo), Some(h)) = (pts.last(), hover_hit)
+        let origem_polar: Option<(Vec2, Option<Vec2>)> = match self.tool {
+            Tool::Poly => match &self.poly {
+                Some((k, pts)) if *k == kind => pts
+                    .last()
+                    .map(|&u| (u, pts.len().checked_sub(2).map(|i| pts[i]))),
+                _ => None,
+            },
+            Tool::Guide | Tool::Slot => match self.draft {
+                Some((k, ini)) if k == kind => Some((ini, None)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let tol_polar = if ui.input(|i| i.modifiers.shift) {
+            polar::TOL_ORTO
+        } else {
+            polar::TOL
+        };
+        if let (Some((ultimo, anterior)), Some(h)) = (origem_polar, hover_hit)
             && h.kind.is_none()
         {
-            let anterior = pts.len().checked_sub(2).map(|i| pts[i]);
-            let tol = if ui.input(|i| i.modifiers.shift) {
-                polar::TOL_ORTO
-            } else {
-                polar::TOL
-            };
-            let r = polar::ajustar(anterior, ultimo, h.p, tol, self.snap);
+            let r = polar::ajustar(anterior, ultimo, h.p, tol_polar, self.snap);
             if r.trava.is_some() {
                 hover_hit = Some(snap::SnapHit { p: r.p, kind: None });
                 polar = Some(r);
@@ -468,9 +478,17 @@ impl App {
             self.chrome.cmd.view = kind;
             self.chrome.cmd.cursor = p;
         }
-        let press_w = resp
-            .interact_pointer_pos()
-            .map(|h| self.snap_world(kind, rect, vw, h));
+        let press_w = resp.interact_pointer_pos().map(|h| {
+            let hit = self.snap_hit(kind, rect, vw, h);
+            match origem_polar {
+                // o ponto clicado também é puxado para 90°/eixos, como o da prévia
+                Some((ultimo, anterior)) if hit.kind.is_none() => {
+                    let r = polar::ajustar(anterior, ultimo, hit.p, tol_polar, self.snap);
+                    if r.trava.is_some() { r.p } else { hit.p }
+                }
+                _ => hit.p,
+            }
+        });
         let press_raw = resp.interact_pointer_pos().map(|h| to_world(rect, vw, h));
         let preview = Stroke::new(1.5, Color32::from_rgb(255, 255, 120));
         if let Some(payload) = resp.dnd_release_payload::<DragPayload>()
@@ -894,6 +912,12 @@ impl App {
             }
         }
 
+        // linha de construção e ranhura: ângulo e guia de 90°/eixos durante o desenho
+        if matches!(self.tool, Tool::Guide | Tool::Slot)
+            && let (Some((ultimo, anterior)), Some(p)) = (origem_polar, press_w.or(hover_w))
+        {
+            draw_polar_info(&painter, rect, vw, anterior, ultimo, p, polar);
+        }
         // comandos de edição (M, CO, MI, O, F, CHA, TR, EX): cliques e pré-visualização
         if self.editando() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);

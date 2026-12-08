@@ -4696,3 +4696,44 @@ fn comando_mover_com_cliques_do_mouse() {
     assert!((c.x - 35.0).abs() < 0.6, "moveu 30 mm: centro em {c:?}");
     assert!(!a.editando());
 }
+
+/// Linha de construção e ranhura também são puxadas para os eixos (90°).
+#[test]
+fn linha_de_construcao_e_ranhura_travam_na_vertical() {
+    for ferramenta in [Tool::Guide, Tool::Slot] {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+        a.snap = 0.0;
+        a.obj_snap = true;
+        a.set_tool(ferramenta);
+        frame(&ctx, &mut a, vec![]);
+        let area = a.layout_area;
+        let vw = a.views[ViewKind::Top.index()];
+        let ini = to_screen(area, vw, Vec2::new(10.0, -10.0));
+        // ~3° fora da vertical, 30 mm acima do início
+        let fim = to_screen(area, vw, Vec2::new(11.5, 20.0));
+        frame(&ctx, &mut a, vec![egui::Event::PointerMoved(ini)]);
+        frame(&ctx, &mut a, vec![press(ini, true)]);
+        frame(&ctx, &mut a, vec![press(ini, false)]);
+        frame(&ctx, &mut a, vec![egui::Event::PointerMoved(fim)]);
+        frame(&ctx, &mut a, vec![press(fim, true)]);
+        frame(&ctx, &mut a, vec![press(fim, false)]);
+        frame(&ctx, &mut a, vec![]);
+        match ferramenta {
+            Tool::Guide => {
+                let (p, q) = a.guides.view(ViewKind::Top)[0];
+                assert!((p.x - q.x).abs() < 1e-3, "guia vertical: {p:?} {q:?}");
+            }
+            _ => {
+                let Geometry::Slot { angle, .. } = a.sk.view(ViewKind::Top)[0].geom else {
+                    panic!("ranhura não criada")
+                };
+                assert!(
+                    (angle - std::f32::consts::FRAC_PI_2).abs() < 1e-3,
+                    "ângulo {angle}"
+                );
+            }
+        }
+    }
+}
