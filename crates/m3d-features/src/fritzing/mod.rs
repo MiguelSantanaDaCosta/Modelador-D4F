@@ -514,23 +514,21 @@ pub fn scan(root: &Path) -> Index {
 }
 
 pub fn keep_package(path: &Path, root: &Path) -> Result<(), String> {
-    use std::hash::{Hash, Hasher};
     let data = crate::safeio::ler(path, crate::safeio::MAX_MODELO)?;
-    let mut hash = std::collections::hash_map::DefaultHasher::new();
-    data.hash(&mut hash);
+    // nome = SHA-256 do conteúdo: arquivos diferentes nunca disputam o mesmo nome
+    let nome = crate::hash::sha256_hex(&data);
     let dir = root.join("packages");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join(format!("{:016x}.fzpz", hash.finish())), data)
-        .map_err(|e| e.to_string())
+    let destino = dir.join(format!("{nome}.fzpz"));
+    if destino.exists() {
+        return Ok(()); // mesmo conteúdo, mesmo nome: nada a regravar
+    }
+    crate::safeio::gravar_atomico(destino, &data)
 }
 
 /// Pasta padrão onde as peças foram extraídas.
 pub fn default_parts_dir() -> PathBuf {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("modelador3d").join("fritzing-parts")
+    crate::caminhos::pecas_fritzing()
 }
 
 // ------------------------------------------------------------------ zips
@@ -1294,5 +1292,37 @@ mod tests_fluxo_completo {
         }
         assert!(testados >= 3, "só {testados} projetos com placa testados");
         eprintln!("{testados} projetos reais -> caixa + tampa OK");
+    }
+}
+
+#[cfg(test)]
+mod pacotes_guardados {
+    use super::*;
+
+    /// S-15: o pacote guardado leva o SHA-256 do conteúdo no nome, então dois
+    /// pacotes diferentes nunca sobrescrevem um ao outro.
+    #[test]
+    fn keep_package_nomeia_pelo_sha256() {
+        let dir = std::env::temp_dir().join(format!("m3d-keep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.fzpz"), dir.join("b.fzpz"));
+        std::fs::write(&a, b"conteudo A").unwrap();
+        std::fs::write(&b, b"conteudo B").unwrap();
+        keep_package(&a, &dir).unwrap();
+        keep_package(&a, &dir).unwrap(); // idempotente
+        keep_package(&b, &dir).unwrap();
+        let nomes: Vec<String> = std::fs::read_dir(dir.join("packages"))
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(nomes.len(), 2, "{nomes:?}");
+        for n in &nomes {
+            let hex = n.strip_suffix(".fzpz").unwrap();
+            assert_eq!(hex.len(), 64);
+            assert!(hex.bytes().all(|c| c.is_ascii_hexdigit()));
+        }
+        assert!(nomes.contains(&format!("{}.fzpz", crate::hash::sha256_hex(b"conteudo A"))));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

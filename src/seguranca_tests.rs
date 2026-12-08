@@ -380,3 +380,261 @@ fn manifold_baixado_e_o_commit_fixado() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Fuzz de STL, OBJ e JSON de projeto (E1 do roteiro)
+// ---------------------------------------------------------------------------
+
+/// Gerador xorshift com semente (SEED) para repetir uma rodada.
+fn gerador(semente: u64) -> impl FnMut() -> u64 {
+    let mut s = semente | 1;
+    move || {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        s
+    }
+}
+
+/// Amostras válidas que os mutadores deformam.
+fn amostras_de_entrada() -> (Vec<u8>, String, String, String) {
+    let mut a = crate::app::App::sem_janela();
+    for (v, x0, y0, x1, y1) in [
+        (crate::sketch::ViewKind::Front, 0.0, 0.0, 30.0, 12.0),
+        (crate::sketch::ViewKind::Top, 0.0, -20.0, 30.0, 0.0),
+    ] {
+        a.add_shape(
+            v,
+            crate::sketch::Shape::new(
+                crate::sketch::Geometry::Rect {
+                    min: glam::Vec2::new(x0, y0),
+                    max: glam::Vec2::new(x1, y1),
+                    corner: crate::sketch::Corner::default(),
+                },
+                crate::sketch::Op::Add,
+            ),
+        );
+    }
+    let s = crate::solid::build_defined(&a.sk, Default::default()).expect("sólido de teste");
+    let stl_bin = s.to_stl();
+    let mut obj = String::new();
+    for v in &s.verts {
+        obj += &format!("v {} {} {}\n", v.x, v.y, v.z);
+    }
+    for t in &s.tris {
+        obj += &format!("f {} {} {}\n", t[0] + 1, t[1] + 1, t[2] + 1);
+    }
+    let mut stl_txt = String::from("solid x\n");
+    for t in &s.tris {
+        stl_txt += "facet normal 0 0 1\nouter loop\n";
+        for i in t {
+            let v = s.verts[*i as usize];
+            stl_txt += &format!("vertex {} {} {}\n", v.x, v.y, v.z);
+        }
+        stl_txt += "endloop\nendfacet\n";
+    }
+    stl_txt += "endsolid x\n";
+    let json = crate::app::serializar(&a.project()).unwrap();
+    (stl_bin, obj, stl_txt, json)
+}
+
+/// Deforma bytes: troca, apaga, repete trechos, corta e injeta números hostis.
+fn mutar(base: &[u8], rnd: &mut impl FnMut() -> u64) -> Vec<u8> {
+    const HOSTIS: [&str; 10] = [
+        "nan",
+        "inf",
+        "-inf",
+        "1e39",
+        "-1e39",
+        "4294967295",
+        "-1",
+        "0",
+        "99999999999999999999",
+        "1e-45",
+    ];
+    let mut d = base.to_vec();
+    for _ in 0..(1 + rnd() % 6) {
+        if d.is_empty() {
+            break;
+        }
+        let i = (rnd() % d.len() as u64) as usize;
+        match rnd() % 6 {
+            0 => d[i] = rnd() as u8,
+            1 => {
+                let n = ((rnd() % 16) as usize).min(d.len() - i);
+                d.drain(i..i + n);
+            }
+            2 => d.truncate(i),
+            3 => {
+                let n = ((rnd() % 64) as usize).min(d.len() - i);
+                let trecho = d[i..i + n].to_vec();
+                for _ in 0..(1 + rnd() % 8) {
+                    d.splice(i..i, trecho.clone());
+                }
+            }
+            4 => {
+                let h = HOSTIS[(rnd() % HOSTIS.len() as u64) as usize];
+                d.splice(i..i, h.bytes());
+            }
+            _ => d[i] ^= 1 << (rnd() % 8),
+        }
+    }
+    d
+}
+
+/// Roda `f` numa thread: pânico ou mais de `limite` segundos é falha.
+fn sem_panico_e_rapido(
+    rotulo: String,
+    limite: std::time::Duration,
+    f: impl FnOnce() + Send + std::panic::UnwindSafe + 'static,
+) -> Result<(), String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .stack_size(16 << 20)
+        .spawn(move || {
+            let r = std::panic::catch_unwind(f);
+            let _ = tx.send(r.is_ok());
+        })
+        .unwrap();
+    match rx.recv_timeout(limite) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(format!("{rotulo}: pânico")),
+        Err(_) => Err(format!("{rotulo}: passou de {limite:?}")),
+    }
+}
+
+fn rodada_fuzz(iter: u64, semente: u64) -> Vec<String> {
+    let (stl_bin, obj, stl_txt, json) = amostras_de_entrada();
+    let mut rnd = gerador(semente);
+    let dir = std::env::temp_dir().join(format!("m3d-fuzz-{}-{semente}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut falhas = vec![];
+    for k in 0..iter {
+        let (alvo, base): (u64, &[u8]) = match rnd() % 4 {
+            0 => (0, &stl_bin),
+            1 => (1, obj.as_bytes()),
+            2 => (2, stl_txt.as_bytes()),
+            _ => (3, json.as_bytes()),
+        };
+        let entrada = mutar(base, &mut rnd);
+        let arq = dir.join(format!(
+            "f{k}.{}",
+            ["stl", "obj", "stl", "json"][alvo as usize]
+        ));
+        std::fs::write(&arq, &entrada).unwrap();
+        let caminho = arq.to_string_lossy().to_string();
+        let r = sem_panico_e_rapido(
+            format!("alvo {alvo}, caso {k} (SEED={semente}), arquivo {caminho}"),
+            std::time::Duration::from_secs(10),
+            move || {
+                if alvo == 3 {
+                    let t = String::from_utf8_lossy(&std::fs::read(&caminho).unwrap()).to_string();
+                    if let Ok((p, _)) = crate::app::ler_projeto(&t) {
+                        let mut a = crate::app::App::sem_janela();
+                        a.restore_project(p);
+                        let _ = crate::solid::build_defined(&a.sk, Default::default());
+                    }
+                } else if let Ok(mut m) = crate::objects::load_model(&caminho) {
+                    crate::objects::recenter(&mut m);
+                    let o = crate::objects::Object3D::new(1, "f", &caminho, m);
+                    let _ = o.to_solid().map(|s| s.volume());
+                }
+            },
+        );
+        match r {
+            Ok(()) => {
+                let _ = std::fs::remove_file(&arq);
+            }
+            Err(e) => falhas.push(e),
+        }
+    }
+    if falhas.is_empty() {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    falhas
+}
+
+/// Versão curta, roda sempre: 150 entradas deformadas.
+#[test]
+fn fuzz_curto_de_stl_obj_e_json() {
+    let f = rodada_fuzz(150, 0x51ED_2026);
+    assert!(f.is_empty(), "{f:#?}");
+}
+
+/// Versão longa (CI noturno): `ITER=20000 SEED=1 cargo test --release fuzz_longo -- --ignored`.
+#[test]
+#[ignore]
+fn fuzz_longo_de_stl_obj_e_json() {
+    let iter = std::env::var("ITER")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5_000);
+    let seed = std::env::var("SEED")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0xA11CE);
+    let f = rodada_fuzz(iter, seed);
+    println!("fuzz STL/OBJ/JSON: {iter} entradas, {} falhas", f.len());
+    assert!(f.is_empty(), "{f:#?}");
+}
+
+/// Projeto com coordenada absurda: antes derrubava o programa com
+/// "Rust cannot catch foreign exceptions" (exceção C++ do Manifold/Clipper).
+#[test]
+fn projeto_com_coordenada_absurda_nao_derruba() {
+    let (_, _, _, json) = amostras_de_entrada();
+    for hostil in [
+        "12.01e39",
+        "-2099999999999999999999.0",
+        "999999999999999999990.0",
+        "1e30",
+    ] {
+        // troca a primeira coordenada do retângulo
+        let alterado = json.replacen(
+            "\"min\": [\n                0.0,",
+            &format!("\"min\": [\n                {hostil},"),
+            1,
+        );
+        assert_ne!(alterado, json, "o JSON de teste mudou de formato");
+        let Ok((p, _)) = crate::app::ler_projeto(&alterado) else {
+            continue; // recusado já na leitura: também vale
+        };
+        let mut a = crate::app::App::sem_janela();
+        a.restore_project(p);
+        let _ = crate::solid::build_defined(&a.sk, Default::default());
+        assert!(a.sk.views.iter().flatten().all(|s| s.is_sane()), "{hostil}");
+    }
+}
+
+/// Folga e escala absurdas vindas do perfil também não podem abortar.
+#[test]
+fn folga_e_escala_absurdas_nao_derrubam() {
+    let (_, _, _, json) = amostras_de_entrada();
+    let (p, _) = crate::app::ler_projeto(&json).unwrap();
+    let mut a = crate::app::App::sem_janela();
+    a.restore_project(p);
+    a.add_shape(
+        crate::sketch::ViewKind::Top,
+        crate::sketch::Shape::new(
+            crate::sketch::Geometry::Circle {
+                center: glam::Vec2::new(10.0, -10.0),
+                radius: 3.0,
+            },
+            crate::sketch::Op::Cut,
+        ),
+    );
+    for (clearance, scale) in [
+        (1e30f32, 1.0f32),
+        (1.0, 1e30),
+        (f32::NAN, 1.0),
+        (-5.0, 0.0),
+        (1e9, 1e-9),
+    ] {
+        let opts = crate::solid::BuildOpts {
+            clearance,
+            scale,
+            flip: false,
+        };
+        let _ = crate::solid::build_defined(&a.sk, opts);
+    }
+}

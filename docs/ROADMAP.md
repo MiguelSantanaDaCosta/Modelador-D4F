@@ -5,6 +5,7 @@ Criado em 2026-12-08 a partir de `02-requisitos-e-comparativo.md` §2.6 e das pe
 Regras de cada item: um pacote por vez, com testes, `fmt`/`clippy` limpos, commit próprio, cenário em `src/app/cenarios.rs` + `scripts/capturas.sh` quando houver mudança visível, e este arquivo atualizado.
 
 ## A. Já entregue nesta rodada
+| Módulo central de caminhos (`caminhos`: dados, config, cache) com Linux/Windows/macOS | ✅ | base da portabilidade; moldes agora no diretório de dados |
 | Item | Estado | Notas |
 |---|---|---|
 | CLI de verdade: `gerar`, `verificar`, `info` (sem janela) | ✅ | `modelador3d gerar proj.fzz --saida caixa.3mf --parte ambas`; `verificar` sai com código 1 se houver avisos |
@@ -40,9 +41,9 @@ Regras de cada item: um pacote por vez, com testes, `fmt`/`clippy` limpos, commi
 ## E. Qualidade e segurança
 | # | Item | Critério de pronto | Estado |
 |---|---|---|---|
-| E1 | Fuzz de STL, OBJ e JSON de projeto | 0 abortos em N mil entradas, no CI noturno | ⬜ |
-| E2 | S-14 (confirmar sobrescrita) e S-15 (SHA-256 nos `.fzpz`) da auditoria | comportamento testado; `03-seguranca.md` atualizado | ⬜ |
-| E3 | Analisar os travamentos de `/var/lib/systemd/coredump/` | causa identificada ou descartada, com teste se for bug | ⬜ |
+| E1 | Fuzz de STL, OBJ e JSON de projeto | 0 abortos em N mil entradas, no CI noturno | ✅ achou o S-18 (abort por exceção C++); corrigido; 150 mil entradas sem falha |
+| E2 | S-13 (moldes fora do diretório atual), S-14 (confirmar sobrescrita) e S-15 (SHA-256 nos `.fzpz`) | comportamento testado; `03-seguranca.md` atualizado | 🔨 S-13 e S-15 ✅; S-14 ⬜ |
+| E3 | Analisar os travamentos de `/var/lib/systemd/coredump/` | causa identificada ou descartada, com teste se for bug | ✅ eram as provas de conceito do BREP forjado (`seguranca_tests::reproduz_entrada`, 07/12 21:36–21:40, falta de memória no `spade`), corrigidas em `a7a9e65` às 21:50. Os 3 arquivos (5 GB) podem ser apagados com `sudo rm /var/lib/systemd/coredump/core.modelador3d*` |
 
 ## Ordem sugerida
 E3 e E1/E2 (estabilidade) → B1–B4 (edição) → C1 → C2 → C3 → C4 → C5 → C7 → C6 → D1 → D2 → D3.

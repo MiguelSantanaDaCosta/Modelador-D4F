@@ -12,7 +12,7 @@ pub(crate) use m3d_features as features;
 #[allow(unused_imports)]
 pub(crate) use app::{App, DragPayload, Project, Tab, Tool, View2D, to_screen, to_world};
 #[allow(unused_imports)]
-pub(crate) use m3d_core::{handles, jobs, safeio, sketch, solid, thickness};
+pub(crate) use m3d_core::{caminhos, handles, hash, jobs, safeio, sketch, solid, thickness};
 pub(crate) use m3d_features::enclosure;
 pub(crate) use m3d_features::fritzing;
 pub(crate) use m3d_features::printing::{check, export, printcheck, profile};

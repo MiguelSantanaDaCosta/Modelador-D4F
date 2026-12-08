@@ -155,6 +155,9 @@ fn is_zero(v: &f32) -> bool {
 /// Espessura de parede padrão das polilinhas novas (mm).
 pub const DEFAULT_WALL: f32 = 2.0;
 
+/// Maior coordenada aceita em uma forma (mm): 100 m.
+pub const COORD_MAX: f32 = 1.0e5;
+
 pub const CIRCLE_SEGMENTS: usize = 64;
 
 impl Shape {
@@ -205,7 +208,33 @@ impl Shape {
         pts
     }
 
+    /// Todos os números da forma são finitos e dentro de ±`COORD_MAX`? Valores
+    /// absurdos (vindos de um projeto adulterado ou corrompido) fariam o código
+    /// nativo do Manifold lançar uma exceção C++ e derrubar o programa.
+    pub fn is_sane(&self) -> bool {
+        let ok = |v: f32| v.is_finite() && v.abs() <= COORD_MAX;
+        let v2 = |p: &Vec2| ok(p.x) && ok(p.y);
+        let geom = match &self.geom {
+            Geometry::Rect { min, max, corner } => v2(min) && v2(max) && ok(corner.size),
+            Geometry::Circle { center, radius } => v2(center) && ok(*radius),
+            Geometry::Slot {
+                center,
+                length,
+                width,
+                angle,
+            } => v2(center) && ok(*length) && ok(*width) && angle.is_finite(),
+            Geometry::Poly { pts, corners } => {
+                pts.len() <= 100_000 && pts.iter().all(v2) && corners.iter().all(|c| ok(c.size))
+            }
+        };
+        geom && self.span.is_none_or(|(a, b)| ok(a) && ok(b)) && ok(self.wall) && self.wall >= 0.0
+    }
+
     pub fn is_valid(&self) -> bool {
+        self.is_sane() && self.has_area()
+    }
+
+    fn has_area(&self) -> bool {
         match &self.geom {
             Geometry::Rect { min, max, .. } => {
                 (max.x - min.x).abs() > 1e-4 && (max.y - min.y).abs() > 1e-4

@@ -71,11 +71,7 @@ pub(crate) const INTERVALO_AUTOSAVE: f64 = 30.0;
 
 /// Pasta de dados do usuário (`XDG_DATA_HOME` ou `~/.local/share`).
 pub(crate) fn pasta_de_dados() -> PathBuf {
-    std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("modelador3d")
+    crate::caminhos::dados()
 }
 
 #[derive(Default)]

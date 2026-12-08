@@ -17,6 +17,8 @@ mod native;
 mod object_ui;
 mod panels;
 mod persistence;
+#[cfg(test)]
+pub(crate) use persistence::{ler_projeto, serializar};
 mod polar;
 mod projections;
 mod ribbon;

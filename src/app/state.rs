@@ -206,7 +206,9 @@ impl App {
         };
         let mut library = mold::builtin_library();
         if servicos {
-            library.extend(mold::load_user_library("moldes"));
+            library.extend(mold::load_user_library(
+                &crate::caminhos::moldes().to_string_lossy(),
+            ));
         }
         App {
             sk: Sketches::default(),

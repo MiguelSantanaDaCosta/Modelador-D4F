@@ -32,8 +32,19 @@ impl App {
                 .map(|s| s.group)
                 .max()
                 .unwrap_or(0);
-        self.sk = p.sk;
-        self.other_sk = p.other_sk;
+        let (mut sk, mut other_sk) = (p.sk, p.other_sk);
+        let mut descartadas = 0;
+        for v in sk.views.iter_mut().chain(other_sk.views.iter_mut()) {
+            let antes = v.len();
+            v.retain(|s| s.is_sane());
+            descartadas += antes - v.len();
+        }
+        if descartadas > 0 {
+            self.status =
+                format!("{descartadas} forma(s) com medidas absurdas foram descartadas ao abrir.");
+        }
+        self.sk = sk;
+        self.other_sk = other_sk;
         self.guides = p.guides;
         self.molds = p.molds;
         self.obj.box_offset = p.box_offset;

@@ -223,9 +223,22 @@ impl App {
                     }
                 }
             }
-            if ui.button("Salvar na biblioteca (moldes/*.json)").clicked() {
-                let _ = std::fs::create_dir_all("moldes");
-                let file = format!("moldes/{}.json", m.comp.name.replace(['/', ' ', '"'], "_"));
+            if ui
+                .button("Salvar na biblioteca de moldes")
+                .on_hover_text(crate::caminhos::moldes().to_string_lossy().to_string())
+                .clicked()
+            {
+                let dir = crate::caminhos::moldes();
+                let _ = std::fs::create_dir_all(&dir);
+                let file = dir
+                    .join(format!(
+                        "{}.json",
+                        m.comp
+                            .name
+                            .replace(['/', '\\', ' ', '"', ':', '*', '?', '<', '>', '|'], "_")
+                    ))
+                    .to_string_lossy()
+                    .to_string();
                 self.status = match serde_json::to_string_pretty(&m.comp)
                     .map_err(|e| e.to_string())
                     .and_then(|s| std::fs::write(&file, s).map_err(|e| e.to_string()))

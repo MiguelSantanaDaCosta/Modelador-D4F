@@ -13,3 +13,5 @@ workspace = true
 glam = { version = "0.34.3", features = ["serde"] }
 manifold3d = "0.4.2"
 serde = { version = "1.0.229", features = ["derive"] }
+# SHA-256: nome por conteúdo dos pacotes .fzpz (S-15) e, adiante, assinaturas de pacotes de moldes
+sha2 = "0.10"

@@ -20,3 +20,4 @@ for t in poc_xml_entidades_em_cascata poc_xml_aninhamento_profundo poc_svg_use_e
 rodar poc_zip_bomb_fcstd GB=1
 rodar poc_projeto_aponta_para_dev_zero ALVO=/dev/zero
 for seed in 1 2 3; do rodar fuzz_brep_mutacao SEED=$((seed*7919+13)) ITER=5000; done
+for seed in 1 2 3; do rodar fuzz_longo_de_stl_obj_e_json SEED=$((seed*104729)) ITER=${ITER_ENTRADAS:-20000}; done
