@@ -4101,3 +4101,48 @@ fn zoom_janela_enquadra_a_area_arrastada() {
     );
     assert_eq!(a.sk.view(ViewKind::Top).len(), n, "não desenhou");
 }
+
+/// Botão direito numa divisória (linha azul) devolve as vistas ao tamanho padrão.
+#[test]
+fn botao_direito_na_divisoria_volta_ao_padrao() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let area = a.layout_area;
+    let padrao = a.layout.rects(area);
+    // desloca a divisória horizontal e a vertical
+    for d in a.layout.dividers(area) {
+        let p = d.band.center() + egui::vec2(40.0, 40.0);
+        a.layout.drag_divider(&d, p);
+    }
+    assert_ne!(a.layout.rects(area), padrao);
+    // clica com o botão direito no cruzamento das linhas (reseta as duas direções)
+    let ds = a.layout.dividers(area);
+    let v = ds
+        .iter()
+        .find(|d| d.band.height() > d.band.width())
+        .unwrap();
+    let h = ds
+        .iter()
+        .find(|d| d.band.width() > d.band.height())
+        .unwrap();
+    let ponto = egui::pos2(v.band.center().x, h.band.center().y);
+    let sec = |pressed| egui::Event::PointerButton {
+        pos: ponto,
+        button: PointerButton::Secondary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(ponto)]);
+    frame(&ctx, &mut a, vec![sec(true)]);
+    frame(&ctx, &mut a, vec![sec(false)]);
+    frame(&ctx, &mut a, vec![]);
+    let depois = a.layout.rects(a.layout_area);
+    for ((p0, r0), (p1, r1)) in padrao.iter().zip(&depois) {
+        assert_eq!(p0, p1);
+        assert!(
+            (r0.min - r1.min).length() < 1.0 && (r0.max - r1.max).length() < 1.0,
+            "{p0:?}: {r0:?} x {r1:?}"
+        );
+    }
+}

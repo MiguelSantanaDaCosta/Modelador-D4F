@@ -659,20 +659,20 @@ impl App {
         let mut realce: Vec<Rect> = vec![];
         for (i, d) in ds.iter().enumerate() {
             let r = ui
-                .interact(d.band, ui.scope_id().with(("div", i)), Sense::drag())
+                .interact(d.band, ui.scope_id().with(("div", i)), Sense::click_and_drag())
                 .on_hover_cursor(if d.side_by_side {
                     egui::CursorIcon::ResizeHorizontal
                 } else {
                     egui::CursorIcon::ResizeVertical
                 })
-                .on_hover_text("Arraste: move esta linha e as alinhadas com ela. Alt: só esta. Duplo clique: centraliza.");
+                .on_hover_text("Arraste: move esta linha e as alinhadas com ela. Alt: só esta. Botão direito ou duplo clique: volta ao padrão.");
             let grupo = if alt { vec![i] } else { collinear(&ds, i) };
             if r.dragged()
                 && let Some(p) = ui.input(|i| i.pointer.interact_pos())
             {
                 self.layout.drag_group(&ds, &grupo, p);
             }
-            if r.double_clicked() {
+            if r.double_clicked() || r.secondary_clicked() {
                 for &k in &grupo {
                     self.layout.reset_divider(&ds[k]);
                 }
@@ -685,10 +685,10 @@ impl App {
         for (n, j) in junctions(&ds).into_iter().enumerate() {
             let area = Rect::from_center_size(j.pos, vec2(16.0, 16.0));
             let r = ui
-                .interact(area, ui.scope_id().with(("junc", n)), Sense::drag())
+                .interact(area, ui.scope_id().with(("junc", n)), Sense::click_and_drag())
                 .on_hover_cursor(egui::CursorIcon::Move)
                 .on_hover_text(
-                    "Arraste: redimensiona todas as vistas ao redor. Duplo clique: centraliza.",
+                    "Arraste: redimensiona todas as vistas ao redor. Botão direito ou duplo clique: volta ao padrão.",
                 );
             let (gh, gv) = (collinear(&ds, j.h), collinear(&ds, j.v));
             if r.dragged()
@@ -697,7 +697,7 @@ impl App {
                 self.layout.drag_group(&ds, &gh, p);
                 self.layout.drag_group(&ds, &gv, p);
             }
-            if r.double_clicked() {
+            if r.double_clicked() || r.secondary_clicked() {
                 for &k in gh.iter().chain(gv.iter()) {
                     self.layout.reset_divider(&ds[k]);
                 }
