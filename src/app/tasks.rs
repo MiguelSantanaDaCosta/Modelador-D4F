@@ -82,7 +82,7 @@ impl App {
                 let mut w = App::sem_janela();
                 w.restore_project(projeto);
                 w.obj.selected = selecao;
-                w.solid = solid::build(&w.sk, BuildOpts::default());
+                w.solid = solid::build_defined(&w.sk, BuildOpts::default());
                 trabalho(&mut w)
             },
             concluir,

@@ -108,6 +108,41 @@ fn span_of(s: &Shape) -> (f64, f64) {
     (a.min(b) as f64, a.max(b) as f64)
 }
 
+/// Eixos (x, y, z) que as formas "Base" já definem. Cada vista com uma Base
+/// define dois eixos; um 3D só nasce quando os três estão definidos.
+pub fn constrained_axes(sk: &Sketches) -> [bool; 3] {
+    let mut c = [false; 3];
+    for k in ViewKind::ALL {
+        if sk.view(k).iter().any(|s| s.op == Op::Add && s.is_valid()) {
+            let axes = match k {
+                ViewKind::Front => [0, 1],
+                ViewKind::Top => [0, 2],
+                ViewKind::Right => [2, 1],
+            };
+            for a in axes {
+                c[a] = true;
+            }
+        }
+    }
+    c
+}
+
+/// Há vistas desenhadas o bastante para gerar o 3D? Desenhar só uma vista não
+/// basta (a profundidade seria inventada). Peças geradas automaticamente
+/// (caixa dos componentes) sempre contam como definidas.
+pub fn is_defined(sk: &Sketches) -> bool {
+    sk.views.iter().flatten().any(|s| s.auto) || constrained_axes(sk).iter().all(|c| *c)
+}
+
+/// Como [`build`], mas só gera o 3D quando [`is_defined`].
+pub fn build_defined(sk: &Sketches, opts: BuildOpts) -> Option<Solid> {
+    if is_defined(sk) {
+        build(sk, opts)
+    } else {
+        None
+    }
+}
+
 pub fn build(sk: &Sketches, opts: BuildOpts) -> Option<Solid> {
     let mut solid: Option<Manifold> = None;
     let mut constrained = [false; 3]; // x, y, z
@@ -325,6 +360,27 @@ mod tests {
             .push(rect(-30., 0., 0., 20., Op::Add));
         let s = build(&sk, BuildOpts::default()).unwrap();
         assert_bounds(&s, [0., 0., 0.], [40., 20., 30.]);
+    }
+
+    #[test]
+    fn so_gera_3d_com_vistas_suficientes() {
+        let mut sk = Sketches::default();
+        assert!(!is_defined(&sk));
+        sk.view_mut(ViewKind::Top)
+            .push(rect(0., -30., 40., 0., Op::Add));
+        assert!(!is_defined(&sk), "uma vista só não define a profundidade");
+        assert_eq!(constrained_axes(&sk), [true, false, true]);
+        assert!(build_defined(&sk, BuildOpts::default()).is_none());
+        sk.view_mut(ViewKind::Front)
+            .push(rect(0., 0., 40., 20., Op::Add));
+        assert!(is_defined(&sk));
+        assert!(build_defined(&sk, BuildOpts::default()).is_some());
+        // peças geradas automaticamente (caixa) valem sozinhas
+        let mut auto = Sketches::default();
+        let mut r = rect(0., 0., 10., 10., Op::Add);
+        r.auto = true;
+        auto.view_mut(ViewKind::Top).push(r);
+        assert!(is_defined(&auto));
     }
 
     #[test]

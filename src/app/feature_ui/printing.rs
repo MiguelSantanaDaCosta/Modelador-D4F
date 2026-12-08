@@ -49,7 +49,7 @@ impl App {
             .ok_or("Sem sólido para verificar: desenhe ou gere a caixa primeiro.")?;
         // a outra peça serve para medir a interferência da montagem
         let other = if self.other_sk.views.iter().flatten().next().is_some() {
-            solid::build(&self.other_sk, BuildOpts::default())
+            solid::build_defined(&self.other_sk, BuildOpts::default())
         } else {
             None
         };

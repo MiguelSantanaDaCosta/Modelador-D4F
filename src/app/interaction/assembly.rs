@@ -33,7 +33,7 @@ impl App {
                 sk.view_mut(v).push(s);
             }
         }
-        self.view3d.assembly_solid = solid::build(&sk, BuildOpts::default());
+        self.view3d.assembly_solid = solid::build_defined(&sk, BuildOpts::default());
         self.view3d.assembly_key = key;
     }
 }

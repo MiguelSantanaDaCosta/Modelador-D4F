@@ -42,7 +42,7 @@ impl App {
         let mut pieces: Vec<Piece> = match self.print.scope {
             ExportScope::Box => vec![Piece {
                 name: "Caixa".into(),
-                solid: solid::build(&self.sk, opts).ok_or_else(no_box)?,
+                solid: solid::build_defined(&self.sk, opts).ok_or_else(no_box)?,
                 color: box_color,
             }],
             ExportScope::Combination => {
@@ -52,7 +52,7 @@ impl App {
                     scale: 1.0,
                     ..opts
                 };
-                let base = solid::build(&self.sk, plain).ok_or_else(no_box)?;
+                let base = solid::build_defined(&self.sk, plain).ok_or_else(no_box)?;
                 let objs = objects(false);
                 let list: Vec<(u32, BoxMode, Solid)> = objs
                     .iter()

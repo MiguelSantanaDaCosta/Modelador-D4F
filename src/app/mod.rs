@@ -234,12 +234,16 @@ impl App {
             self.generate_enclosure(part, false);
         }
         if self.dirty {
-            self.solid = solid::build(&self.sk, BuildOpts::default());
+            self.solid = solid::build_defined(&self.sk, BuildOpts::default());
             self.solid_version += 1;
             self.dirty = false;
             ui.ctx().request_repaint();
             if self.solid.is_none() && self.sk.views.iter().any(|v| !v.is_empty()) {
-                self.status = "Sem sólido: desenhe ao menos uma forma 'Base'.".into();
+                self.status = if solid::constrained_axes(&self.sk).iter().any(|c| *c) {
+                    "Falta desenhar outra vista (Frontal ou Lateral) para gerar o 3D.".into()
+                } else {
+                    "Sem sólido: desenhe ao menos uma forma 'Base'.".into()
+                };
             }
         }
         let key = self.view3d.assembly_key;

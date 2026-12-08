@@ -4178,3 +4178,34 @@ fn polilinha_puxa_o_ponto_para_90_graus() {
     );
     assert!(pts[2].y > 20.0);
 }
+
+/// O 3D só nasce quando há vistas suficientes: uma vista sozinha só projeta
+/// a linha amarela nas outras.
+#[test]
+fn desenhar_uma_vista_nao_gera_3d_mas_duas_geram() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    let rect = |x0: f32, y0: f32, x1: f32, y1: f32| {
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(x0, y0),
+                max: Vec2::new(x1, y1),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        )
+    };
+    a.add_shape(ViewKind::Top, rect(0.0, -30.0, 40.0, 0.0));
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.solid.is_none(), "só a Superior: sem 3D");
+    assert!(
+        a.status.contains("Falta desenhar outra vista"),
+        "{}",
+        a.status
+    );
+    // a projeção nas outras vistas continua existindo
+    assert!(!a.projections(ViewKind::Front).is_empty());
+    a.add_shape(ViewKind::Front, rect(0.0, 0.0, 40.0, 20.0));
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.solid.is_some(), "Superior + Frontal geram o 3D");
+}
