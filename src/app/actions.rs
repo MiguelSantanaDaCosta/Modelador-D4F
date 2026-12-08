@@ -99,8 +99,7 @@ impl App {
     }
 
     pub(crate) fn load_project(&mut self) {
-        let res = std::fs::read_to_string(&self.project_path)
-            .map_err(|e| e.to_string())
+        let res = crate::safeio::ler_texto(&self.project_path, crate::safeio::MAX_PROJETO)
             .and_then(|s| serde_json::from_str::<Project>(&s).map_err(|e| e.to_string()));
         match res {
             Ok(mut p) => {

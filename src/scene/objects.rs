@@ -207,6 +207,11 @@ pub fn parse_obj(text: &str) -> Result<MeshData, String> {
                 .filter_map(|x| x.parse().ok())
                 .collect();
             if c.len() == 3 {
+                // "nan" e "inf" são aceitos por f32::parse e envenenam as
+                // contas e a combinação (Manifold); recusar na entrada.
+                if !c.iter().all(|x| x.is_finite() && x.abs() < 1e9) {
+                    return Err("OBJ com coordenada inválida (NaN, infinito ou absurda)".into());
+                }
                 verts.push(Vec3::new(c[0], c[1], c[2]));
             }
         } else if let Some(rest) = line.strip_prefix("f ") {
@@ -247,7 +252,7 @@ pub fn load_model(path: &str) -> Result<MeshData, String> {
             orient_outward(&mut m);
             m
         }
-        "obj" => parse_obj(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?,
+        "obj" => parse_obj(&crate::safeio::ler_texto(path, crate::safeio::MAX_MODELO)?)?,
         other => {
             return Err(format!(
                 "Formato .{other} não suportado (use STL, OBJ ou FCStd)"
@@ -322,6 +327,14 @@ mod tests {
 
     fn volume(o: &Object3D) -> f32 {
         o.to_solid().unwrap().volume()
+    }
+
+    #[test]
+    fn obj_com_nan_ou_infinito_e_recusado() {
+        for ruim in ["nan", "inf", "-inf", "1e30"] {
+            let t = format!("v {ruim} 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+            assert!(parse_obj(&t).is_err(), "{ruim}");
+        }
     }
 
     #[test]

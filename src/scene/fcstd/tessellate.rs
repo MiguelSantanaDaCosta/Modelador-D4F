@@ -30,6 +30,10 @@ impl Default for TessParams {
     }
 }
 
+/// Maior coordenada aceita na tesselação (mm): 1000 km. Acima disso o arquivo
+/// só pode estar corrompido ou forjado.
+const LIMITE_COORD: f64 = 1e9;
+
 /// Resultado: a malha e o que não deu para fazer.
 #[derive(Debug)]
 pub struct Tess {
@@ -489,6 +493,16 @@ fn triangulate(
         let mut poly = vec![];
         for (q, p3) in l.uv.iter().zip(&l.p3) {
             let s = sc(*q);
+            // Coordenadas absurdas (1e300 etc.) deixam o Delaunay girando e
+            // alocando sem fim; nenhuma peça real passa de alguns metros.
+            if !(s.x.abs() < LIMITE_COORD
+                && s.y.abs() < LIMITE_COORD
+                && p3.abs().max_element() < LIMITE_COORD)
+            {
+                return Err(
+                    "coordenada fora do limite razoável (BREP corrompido ou forjado)".into(),
+                );
+            }
             poly.push(s);
             verts.push(*p3);
             let h = cdt
@@ -502,7 +516,13 @@ fn triangulate(
         for i in 0..handles.len() {
             let (a, b) = (handles[i], handles[(i + 1) % handles.len()]);
             if a != b {
-                cdt.add_constraint_and_split(a, b, |pt| V { p: pt, id: NEW });
+                // A versão que divide arestas pode não terminar (e alocar sem
+                // fim) com contornos forjados que se cruzam; faces válidas não
+                // se cruzam, então o cruzamento vira erro.
+                if !cdt.can_add_constraint(a, b) {
+                    return Err("contorno da face se cruza (BREP inválido ou forjado)".into());
+                }
+                cdt.add_constraint(a, b);
             }
         }
         polys.push(poly);

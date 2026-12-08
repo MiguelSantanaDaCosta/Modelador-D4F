@@ -517,7 +517,7 @@ pub fn scan(root: &Path) -> Index {
 
 pub fn keep_package(path: &Path, root: &Path) -> Result<(), String> {
     use std::hash::{Hash, Hasher};
-    let data = std::fs::read(path).map_err(|e| e.to_string())?;
+    let data = crate::safeio::ler(path, crate::safeio::MAX_MODELO)?;
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     data.hash(&mut hash);
     let dir = root.join("packages");
@@ -549,9 +549,9 @@ fn zip_names(z: &mut zip::ZipArchive<std::fs::File>) -> Vec<String> {
 
 fn read_zip_entry(z: &mut zip::ZipArchive<std::fs::File>, name: &str) -> Option<String> {
     let mut f = z.by_name(name).ok()?;
-    let mut s = String::new();
-    f.read_to_string(&mut s).ok()?;
-    Some(s)
+    // 64 MiB bastam para qualquer .fz/.fzp/.svg legítimo; o teto barra zip bombs
+    let bytes = crate::safeio::ler_de(&mut f, 64 << 20).ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn zip_images(
@@ -719,6 +719,12 @@ pub fn render_svg(svg: &str, width: u32, height: u32, background: [u8; 4]) -> Op
         "text { font-family: 'Noto Sans', 'DejaVu Sans', 'Liberation Sans', sans-serif; }"
             .to_string(),
     );
+    // SVGs vêm de pacotes de terceiros: nunca abrir caminhos do disco por
+    // `<image href="/etc/...">`. Só imagens embutidas (data:) são aceitas.
+    options.image_href_resolver = resvg::usvg::ImageHrefResolver {
+        resolve_string: Box::new(|_, _| None),
+        ..Default::default()
+    };
     let tree = resvg::usvg::Tree::from_str(svg, &options).ok()?;
     let size = tree.size();
     if !size.width().is_finite()

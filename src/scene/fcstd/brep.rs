@@ -319,6 +319,13 @@ struct Scan<'a> {
 
 type R<T> = Result<T, String>;
 
+/// Maior grau aceito para B-splines (o OpenCASCADE limita a 25).
+const MAX_GRAU: usize = 1024;
+/// Máximo de nós (contando as multiplicidades) por curva ou direção.
+const MAX_NOS: usize = 1 << 22;
+/// Maior potência numa localização composta (na prática é 1 ou -1).
+const MAX_POTENCIA: u64 = 1024;
+
 impl<'a> Scan<'a> {
     fn new(s: &'a str) -> Self {
         Scan { s, i: 0 }
@@ -359,6 +366,29 @@ impl<'a> Scan<'a> {
     fn uint(&mut self) -> R<usize> {
         let v = self.int()?;
         usize::try_from(v).map_err(|_| format!("índice negativo no BREP: {v}"))
+    }
+
+    /// Quantidade de itens que o arquivo promete. Cada item ocupa ao menos um
+    /// byte, então uma contagem maior que o texto restante é mentira: recusar
+    /// evita alocar gigabytes por causa de um número forjado.
+    fn count(&mut self) -> R<usize> {
+        let n = self.uint()?;
+        let restante = self.s.len().saturating_sub(self.i);
+        if n > restante {
+            return Err(format!(
+                "contagem {n} maior que o arquivo inteiro (BREP corrompido ou forjado)"
+            ));
+        }
+        Ok(n)
+    }
+
+    /// Grau de curva/superfície, limitado ao que existe na prática.
+    fn degree(&mut self) -> R<usize> {
+        let n = self.uint()?;
+        if n > MAX_GRAU {
+            return Err(format!("grau {n} fora do limite ({MAX_GRAU})"));
+        }
+        Ok(n)
     }
 
     fn real(&mut self) -> R<f64> {
@@ -436,6 +466,9 @@ fn parse_location_table(sc: &mut Scan, n: usize) -> R<Vec<DAffine3>> {
                     .get(idx as usize - 1)
                     .ok_or("localização composta aponta para uma ainda não lida")?;
                 let unit = if pow < 0 { base.inverse() } else { base };
+                if pow.unsigned_abs() > MAX_POTENCIA {
+                    return Err(format!("potência {pow} fora do limite na localização"));
+                }
                 for _ in 0..pow.unsigned_abs() {
                     // os itens seguintes entram pela esquerda (decidido contra
                     // arquivos reais: é a ordem em que a geometria fecha)
@@ -455,6 +488,9 @@ fn knots_from_pairs(sc: &mut Scan, n: usize) -> R<Vec<f64>> {
     for _ in 0..n {
         let v = sc.real()?;
         let m = sc.uint()?;
+        if knots.len().saturating_add(m) > MAX_NOS {
+            return Err(format!("multiplicidade de nós {m} fora do limite"));
+        }
         knots.extend(std::iter::repeat_n(v, m));
     }
     Ok(knots)
@@ -476,9 +512,9 @@ fn read_poles(sc: &mut Scan, n: usize, rational: bool, dim: usize) -> R<(Vec<DVe
 fn read_bspline(sc: &mut Scan, dim: usize) -> R<Nurbs> {
     let rational = sc.int()? != 0;
     let periodic = sc.int()? != 0;
-    let degree = sc.uint()?;
-    let np = sc.uint()?;
-    let nk = sc.uint()?;
+    let degree = sc.degree()?;
+    let np = sc.count()?;
+    let nk = sc.count()?;
     let (poles, weights) = read_poles(sc, np, rational, dim)?;
     let knots = knots_from_pairs(sc, nk)?;
     Ok(Nurbs {
@@ -492,7 +528,7 @@ fn read_bspline(sc: &mut Scan, dim: usize) -> R<Nurbs> {
 
 fn read_bezier(sc: &mut Scan, dim: usize) -> R<Nurbs> {
     let rational = sc.int()? != 0;
-    let degree = sc.uint()?;
+    let degree = sc.degree()?;
     let (poles, weights) = read_poles(sc, degree + 1, rational, dim)?;
     let mut knots = vec![0.0; degree + 1];
     knots.extend(vec![1.0; degree + 1]);
@@ -605,22 +641,26 @@ fn read_surface_spline(sc: &mut Scan, bezier: bool) -> R<NurbsSurface> {
     let (uper, vper, udeg, vdeg, nu, nv, nuk, nvk);
     if bezier {
         (uper, vper) = (false, false);
-        udeg = sc.uint()?;
-        vdeg = sc.uint()?;
+        udeg = sc.degree()?;
+        vdeg = sc.degree()?;
         (nu, nv) = (udeg + 1, vdeg + 1);
         (nuk, nvk) = (2, 2);
     } else {
         uper = sc.int()? != 0;
         vper = sc.int()? != 0;
-        udeg = sc.uint()?;
-        vdeg = sc.uint()?;
-        nu = sc.uint()?;
-        nv = sc.uint()?;
-        nuk = sc.uint()?;
-        nvk = sc.uint()?;
+        udeg = sc.degree()?;
+        vdeg = sc.degree()?;
+        nu = sc.count()?;
+        nv = sc.count()?;
+        nuk = sc.count()?;
+        nvk = sc.count()?;
     }
     let rational = urat || vrat;
-    let (poles, weights) = read_poles(sc, nu * nv, rational, 3)?;
+    let total = nu
+        .checked_mul(nv)
+        .filter(|t| *t <= sc.s.len().saturating_sub(sc.i))
+        .ok_or("grade de polos maior que o arquivo (BREP forjado)")?;
+    let (poles, weights) = read_poles(sc, total, rational, 3)?;
     let (uknots, vknots) = if bezier {
         let mut u = vec![0.0; udeg + 1];
         u.extend(vec![1.0; udeg + 1]);
@@ -811,8 +851,8 @@ fn read_edge_reps(sc: &mut Scan) -> R<Vec<EdgeRep>> {
 /// malha é refeita a partir das superfícies.
 fn skip_triangulations(sc: &mut Scan, n: usize) -> R<()> {
     for _ in 0..n {
-        let nodes = sc.uint()?;
-        let tris = sc.uint()?;
+        let nodes = sc.count()?;
+        let tris = sc.count()?;
         let has_uv = sc.int()? != 0;
         let _deflection = sc.real()?;
         for _ in 0..nodes * 3 {
@@ -862,7 +902,7 @@ pub fn parse(text: &str) -> R<Brep> {
     };
     loop {
         let sec = sc.word()?;
-        let n = sc.uint()?;
+        let n = sc.count()?;
         match sec {
             "Locations" => brep.locations = parse_location_table(&mut sc, n)?,
             "Curve2ds" => {

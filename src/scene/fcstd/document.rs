@@ -1,8 +1,8 @@
 //! Contêiner `.FCStd` (um zip) e seu `Document.xml`: lista os objetos com
 //! rótulo, visibilidade e o arquivo da forma (`*.brp`).
 
+use crate::safeio::{MAX_ENTRADA_ZIP, MAX_MODELO, ler_de};
 use glam::{DMat4, DQuat, DVec3};
-use std::io::Read;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct FcLink {
@@ -284,15 +284,13 @@ impl FcStd {
             let mut f = zip
                 .by_name("Document.xml")
                 .map_err(|_| "o FCStd não tem Document.xml".to_string())?;
-            let mut s = String::new();
-            f.read_to_string(&mut s).map_err(|e| e.to_string())?;
-            s
+            String::from_utf8(ler_de(&mut f, MAX_ENTRADA_ZIP)?)
+                .map_err(|_| "Document.xml não é UTF-8".to_string())?
         };
         let mut objects = parse_document(&xml)?;
         // Documentos antigos guardam Visibility apenas no GuiDocument.xml.
         if let Ok(mut gui) = zip.by_name("GuiDocument.xml") {
-            let mut text = String::new();
-            gui.read_to_string(&mut text).map_err(|e| e.to_string())?;
+            let text = String::from_utf8_lossy(&ler_de(&mut gui, MAX_ENTRADA_ZIP)?).into_owned();
             let doc = roxmltree::Document::parse(&text)
                 .map_err(|e| format!("GuiDocument.xml inválido: {e}"))?;
             for vp in doc.descendants().filter(|n| n.has_tag_name("ViewProvider")) {
@@ -318,8 +316,8 @@ impl FcStd {
     }
 
     pub fn open(path: &str) -> Result<Self, String> {
-        let bytes =
-            std::fs::read(path).map_err(|e| format!("não foi possível ler o arquivo: {e}"))?;
+        let bytes = crate::safeio::ler(path, MAX_MODELO)
+            .map_err(|e| format!("não foi possível ler o arquivo: {e}"))?;
         Self::from_bytes(bytes)
     }
 
@@ -329,8 +327,7 @@ impl FcStd {
             .zip
             .by_name(name)
             .map_err(|_| format!("arquivo '{name}' não está no FCStd"))?;
-        let mut b = vec![];
-        f.read_to_end(&mut b).map_err(|e| e.to_string())?;
+        let b = ler_de(&mut f, MAX_ENTRADA_ZIP)?;
         Ok(String::from_utf8_lossy(&b).into_owned())
     }
 

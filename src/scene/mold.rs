@@ -499,7 +499,7 @@ pub fn load_user_library(dir: &str) -> Vec<Component> {
     if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd.flatten() {
             if e.path().extension().is_some_and(|x| x == "json") {
-                if let Ok(s) = std::fs::read_to_string(e.path()) {
+                if let Ok(s) = crate::safeio::ler_texto(e.path(), 1 << 20) {
                     if let Ok(c) = serde_json::from_str::<Component>(&s) {
                         out.push(c);
                     }
@@ -513,7 +513,7 @@ pub fn load_user_library(dir: &str) -> Vec<Component> {
 /// Lê STL (binário ou ASCII). Converte Z-para-cima (STL) para Y-para-cima (modelo)
 /// e põe o canto mínimo na origem. Retorna (tamanho, malha).
 pub fn load_stl(path: &str) -> Result<(Vec3, MeshData), String> {
-    let data = std::fs::read(path).map_err(|e| e.to_string())?;
+    let data = crate::safeio::ler(path, crate::safeio::MAX_MODELO)?;
     let mut raw: Vec<Vec3> = vec![];
     let is_binary = data.len() >= 84 && {
         let n = u32::from_le_bytes([data[80], data[81], data[82], data[83]]) as usize;
@@ -550,6 +550,12 @@ pub fn load_stl(path: &str) -> Result<(Vec3, MeshData), String> {
     }
     if raw.len() < 3 || raw.len() % 3 != 0 {
         return Err("STL inválido ou vazio".into());
+    }
+    if !raw
+        .iter()
+        .all(|v| v.is_finite() && v.abs().max_element() < 1e9)
+    {
+        return Err("STL com coordenada inválida (NaN, infinito ou absurda)".into());
     }
     let conv: Vec<Vec3> = raw.iter().map(|v| Vec3::new(v.x, v.z, -v.y)).collect();
     let lo = conv.iter().fold(Vec3::splat(f32::MAX), |a, b| a.min(*b));
