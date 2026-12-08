@@ -4,6 +4,7 @@ mod dialogs;
 mod e2e_tests;
 mod editing;
 mod export_parts;
+mod feature_ui;
 mod flow;
 mod help;
 mod icons;

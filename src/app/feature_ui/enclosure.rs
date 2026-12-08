@@ -1,6 +1,6 @@
-use super::*;
 use crate::app::*;
 use crate::egui;
+use crate::enclosure::*;
 use crate::ports::{self, PortKind};
 use crate::sketch::ViewKind;
 use eframe::egui::{Align2, Color32, FontId, Sense, Stroke, StrokeKind};

@@ -13,7 +13,6 @@ mod generate;
 mod mechanical;
 mod openings;
 mod params;
-mod ui;
 
 use crate::mold::{PlacedMold, view_rect};
 use crate::ports::{self, PortKind};
