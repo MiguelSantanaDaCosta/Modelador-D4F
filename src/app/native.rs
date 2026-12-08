@@ -59,6 +59,11 @@ pub(crate) fn run() -> eframe::Result {
         },
         Box::new(|_cc| {
             let mut app = App::new();
+            // captura de diagnóstico não deve deixar autosave nem pedir recuperação
+            if std::env::var_os("MODELADOR_CAPTURA").is_some() {
+                app.auto.arquivo = None;
+                app.auto.oferta = None;
+            }
             app.iniciar_autosave();
             for path in std::env::args_os().skip(1) {
                 app.import_model(&path.to_string_lossy());

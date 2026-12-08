@@ -16,7 +16,8 @@ configuração global do Git (URLs reescritas para SSH) isso trava, e qualquer
 diferença de ambiente entre duas execuções do cargo recompila todo o C++. Com a
 variável fixada, `cargo run --release` funciona do mesmo jeito em qualquer
 terminal e reaproveita o cache.
-A dependência nativa requer CMake e compilador C++.
+A dependência nativa requer CMake e compilador C++, **ou** as bibliotecas já
+prontas do Manifold: veja [`docs/BUILD.md`](docs/BUILD.md) (`scripts/build-prebuilt.sh`).
 
 ## Fluxo rápido: projeto Fritzing → caixa
 
