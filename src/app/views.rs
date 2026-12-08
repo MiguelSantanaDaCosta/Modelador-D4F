@@ -654,6 +654,9 @@ impl App {
                     } else {
                         self.guide_hit(kind, p, 6.0 / vw.zoom.max(0.001))
                     };
+                    // clicar de novo no que já está selecionado tira a seleção
+                    let (prev, prev_guide, prev_mold) =
+                        (self.selected, self.sel_guide, self.sel_mold);
                     self.selected = hit.map(|h| (kind, h));
                     self.sel_guide = gh.map(|g| (kind, g));
                     self.sel_mold = if hit.is_none() && gh.is_none() {
@@ -661,6 +664,15 @@ impl App {
                     } else {
                         None
                     };
+                    if self.selected.is_some() && self.selected == prev {
+                        self.selected = None;
+                    }
+                    if self.sel_guide.is_some() && self.sel_guide == prev_guide {
+                        self.sel_guide = None;
+                    }
+                    if self.sel_mold.is_some() && self.sel_mold == prev_mold {
+                        self.sel_mold = None;
+                    }
                 }
                 if resp.drag_stopped() {
                     // aplica a posição em que o botão foi solto (o egui atrasa a

@@ -4367,3 +4367,65 @@ fn clicar_na_aba_ativa_recolhe_a_barra() {
         altura(&a)
     );
 }
+
+/// Clicar de novo no que já está selecionado tira a seleção (formas, objetos, abas).
+#[test]
+fn clicar_de_novo_tira_a_selecao() {
+    // forma numa vista 2D
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.snap = 0.0;
+    a.obj_snap = false;
+    a.add_shape(
+        ViewKind::Top,
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::new(-20.0, -20.0),
+                max: Vec2::new(20.0, 20.0),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        ),
+    );
+    a.set_tool(Tool::Select);
+    a.selected = None;
+    frame(&ctx, &mut a, vec![]);
+    let c = to_screen(
+        a.layout_area,
+        a.views[ViewKind::Top.index()],
+        Vec2::new(5.0, 5.0),
+    );
+    let clique = |a: &mut App| {
+        frame(&ctx, a, vec![egui::Event::PointerMoved(c)]);
+        frame(&ctx, a, vec![press(c, true)]);
+        frame(&ctx, a, vec![press(c, false)]);
+        frame(&ctx, a, vec![]);
+    };
+    clique(&mut a);
+    assert_eq!(a.selected, Some((ViewKind::Top, 0)), "1º clique seleciona");
+    // intervalo longo para não virar duplo clique
+    frame_at(&ctx, &mut a, 5.0, vec![]);
+    clique(&mut a);
+    assert_eq!(a.selected, None, "2º clique tira a seleção");
+
+    // objetos 3D e componentes (listas)
+    a.obj.selected = vec![7];
+    a.select_object(7, false);
+    assert!(a.obj.selected.is_empty());
+    a.select_object(7, false);
+    assert_eq!(a.obj.selected, vec![7]);
+
+    // aba da barra de comandos
+    a.chrome.ribbon_open = true;
+    a.ribbon = RibbonTab::Components;
+    a.toggle_ribbon_tab(RibbonTab::Components);
+    assert!(!a.chrome.ribbon_open, "a ativa recolhe");
+    a.toggle_ribbon_tab(RibbonTab::Components);
+    assert!(a.chrome.ribbon_open, "de novo abre");
+    a.toggle_ribbon_tab(RibbonTab::Print);
+    assert!(
+        a.chrome.ribbon_open && a.ribbon == RibbonTab::Print,
+        "outra aba só troca"
+    );
+}

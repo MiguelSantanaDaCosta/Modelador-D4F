@@ -112,6 +112,11 @@ impl App {
                     });
                 }
                 if let Some(i) = pick {
+                    // clicar de novo no selecionado tira a seleção
+                    if self.sel_mold == Some(i) {
+                        self.sel_mold = None;
+                        return;
+                    }
                     self.sel_mold = Some(i);
                     self.selected = None;
                     self.sel_guide = None;
@@ -198,6 +203,16 @@ impl App {
                     }
                 }
                 if let Some(i) = pick {
+                    let on = self.selected.is_some_and(|(v, j)| {
+                        v == view
+                            && (j == i
+                                || (self.sk.view(view)[i].group != 0
+                                    && self.sk.view(view)[j].group == self.sk.view(view)[i].group))
+                    });
+                    if on {
+                        self.selected = None;
+                        return;
+                    }
                     self.select_shape_from_tree(view, i);
                 }
             });
@@ -229,6 +244,10 @@ impl App {
                     }
                 }
                 if let Some(g) = pick {
+                    if self.sel_guide == Some(g) {
+                        self.sel_guide = None;
+                        return;
+                    }
                     self.sel_guide = Some(g);
                     self.selected = None;
                     self.sel_mold = None;

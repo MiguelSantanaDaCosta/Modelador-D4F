@@ -67,7 +67,12 @@ impl App {
         for i in 0..self.molds.len() {
             let n = self.molds[i].comp.name.clone();
             if ui.selectable_label(self.sel_mold == Some(i), n).clicked() {
-                self.sel_mold = Some(i);
+                // clicar de novo no selecionado tira a seleção
+                self.sel_mold = if self.sel_mold == Some(i) {
+                    None
+                } else {
+                    Some(i)
+                };
                 self.sel_guide = None;
             }
         }

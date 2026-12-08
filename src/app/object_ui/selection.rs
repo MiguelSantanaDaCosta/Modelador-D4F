@@ -19,6 +19,9 @@ impl App {
             } else {
                 self.obj.selected.push(id);
             }
+        } else if self.obj.selected == [id] {
+            // clicar de novo no único selecionado tira a seleção
+            self.obj.selected.clear();
         } else {
             self.obj.selected = vec![id];
         }

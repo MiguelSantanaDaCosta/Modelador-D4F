@@ -481,7 +481,11 @@ impl App {
                                 );
                                 response.dnd_set_drag_payload(DragPayload::Fritzing(*i));
                                 if response.clicked() {
-                                    new_sel = Some(*i);
+                                    if self.fz.sel == Some(*i) {
+                                        self.fz.sel = None;
+                                    } else {
+                                        new_sel = Some(*i);
+                                    }
                                 }
                             });
                         }

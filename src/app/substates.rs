@@ -81,6 +81,10 @@ pub(crate) struct Chrome {
     pub(crate) side_content_w: f32,
     /// Largura disponível para esse conteúdo (painel menos as margens).
     pub(crate) side_avail_w: f32,
+    /// Barra de comandos aberta (o padrão é recolhida).
+    pub(crate) ribbon_open: bool,
+    /// O objeto 3D sob o clique já estava selecionado quando o botão foi apertado?
+    pub(crate) obj_was_selected: bool,
 }
 
 impl Default for Chrome {
@@ -99,6 +103,8 @@ impl Default for Chrome {
             cmd: Default::default(),
             side_content_w: 0.0,
             side_avail_w: 0.0,
+            ribbon_open: false,
+            obj_was_selected: false,
         }
     }
 }

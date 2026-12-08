@@ -95,7 +95,31 @@ impl App {
             .on_hover_text(hint)
             .clicked()
         {
-            self.set_tool(tool);
+            // clicar de novo na ferramenta ativa a desliga (volta a Selecionar)
+            self.set_tool(if self.tool == tool {
+                Tool::Select
+            } else {
+                tool
+            });
+        }
+    }
+
+    /// Clicar numa aba: abre a barra nela; clicar de novo na ativa recolhe a barra.
+    pub(crate) fn toggle_ribbon_tab(&mut self, t: RibbonTab) {
+        if self.ribbon == t && self.chrome.ribbon_open {
+            self.chrome.ribbon_open = false;
+        } else {
+            self.select_ribbon_tab(t);
+            self.chrome.ribbon_open = true;
+        }
+    }
+
+    /// Botão de aba lateral na barra: clicar no que já está ativo recolhe a barra.
+    fn side_tab_button(&mut self, tab: Tab) {
+        if self.tab == tab && self.chrome.ribbon_open {
+            self.chrome.ribbon_open = false;
+        } else {
+            self.tab = tab;
         }
     }
 
@@ -106,8 +130,7 @@ impl App {
 
     /// Barra superior: abas, acesso rápido e comandos da aba ativa.
     pub(crate) fn ribbon_bar(&mut self, ui: &mut Ui) {
-        let open_id = egui::Id::unique("ribbon_open");
-        let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false); // recolhida por padrão: mais espaço para o desenho
+        let mut open = self.chrome.ribbon_open; // recolhida por padrão: mais espaço para o desenho
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             if ui
@@ -133,13 +156,9 @@ impl App {
                         .min_size(egui::vec2(84.0, 24.0)),
                 );
                 if r.clicked() {
-                    if on && open {
-                        // clicar de novo na aba ativa recolhe a barra
-                        open = false;
-                    } else {
-                        self.select_ribbon_tab(t);
-                        open = true;
-                    }
+                    self.chrome.ribbon_open = open;
+                    self.toggle_ribbon_tab(t);
+                    open = self.chrome.ribbon_open;
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -183,7 +202,7 @@ impl App {
                 }
             });
         });
-        ui.data_mut(|d| d.insert_temp(open_id, open));
+        self.chrome.ribbon_open = open;
         if !open {
             return;
         }
@@ -348,8 +367,12 @@ impl App {
                     .on_hover_text(hint)
                     .clicked()
                 {
-                    self.finish.set_kind(kind);
-                    self.set_tool(Tool::Finish);
+                    if on {
+                        self.set_tool(Tool::Select);
+                    } else {
+                        self.finish.set_kind(kind);
+                        self.set_tool(Tool::Finish);
+                    }
                     self.tab = Tab::Finish;
                 }
             }
@@ -488,13 +511,13 @@ impl App {
             .on_hover_text("Buscar peças do Fritzing ou importar um projeto .fzz")
             .clicked()
             {
-                self.tab = Tab::Fritz;
+                self.side_tab_button(Tab::Fritz);
             }
             if command_button(ui, Icon::Chip, "Moldes", self.tab == Tab::Molds, true)
                 .on_hover_text("Posição, medidas e conectores dos componentes no projeto")
                 .clicked()
             {
-                self.tab = Tab::Molds;
+                self.side_tab_button(Tab::Molds);
             }
             if command_button(
                 ui,
@@ -506,7 +529,7 @@ impl App {
             .on_hover_text("Importar STL/OBJ, selecionar e transformar objetos")
             .clicked()
             {
-                self.tab = Tab::Objects;
+                self.side_tab_button(Tab::Objects);
             }
         });
     }

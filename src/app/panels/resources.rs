@@ -118,7 +118,11 @@ impl App {
             .selectable_label(self.tool == Tool::Finish, "Colocar na face (clicar no 3D)")
             .clicked()
         {
-            self.set_tool(Tool::Finish);
+            self.set_tool(if self.tool == Tool::Finish {
+                Tool::Select
+            } else {
+                Tool::Finish
+            });
         }
         ui.separator();
         ui.label("Aparência no 3D (só visual)");

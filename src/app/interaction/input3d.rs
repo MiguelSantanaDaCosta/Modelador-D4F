@@ -198,12 +198,19 @@ impl App {
                 obj_hit.filter(|(_, t)| self.tab == Tab::Objects || nearest.is_none_or(|n| *t < n))
             {
                 let ctrl = ui.input(|i| i.modifiers.command);
+                if ui.input(|i| i.pointer.primary_pressed()) {
+                    self.chrome.obj_was_selected = self.is_object_selected(id);
+                }
                 if ctrl {
                     if resp.clicked_by(PointerButton::Primary) {
                         self.select_object(id, true);
                     }
                 } else if !self.is_object_selected(id) {
                     self.select_object(id, false);
+                } else if resp.clicked_by(PointerButton::Primary) && self.chrome.obj_was_selected {
+                    // clicar de novo no objeto já selecionado tira a seleção
+                    self.obj.selected.retain(|x| *x != id);
+                    self.chrome.obj_was_selected = false;
                 }
                 if resp.drag_started() && self.is_object_selected(id) {
                     self.begin_object_drag(wstart.origin + wstart.dir * t);

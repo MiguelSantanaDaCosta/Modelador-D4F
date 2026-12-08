@@ -284,7 +284,7 @@ impl App {
                 }
                 let r = step_chip(ui, i + 1, step, state, self.ribbon == step.ribbon());
                 if r.clicked() {
-                    self.select_ribbon_tab(step.ribbon());
+                    self.toggle_ribbon_tab(step.ribbon());
                 }
                 r.on_hover_text(format!(
                     "{}{}",

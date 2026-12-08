@@ -553,7 +553,11 @@ impl App {
             )
             .clicked()
         {
-            self.set_tool(Tool::Feature);
+            self.set_tool(if self.tool == Tool::Feature {
+                Tool::Select
+            } else {
+                Tool::Feature
+            });
         }
         let handle = ui.add(
             egui::Label::new("↗ Arraste este recurso para o 2D ou uma face 3D")
