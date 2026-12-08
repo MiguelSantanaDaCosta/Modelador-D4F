@@ -15,7 +15,7 @@ Regras de cada item: um pacote por vez, com testes, `fmt`/`clippy` limpos, commi
 ## B. Edição estilo AutoCAD
 | # | Item | Critério de pronto | Estado |
 |---|---|---|---|
-| B1 | **Seleção múltipla** (Ctrl+clique, janela de seleção, "selecionar camada") | várias formas selecionadas movem, copiam, apagam e giram juntas; desfazer em um passo | ⬜ |
+| B1 | **Seleção múltipla** (Ctrl+clique, janela de seleção, "selecionar camada") | várias formas selecionadas movem, copiam, apagam e giram juntas; desfazer em um passo | ✅ |
 | B2 | Mover, copiar, espelhar e deslocar com ponto base (comandos M, CO, MI, O) | digitar distância/ângulo ou clicar base e destino; snaps valem | ⬜ |
 | B3 | Aparar e estender (TR, EX); filete e chanfro nos cantos (F, CHA) | operam em polilinhas, retângulos e guias | ⬜ |
 | B4 | Polar e 90° na linha de construção e na ranhura | mesmo comportamento da polilinha | ⬜ |

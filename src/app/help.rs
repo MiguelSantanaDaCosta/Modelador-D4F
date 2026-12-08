@@ -4,7 +4,7 @@ use super::layout::PANES;
 use super::*;
 
 /// Atalhos de teclado (tecla, o que faz).
-pub(crate) const SHORTCUTS: [(&str, &str); 14] = [
+pub(crate) const SHORTCUTS: [(&str, &str); 15] = [
     ("Ctrl+Z", "Desfazer"),
     ("Ctrl+Y  ou  Ctrl+Shift+Z", "Refazer"),
     ("Ctrl+S", "Salvar o projeto"),
@@ -19,6 +19,10 @@ pub(crate) const SHORTCUTS: [(&str, &str); 14] = [
     (
         "Ctrl+D",
         "Duplicar a seleção (forma, recurso, componente ou linha)",
+    ),
+    (
+        "Ctrl+clique · arrastar no vazio",
+        "Soma ou tira formas da seleção · seleção por janela (esquerda para a direita: só o que cabe inteiro; direita para a esquerda: também o que cruza)",
     ),
     (
         "Setas",
