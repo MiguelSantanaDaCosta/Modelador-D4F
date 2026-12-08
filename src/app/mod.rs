@@ -166,14 +166,14 @@ impl App {
         // Em janelas estreitas (comum quando o gerenciador de janelas divide a
         // tela), o painel não pode engolir as quatro vistas.
         let screen_w = ui.available_width();
-        let panel_default = (screen_w * 0.30).clamp(300.0, 370.0);
-        let panel_max = (screen_w * 0.40).clamp(300.0, 440.0);
+        let panel_default = (screen_w * 0.18).clamp(230.0, 270.0);
+        let panel_max = (screen_w * 0.45).clamp(300.0, 640.0);
         self.sync_ribbon();
         egui::Panel::top("ribbon").show(ui, |ui| self.ribbon_bar(ui));
         egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
         egui::Panel::left("painel")
             .default_size(panel_default)
-            .min_size(290.0)
+            .min_size(200.0)
             .max_size(panel_max)
             .resizable(true)
             .show(ui, |ui| self.side_panel(ui));
