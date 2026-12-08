@@ -143,7 +143,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = 4.0;
             if ui
                 .add(
-                    egui::Button::new(if open { "▾" } else { "▸" })
+                    egui::Button::new(if open { "▼" } else { "▶" })
                         .min_size(egui::vec2(24.0, 24.0)),
                 )
                 .on_hover_text(if open {

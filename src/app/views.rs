@@ -1055,7 +1055,7 @@ fn draw_polar_info(
                 ],
                 Stroke::new(1.5, verde),
             ));
-            texto += " ⟂";
+            texto += " (reto)";
         } else {
             let arco: Vec<Pos2> = (0..=16)
                 .map(|i| {

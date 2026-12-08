@@ -35,3 +35,7 @@ serde_json = "1.0.157"
 spade = "2.15.1"
 svgtypes = "0.16.2"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+# Capturas de tela da documentação sem abrir janela (scripts/capturas.sh)
+egui_kittest = { version = "0.37.0", features = ["wgpu"] }

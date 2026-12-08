@@ -6,62 +6,32 @@
 #
 #   scripts/capturas.sh                 # todos os cenários
 #   scripts/capturas.sh polilinha-oca   # só alguns (não apaga as outras)
-#   LARGURA=1500 ALTURA=900 scripts/capturas.sh
 #
-# Abre a janela do programa por alguns segundos para cada cenário. No Hyprland
-# a janela é posta flutuante e redimensionada; em outros ambientes o tamanho
-# fica o que o gerenciador de janelas der.
+# NÃO abre janela, NÃO usa monitor, teclado nem mouse: a interface é desenhada
+# fora da tela (egui_kittest + wgpu), então dá para rodar enquanto você trabalha.
+# FONTE_FALLBACK=/caminho/fonte.ttf troca a fonte de reserva dos símbolos.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BIN=${BIN:-target/release/modelador3d}
 OUT=docs/capturas
-LARGURA=${LARGURA:-1500}
-ALTURA=${ALTURA:-900}
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$OUT"
 
 cargo build --release -q
-"$BIN" --cenarios > "$TMP/cenarios.json"
+target/release/modelador3d --cenarios > "$TMP/cenarios.json"
 if [ $# -gt 0 ]; then
   TODOS=0
-  NOMES=("$@")
+  export CENARIOS=$(IFS=,; echo "$*")
 else
   TODOS=1
-  mapfile -t NOMES < <(python3 -I -c 'import json,sys;[print(c["nome"]) for c in json.load(open(sys.argv[1]))]' "$TMP/cenarios.json")
 fi
 
-pular="$TMP/puladas.txt"; : > "$pular"
-for nome in "${NOMES[@]}"; do
-  destino="$OUT/$nome.png"
-  MODELADOR_CENARIO="$nome" MODELADOR_CAPTURA="$TMP/$nome.png" MODELADOR_CAPTURA_QUADROS=${QUADROS:-100} \
-    "$BIN" 2> "$TMP/$nome.log" &
-  pid=$!
-  if command -v hyprctl >/dev/null && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
-    for _ in $(seq 1 40); do
-      if hyprctl clients -j 2>/dev/null | grep -q "\"pid\": $pid,"; then
-        # só a janela deste processo (pid): nunca mexe em outras janelas.
-        # Hyprland com configuração em Lua (0.55+) e, se falhar, a sintaxe antiga.
-        hyprctl dispatch "hl.dsp.window.float({ action = 'set', window = 'pid:$pid' })" >/dev/null 2>&1 \
-          || hyprctl dispatch setfloating "pid:$pid" >/dev/null 2>&1 || true
-        hyprctl dispatch "hl.dsp.window.resize({ x = $LARGURA, y = $ALTURA, relative = false, window = 'pid:$pid' })" >/dev/null 2>&1 \
-          || hyprctl dispatch resizewindowpixel "exact $LARGURA $ALTURA,pid:$pid" >/dev/null 2>&1 || true
-        break
-      fi
-      sleep 0.1
-    done
-  fi
-  set +e; wait "$pid"; rc=$?; set -e
-  if [ "$rc" -eq 0 ] && [ -s "$TMP/$nome.png" ]; then
-    mv "$TMP/$nome.png" "$destino"
-    echo "ok       $nome"
-  else
-    motivo=$(grep -h "ignorado\|Não foi possível" "$TMP/$nome.log" | head -1 || true)
-    echo "$nome	${motivo:-falhou (código $rc)}" >> "$pular"
-    rm -f "$destino"
-    echo "pulado   $nome  ${motivo:-}"
-  fi
-done
+SAIDA="$OUT" cargo test --release -q gerar_capturas_da_documentacao -- --ignored --nocapture 2>&1 \
+  | tee "$TMP/saida.txt" | grep -E "^(OK|PULADO)" || true
+grep -q "test result: ok" "$TMP/saida.txt" || { cat "$TMP/saida.txt"; echo "falhou ao gerar as capturas"; exit 1; }
+
+: > "$TMP/puladas.txt"
+grep '^PULADO ' "$TMP/saida.txt" | sed -E 's/^PULADO ([^:]+): (.*)$/\1\t\2/' > "$TMP/puladas.txt" || true
 
 if [ "$TODOS" -eq 1 ]; then
   # apaga capturas que não pertencem mais a nenhum cenário
@@ -73,5 +43,5 @@ for f in os.listdir(sys.argv[2]):
         os.remove(os.path.join(sys.argv[2], f)); print("apagada  ", f)
 PY
 fi
-python3 -I scripts/gerar_funcionalidades.py "$TMP/cenarios.json" "$OUT" "$pular"
+python3 -I scripts/gerar_funcionalidades.py "$TMP/cenarios.json" "$OUT" "$TMP/puladas.txt"
 echo "pronto: docs/FUNCIONALIDADES.md"

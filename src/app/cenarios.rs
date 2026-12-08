@@ -4,6 +4,8 @@
 //! Para documentar uma funcionalidade nova: acrescente uma entrada em
 //! [`CENARIOS`], monte o estado em [`aplicar`] e rode o script. Ele refaz todas
 //! as capturas, apaga as que sobraram e reescreve `docs/FUNCIONALIDADES.md`.
+//! As capturas são desenhadas fora da tela (sem janela, sem usar o teclado nem
+//! o mouse do usuário): ver `capturas_docs.rs`.
 
 use super::*;
 use crate::render::Perspectiva;
@@ -293,7 +295,7 @@ pub(crate) fn aplicar(app: &mut App, nome: &str) -> Result<(), String> {
             app.selecionar_janela(
                 ViewKind::Top,
                 Vec2::new(-4.0, 4.0),
-                Vec2::new(44.0, -34.0),
+                Vec2::new(64.0, -34.0),
                 false,
             );
             app.layout.focus = Some(Pane::Flat(ViewKind::Top));

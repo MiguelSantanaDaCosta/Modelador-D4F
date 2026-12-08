@@ -1,4 +1,6 @@
 mod actions;
+#[cfg(test)]
+mod capturas_docs;
 mod cenarios;
 mod command;
 mod dialogs;
