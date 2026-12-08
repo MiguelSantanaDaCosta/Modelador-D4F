@@ -188,7 +188,7 @@ impl App {
                 ui.close();
             }
             if ui
-                .add_enabled(!grouped, egui::Button::new("Girar 90°    R"))
+                .add_enabled(!grouped, egui::Button::new("Girar 90°    R+Enter"))
                 .clicked()
             {
                 self.rotate_selected();

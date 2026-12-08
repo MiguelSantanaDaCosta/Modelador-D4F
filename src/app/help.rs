@@ -4,7 +4,7 @@ use super::layout::PANES;
 use super::*;
 
 /// Atalhos de teclado (tecla, o que faz).
-pub(crate) const SHORTCUTS: [(&str, &str); 11] = [
+pub(crate) const SHORTCUTS: [(&str, &str); 14] = [
     ("Ctrl+Z", "Desfazer"),
     ("Ctrl+Y  ou  Ctrl+Shift+Z", "Refazer"),
     ("Ctrl+S", "Salvar o projeto"),
@@ -12,7 +12,7 @@ pub(crate) const SHORTCUTS: [(&str, &str); 11] = [
         "Del",
         "Excluir a seleção (forma, recurso ou linha de construção)",
     ),
-    ("R", "Girar 90° a forma selecionada"),
+    ("R + Enter", "Girar 90° a forma selecionada"),
     (
         "Ctrl+D",
         "Duplicar a seleção (forma, recurso, componente ou linha)",
@@ -25,6 +25,18 @@ pub(crate) const SHORTCUTS: [(&str, &str); 11] = [
     (
         "Esc",
         "Cancelar o desenho em andamento (ou fechar esta ajuda)",
+    ),
+    (
+        "Digitar (REC, C, L, SL, POL, XL)",
+        "Linha de comando: troca a ferramenta. Enter sozinho repete o último comando",
+    ),
+    (
+        "Digitar medidas (40,20 · 15 · 10<45 · D 12)",
+        "Com um desenho em andamento: largura,altura · raio · comprimento<ângulo · diâmetro. #x,y marca o ponto inicial",
+    ),
+    (
+        "ZE · U · REDO · DEL · OS",
+        "Enquadrar tudo · desfazer · refazer · apagar · liga/desliga snap de objeto",
     ),
     ("0", "Mostrar todas as vistas"),
     ("F1", "Abrir ou fechar esta ajuda"),

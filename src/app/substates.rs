@@ -76,6 +76,7 @@ pub(crate) struct Chrome {
     pub(crate) dim_edit: bool,
     pub(crate) sidebar_edit: bool,
     pub(crate) panel_edit_active: bool,
+    pub(crate) cmd: super::command::CommandLine,
 }
 
 impl Default for Chrome {
@@ -91,6 +92,7 @@ impl Default for Chrome {
             dim_edit: false,
             sidebar_edit: false,
             panel_edit_active: false,
+            cmd: Default::default(),
         }
     }
 }

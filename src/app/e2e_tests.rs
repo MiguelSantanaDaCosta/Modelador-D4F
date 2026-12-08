@@ -4000,3 +4000,73 @@ fn desenhar_por_dois_cliques_e_por_arrasto() {
         "arrastar também cria"
     );
 }
+
+/// Linha de comando e medidas digitadas, com eventos de teclado de verdade.
+#[test]
+fn digitar_comando_e_medidas_no_teclado() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.snap = 0.0;
+    a.obj_snap = false;
+    a.set_tool(Tool::Select);
+    frame(&ctx, &mut a, vec![]);
+    let texto = |s: &str| egui::Event::Text(s.to_string());
+    let enter = || [key(egui::Key::Enter, true), key(egui::Key::Enter, false)];
+
+    // "rec" + Enter escolhe o retângulo
+    frame(&ctx, &mut a, vec![texto("r"), texto("e"), texto("c")]);
+    assert_eq!(a.chrome.cmd.buf, "rec");
+    assert_eq!(a.tool, Tool::Select, "só executa no Enter");
+    frame(&ctx, &mut a, enter().to_vec());
+    assert_eq!(a.tool, Tool::Rect);
+    assert!(a.chrome.cmd.buf.is_empty());
+
+    // clica o 1º canto, digita 30,20 + Enter: cria o retângulo exato
+    let c = a.layout_area.center();
+    let p1 = c + egui::vec2(-50.0, -30.0);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p1)]);
+    frame(&ctx, &mut a, vec![press(p1, true)]);
+    frame(&ctx, &mut a, vec![press(p1, false)]);
+    let p2 = p1 + egui::vec2(60.0, 40.0);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p2)]);
+    assert!(a.draft.is_some());
+    let n = a.sk.view(ViewKind::Top).len();
+    frame(
+        &ctx,
+        &mut a,
+        vec![texto("3"), texto("0"), texto(","), texto("2"), texto("0")],
+    );
+    assert_eq!(a.chrome.cmd.buf, "30,20");
+    frame(&ctx, &mut a, enter().to_vec());
+    assert_eq!(a.sk.view(ViewKind::Top).len(), n + 1);
+    let (w, h) = a.sk.view(ViewKind::Top)[n].size().unwrap();
+    assert!(
+        (w - 30.0).abs() < 1e-3 && (h - 20.0).abs() < 1e-3,
+        "{w} x {h}"
+    );
+
+    // Esc limpa o texto sem trocar de ferramenta
+    frame(&ctx, &mut a, vec![texto("x"), texto("y")]);
+    assert_eq!(a.chrome.cmd.buf, "xy");
+    frame(
+        &ctx,
+        &mut a,
+        vec![key(egui::Key::Escape, true), key(egui::Key::Escape, false)],
+    );
+    assert!(a.chrome.cmd.buf.is_empty());
+    assert_eq!(a.tool, Tool::Rect);
+
+    // números soltos, sem desenho em andamento, ainda focam a vista (tecla 1-4)
+    a.layout.focus = None;
+    frame(
+        &ctx,
+        &mut a,
+        vec![
+            texto("1"),
+            key(egui::Key::Num1, true),
+            key(egui::Key::Num1, false),
+        ],
+    );
+    assert!(a.chrome.cmd.buf.is_empty());
+}

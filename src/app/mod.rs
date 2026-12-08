@@ -1,4 +1,5 @@
 mod actions;
+mod command;
 mod dialogs;
 #[cfg(test)]
 mod e2e_tests;
@@ -127,9 +128,10 @@ impl App {
         let help_was_open = self.chrome.show_help;
         let now = ui.input(|i| i.time);
         self.track_status(now);
-        if !ui.ctx().egui_wants_keyboard_input() {
+        let digitado = self.command_input(ui);
+        if !digitado && !ui.ctx().egui_wants_keyboard_input() {
             self.view_hotkeys(ui);
-            let (del, undo, redo, enter, esc, save, rotate) = ui.input(|i| {
+            let (del, undo, redo, enter, esc, save) = ui.input(|i| {
                 let cmd = i.modifiers.command;
                 (
                     i.key_pressed(egui::Key::Delete),
@@ -139,7 +141,6 @@ impl App {
                     i.key_pressed(egui::Key::Enter),
                     i.key_pressed(egui::Key::Escape),
                     cmd && i.key_pressed(egui::Key::S),
-                    !cmd && i.key_pressed(egui::Key::R),
                 )
             });
             if undo {
@@ -148,9 +149,6 @@ impl App {
                 self.do_redo();
             } else if del {
                 self.delete_selected();
-            }
-            if rotate {
-                self.rotate_selected();
             }
             self.edit_hotkeys(ui, now);
             if enter {

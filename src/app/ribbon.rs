@@ -290,7 +290,7 @@ impl App {
                 false,
                 self.selected.is_some(),
             )
-            .on_hover_text("Gira a forma selecionada (tecla R)")
+            .on_hover_text("Gira a forma selecionada (digite R e Enter)")
             .clicked()
             {
                 self.rotate_selected();

@@ -369,6 +369,10 @@ impl App {
         // Entrada do mouse
         let hover_hit = resp.hover_pos().map(|h| self.snap_hit(kind, rect, vw, h));
         let hover_w = hover_hit.map(|h| h.p);
+        if let Some(p) = hover_w {
+            self.chrome.cmd.view = kind;
+            self.chrome.cmd.cursor = p;
+        }
         let press_w = resp
             .interact_pointer_pos()
             .map(|h| self.snap_world(kind, rect, vw, h));
@@ -763,6 +767,29 @@ impl App {
                     Stroke::new(1.0, Color32::from_rgb(220, 185, 70)),
                 );
             }
+        }
+        // Texto digitado (linha de comando / medida), junto ao cursor
+        if !self.chrome.cmd.buf.is_empty()
+            && self.chrome.cmd.view == kind
+            && let Some(h) = hover_w
+        {
+            let at = to_screen(rect, vw, h) + egui::vec2(14.0, 14.0);
+            let txt = format!("{}▏", self.chrome.cmd.buf);
+            let r = painter.text(
+                at,
+                Align2::LEFT_TOP,
+                &txt,
+                FontId::monospace(14.0),
+                Color32::BLACK,
+            );
+            painter.rect_filled(r.expand(3.0), 3.0, Color32::from_rgb(255, 235, 60));
+            painter.text(
+                at,
+                Align2::LEFT_TOP,
+                txt,
+                FontId::monospace(14.0),
+                Color32::BLACK,
+            );
         }
         // Marcador do ponto de snap
         if let Some(h) = hover_hit {

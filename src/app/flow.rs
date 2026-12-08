@@ -341,6 +341,15 @@ impl App {
             if !esc.is_empty() {
                 ui.label(egui::RichText::new(format!("·  {esc}")).weak());
             }
+            if !self.chrome.cmd.buf.is_empty() {
+                ui.label(
+                    egui::RichText::new(format!("Comando: {}▏", self.chrome.cmd.buf))
+                        .monospace()
+                        .color(ACCENT),
+                );
+            } else if self.draft.is_some() || self.poly.is_some() {
+                ui.label(egui::RichText::new("·  digite a medida (ex.: 40,20) e Enter").weak());
+            }
         });
     }
 
