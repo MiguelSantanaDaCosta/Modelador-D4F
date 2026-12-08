@@ -1079,31 +1079,6 @@ fn import_text(text: &str, custom: &[PartInfo], index: &Index) -> Result<Importe
 mod tests {
     use super::*;
 
-    fn test_part(id: &str, title: &str) -> PartInfo {
-        let fz = FzpData {
-            id: id.into(),
-            title: title.into(),
-            tags: vec![],
-            family: "Sensor".into(),
-            package: "THT".into(),
-            pcb_image: Some("pcb/test.svg".into()),
-            schematic_image: None,
-            breadboard_image: None,
-            icon_image: None,
-            pin_names: HashMap::new(),
-            buses: vec![],
-        };
-        let mut images = HashMap::new();
-        images.insert(
-            PreviewKind::Pcb,
-            ImageSource {
-                path: None,
-                inline: Some(r#"<svg width="10mm" height="5mm"></svg>"#.into()),
-            },
-        );
-        PartInfo::build(fz, images)
-    }
-
     #[test]
     fn tamanho_do_svg_em_varias_unidades() {
         let ai = "<!-- Adobe Illustrator --><svg width=\"194.592px\" height=\"151.2px\" viewBox=\"0 0 194.592 151.2\">";
