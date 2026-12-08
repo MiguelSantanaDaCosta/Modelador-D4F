@@ -10,6 +10,26 @@
 use super::*;
 use crate::render::Perspectiva;
 
+/// Placa KiCad de exemplo (em L, 60 × 40 mm, com resistor, chip atrás e furo de fixação).
+pub(crate) const KICAD_EXEMPLO: &str = r#"(kicad_pcb (version 20221018) (generator pcbnew)
+  (general (thickness 1.6))
+  (gr_line (start 100 100) (end 160 100) (layer "Edge.Cuts") (width 0.1))
+  (gr_line (start 160 100) (end 160 115) (layer "Edge.Cuts") (width 0.1))
+  (gr_line (start 160 115) (end 125 115) (layer "Edge.Cuts") (width 0.1))
+  (gr_line (start 125 115) (end 125 140) (layer "Edge.Cuts") (width 0.1))
+  (gr_line (start 125 140) (end 100 140) (layer "Edge.Cuts") (width 0.1))
+  (gr_line (start 100 140) (end 100 100) (layer "Edge.Cuts") (width 0.1))
+  (footprint "Resistor_SMD:R_0805_2012Metric" (layer "F.Cu") (at 110 110 90)
+    (property "Reference" "R1")
+    (fp_rect (start -1.7 -1) (end 1.7 1) (layer "F.CrtYd")))
+  (footprint "Package_QFP:LQFP-48" (layer "F.Cu") (at 140 107)
+    (property "Reference" "U1")
+    (fp_rect (start -5 -5) (end 5 5) (layer "F.CrtYd")))
+  (footprint "MountingHole:MountingHole_3.2mm_M3" (layer "F.Cu") (at 104 104)
+    (property "Reference" "H1")
+    (pad "" np_thru_hole circle (at 0 0) (size 3.2 3.2) (drill 3.2) (layers "*.Cu")))
+)"#;
+
 /// (nome do arquivo, título, texto: o que é e como usar).
 pub(crate) const CENARIOS: &[(&str, &str, &str)] = &[
     (
@@ -96,6 +116,11 @@ pub(crate) const CENARIOS: &[(&str, &str, &str)] = &[
         "contorno-placa",
         "Contorno real da placa",
         "Se o componente (a placa) tem um contorno que não é retângulo, a caixa e a tampa acompanham a forma, com os postes de parafuso encostados nela. O contorno vem de um projeto KiCad ou de uma forma desenhada na vista Superior: selecione-a e use \"Usar a forma selecionada\" na aba Moldes. A opção \"Acompanhar o contorno da placa\" (aba Caixa) liga e desliga.",
+    ),
+    (
+        "projeto-kicad",
+        "Importar placa do KiCad",
+        "Aba Componentes, \"Abrir placa do KiCad (.kicad_pcb)\" (ou arraste o arquivo para a janela): traz o contorno real da placa (camada Edge.Cuts, com linhas, arcos, retângulos e círculos), os furos de fixação e os componentes pelo \"courtyard\", com altura estimada por tipo. A caixa é gerada ao redor, acompanhando o contorno. Na linha de comando: modelador3d gerar placa.kicad_pcb --saida caixa.3mf.",
     ),
     (
         "perspectiva-iso-traseira",
@@ -348,6 +373,20 @@ pub(crate) fn aplicar(app: &mut App, nome: &str) -> Result<(), String> {
             aba(app, RibbonTab::Enclosure);
             app.mark_on_box();
             app.generate_enclosure(crate::enclosure::Part::Base, false);
+            app.solid = crate::solid::build_defined(&app.sk, Default::default());
+            app.solid_version += 1;
+            app.focus_content();
+        }
+        "projeto-kicad" => {
+            let arq =
+                std::env::temp_dir().join(format!("m3d-exemplo-{}.kicad_pcb", std::process::id()));
+            std::fs::write(&arq, KICAD_EXEMPLO).map_err(|e| e.to_string())?;
+            app.import_kicad_project(&arq.to_string_lossy());
+            let _ = std::fs::remove_file(&arq);
+            if app.molds.is_empty() {
+                return Err(app.status.clone());
+            }
+            aba(app, RibbonTab::Components);
             app.solid = crate::solid::build_defined(&app.sk, Default::default());
             app.solid_version += 1;
             app.focus_content();

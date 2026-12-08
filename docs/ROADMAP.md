@@ -24,7 +24,7 @@ Regras de cada item: um pacote por vez, com testes, `fmt`/`clippy` limpos, commi
 | # | Item | Critério de pronto | Estado |
 |---|---|---|---|
 | C1 | **Contorno arbitrário de PCB** e caixa acompanhando | placa não retangular gera paredes, tampa e postes no contorno | ✅ contorno por componente (desenhado na vista Superior ou importado); limite: recortes de conectores ainda seguem o retângulo |
-| C2 | **Importar KiCad** (`.kicad_pcb`): contorno, furos, componentes | exemplo real do KiCad vira molde com contorno; testes com arquivos reais | ⬜ |
+| C2 | **Importar KiCad** (`.kicad_pcb`): contorno, furos, componentes | exemplo real do KiCad vira molde com contorno; testes com arquivos reais | ✅ leitor com limites e fuzz; testado com amostras montadas à mão (falta um arquivo real grande do KiCad para validar); STEP de placa ⬜ |
 | C3 | **STEP**: exportar (BREP facetado) e importar (facetado + superfícies analíticas simples) | arquivo abre em FreeCAD/Fusion; limite do importador documentado ⚠ BREP completo exigiria OpenCascade | ⬜ |
 | C4 | **Fatiador**: abrir no Orca/Bambu/Prusa e **estimar tempo e material** | botão abre o fatiador com o arquivo; estimativa (modelo simples, marcada como estimada) ⚠ depende do fatiador instalado | ⬜ |
 | C5 | **Pacotes de moldes** `.m3dpack` assinados (zip + manifesto + Ed25519) | instalar recusa pacote adulterado; biblioteca do usuário lista os pacotes | ⬜ |

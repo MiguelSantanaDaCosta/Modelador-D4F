@@ -34,6 +34,8 @@ mod tree;
 mod views;
 
 pub(crate) use cenarios::CENARIOS;
+#[cfg(test)]
+pub(crate) use cenarios::KICAD_EXEMPLO;
 pub(crate) use command::COMANDOS;
 pub(crate) use dialogs::DialogTarget;
 pub(crate) use flow::tool_cursor;
@@ -126,6 +128,7 @@ impl App {
                     self.import_fz_project();
                 }
                 "stl" | "obj" | "fcstd" => self.import_model(&path.to_string_lossy()),
+                "kicad_pcb" => self.import_kicad_project(&path.to_string_lossy()),
                 "fzpz" => {
                     self.fz.path = path.to_string_lossy().to_string();
                     self.import_fz_part_file();

@@ -8,10 +8,14 @@ use crate::solid::{self, Solid};
 /// Importa o projeto, marca tudo na caixa e devolve o `App` pronto.
 fn carregar(entrada: &str) -> Result<App, String> {
     let mut a = App::sem_janela();
-    a.fz.index = crate::fritzing::scan(&crate::fritzing::default_parts_dir());
-    a.fz.proj = entrada.to_string();
-    a.fz.replace = true;
-    a.import_fz_project();
+    if entrada.to_ascii_lowercase().ends_with(".kicad_pcb") {
+        a.import_kicad_project(entrada);
+    } else {
+        a.fz.index = crate::fritzing::scan(&crate::fritzing::default_parts_dir());
+        a.fz.proj = entrada.to_string();
+        a.fz.replace = true;
+        a.import_fz_project();
+    }
     if a.molds.is_empty() {
         return Err(a.status.clone());
     }
@@ -138,6 +142,32 @@ mod tests {
             .collect();
         v.sort();
         v.first().map(|p| p.to_string_lossy().to_string())
+    }
+
+    #[test]
+    fn gera_caixa_a_partir_de_placa_kicad() {
+        let dir = std::env::temp_dir().join(format!("m3d-kicad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pcb = dir.join("placa.kicad_pcb").to_string_lossy().to_string();
+        std::fs::write(&pcb, crate::app::KICAD_EXEMPLO).unwrap();
+        let info = executar(Comando::Info {
+            entrada: pcb.clone(),
+        })
+        .unwrap();
+        assert!(
+            info.contains("PCB (KiCad)") && info.contains("caixa:"),
+            "{info}"
+        );
+        let mf = dir.join("k.3mf").to_string_lossy().to_string();
+        let t = executar(Comando::Gerar {
+            entrada: pcb,
+            saida: mf.clone(),
+            parte: Parte::Ambas,
+        })
+        .unwrap();
+        assert!(t.contains("Caixa + Tampa"), "{t}");
+        assert_eq!(&std::fs::read(&mf).unwrap()[..2], b"PK");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

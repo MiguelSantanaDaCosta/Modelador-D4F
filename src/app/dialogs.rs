@@ -16,6 +16,8 @@ pub(crate) enum DialogTarget {
     FzPart,
     /// STL como molde de referência.
     MoldStl,
+    /// Placa do KiCad (.kicad_pcb).
+    KicadPcb,
     /// Pasta da biblioteca de peças do Fritzing.
     FzLibraryDir,
     ProjectOpen,
@@ -29,6 +31,7 @@ impl DialogTarget {
             DialogTarget::FzProject => "Abrir projeto Fritzing",
             DialogTarget::FzPart => "Importar peça do Fritzing",
             DialogTarget::MoldStl => "Importar STL como molde",
+            DialogTarget::KicadPcb => "Abrir placa do KiCad",
             DialogTarget::FzLibraryDir => "Escolher a pasta da biblioteca",
             DialogTarget::ProjectOpen => "Abrir projeto",
             DialogTarget::ProjectSave => "Salvar projeto",
@@ -42,6 +45,7 @@ impl DialogTarget {
             DialogTarget::FzProject => ("Projeto Fritzing (.fzz)", &["fzz"]),
             DialogTarget::FzPart => ("Peça Fritzing (.fzpz)", &["fzpz"]),
             DialogTarget::MoldStl => ("STL", &["stl"]),
+            DialogTarget::KicadPcb => ("Placa KiCad (.kicad_pcb)", &["kicad_pcb"]),
             DialogTarget::FzLibraryDir => ("", &[]),
             DialogTarget::ProjectOpen | DialogTarget::ProjectSave => ("Projeto (.json)", &["json"]),
         }
@@ -62,6 +66,7 @@ impl App {
             DialogTarget::FzProject => &self.fz.proj,
             DialogTarget::FzPart => &self.fz.path,
             DialogTarget::MoldStl => &self.stl_path,
+            DialogTarget::KicadPcb => &self.fz.proj,
             DialogTarget::FzLibraryDir => &self.fz.dir,
             DialogTarget::ProjectOpen | DialogTarget::ProjectSave => &self.project_path,
         };
@@ -150,6 +155,7 @@ impl App {
                 self.stl_path = path.into();
                 self.import_stl_mold();
             }
+            DialogTarget::KicadPcb => self.import_kicad_project(path),
             DialogTarget::FzLibraryDir => {
                 self.fz.dir = path.into();
                 self.start_index();

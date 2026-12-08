@@ -287,64 +287,75 @@ impl App {
 
     pub(crate) fn import_fz_project(&mut self) {
         match fritzing::import_fzz(&expand_path(&self.fz.proj), &self.fz.index) {
-            Ok(mut imp) => {
-                self.push_undo_named("Importar projeto Fritzing");
-                if self.fz.replace {
-                    self.molds.clear();
-                    self.nets.clear();
-                    for v in self
-                        .sk
-                        .views
-                        .iter_mut()
-                        .chain(self.other_sk.views.iter_mut())
-                    {
-                        v.retain(|s| !s.auto);
-                    }
-                }
-                // Instâncias de projetos diferentes nunca devem compartilhar a mesma rede.
-                let prefix = format!("{}:", self.history.epoch);
-                for m in &mut imp.molds {
-                    if !m.instance.is_empty() {
-                        m.instance = format!("{prefix}{}", m.instance);
-                    }
-                }
-                for n in &mut imp.nets {
-                    for t in &mut n.terminals {
-                        t.instance = format!("{prefix}{}", t.instance);
-                    }
-                }
-                let n = imp.molds.len();
-                self.molds.extend(imp.molds);
-                let net_count = imp.nets.len();
-                self.nets.extend(imp.nets);
-                self.tool = Tool::Select;
-                self.sel_mold = None;
-                self.sel_guide = None;
-                let mut msg = format!("Projeto importado: {n} componentes");
-                if let Some((w, h)) = imp.board {
-                    msg += &format!(", placa {w:.1}×{h:.1} mm, {} furos de fixação", imp.holes);
-                } else {
-                    msg += ", sem placa PCB (usei só as peças)";
-                }
-                msg += &format!(
-                    ", {net_count} redes elétricas ({} segmentos de fio), {} itens gráficos omitidos",
-                    imp.wires, imp.skipped
-                );
-                if !imp.missing.is_empty() {
-                    msg += &format!(
-                        ". Pegada desconhecida (bloco provisório 8×8 mm): {}",
-                        imp.missing.join(", ")
-                    );
-                }
-                self.fz.import_report = msg.clone();
-                self.status = msg;
-                self.focus_content();
-                if self.fz.make_box {
-                    self.generate_enclosure(enclosure::Part::Base, false);
-                    self.focus_content();
-                }
-            }
+            Ok(imp) => self.aplicar_importacao(imp, ""),
             Err(e) => self.status = format!("Erro ao importar: {e}"),
+        }
+    }
+
+    /// Projeto KiCad (`.kicad_pcb`): placa com contorno real, furos e componentes.
+    pub(crate) fn import_kicad_project(&mut self, path: &str) {
+        match fritzing::kicad::import_kicad_pcb(&expand_path(path)) {
+            Ok(imp) => self.aplicar_importacao(imp, " (KiCad)"),
+            Err(e) => self.status = format!("Erro ao importar o KiCad: {e}"),
+        }
+    }
+
+    /// Coloca no projeto o que veio de um importador de ECAD (Fritzing, KiCad).
+    fn aplicar_importacao(&mut self, mut imp: fritzing::Imported, origem: &str) {
+        self.push_undo_named("Importar projeto Fritzing");
+        if self.fz.replace {
+            self.molds.clear();
+            self.nets.clear();
+            for v in self
+                .sk
+                .views
+                .iter_mut()
+                .chain(self.other_sk.views.iter_mut())
+            {
+                v.retain(|s| !s.auto);
+            }
+        }
+        // Instâncias de projetos diferentes nunca devem compartilhar a mesma rede.
+        let prefix = format!("{}:", self.history.epoch);
+        for m in &mut imp.molds {
+            if !m.instance.is_empty() {
+                m.instance = format!("{prefix}{}", m.instance);
+            }
+        }
+        for n in &mut imp.nets {
+            for t in &mut n.terminals {
+                t.instance = format!("{prefix}{}", t.instance);
+            }
+        }
+        let n = imp.molds.len();
+        self.molds.extend(imp.molds);
+        let net_count = imp.nets.len();
+        self.nets.extend(imp.nets);
+        self.tool = Tool::Select;
+        self.sel_mold = None;
+        self.sel_guide = None;
+        let mut msg = format!("Projeto importado{origem}: {n} componentes");
+        if let Some((w, h)) = imp.board {
+            msg += &format!(", placa {w:.1}×{h:.1} mm, {} furos de fixação", imp.holes);
+        } else {
+            msg += ", sem placa PCB (usei só as peças)";
+        }
+        msg += &format!(
+            ", {net_count} redes elétricas ({} segmentos de fio), {} itens gráficos omitidos",
+            imp.wires, imp.skipped
+        );
+        if !imp.missing.is_empty() {
+            msg += &format!(
+                ". Pegada desconhecida (bloco provisório 8×8 mm): {}",
+                imp.missing.join(", ")
+            );
+        }
+        self.fz.import_report = msg.clone();
+        self.status = msg;
+        self.focus_content();
+        if self.fz.make_box {
+            self.generate_enclosure(enclosure::Part::Base, false);
+            self.focus_content();
         }
     }
 
@@ -395,6 +406,19 @@ impl App {
                     self.import_fz_project();
                 }
                 ui.small("Exemplos em ~/.local/share/modelador3d/exemplos/sketches/core/");
+                ui.separator();
+                ui.small("Ou use uma placa do KiCad: traz o contorno real, os furos de fixação e os componentes.");
+                if ui
+                    .add_enabled(
+                        self.dialog.is_none(),
+                        egui::Button::new("Abrir placa do KiCad (.kicad_pcb)…"),
+                    )
+                    .on_hover_text("Também dá para arrastar o arquivo para a janela")
+                    .clicked()
+                {
+                    let ctx = ui.ctx().clone();
+                    self.browse(&ctx, DialogTarget::KicadPcb);
+                }
             });
 
         ui.separator();

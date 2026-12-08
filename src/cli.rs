@@ -153,12 +153,12 @@ pub(crate) fn ajuda() -> String {
 USO
   modelador3d [ARQUIVO...]
   modelador3d --help | --version
-  modelador3d gerar PROJETO.fzz --saida CAIXA.3mf [--parte caixa|tampa|ambas]
-  modelador3d verificar PROJETO.fzz
-  modelador3d info PROJETO.fzz
+  modelador3d gerar PROJETO.(fzz|kicad_pcb) --saida CAIXA.3mf [--parte caixa|tampa|ambas]
+  modelador3d verificar PROJETO.(fzz|kicad_pcb)
+  modelador3d info PROJETO.(fzz|kicad_pcb)
 
 SUBCOMANDOS (sem abrir a janela; para automação)
-  gerar      importa o projeto Fritzing, gera a caixa e/ou a tampa ao redor dos
+  gerar      importa o projeto Fritzing (.fzz) ou a placa do KiCad (.kicad_pcb), gera a caixa e/ou a tampa ao redor dos
              componentes e grava STL ou 3MF (pela extensão de --saida). Com
              --parte ambas, o 3MF leva as duas peças e o STL as põe lado a lado.
   verificar  imprime o relatório de imprimibilidade (balanços, detalhes

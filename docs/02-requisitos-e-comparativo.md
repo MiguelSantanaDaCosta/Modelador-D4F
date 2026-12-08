@@ -26,8 +26,8 @@ Legenda de estado: ✅ implementado e testado · 🟡 parcial · ⬜ não implem
 | RF-2.4 | Biblioteca interna de moldes (ESP32, Arduino Uno/Nano, Pico, Raspberry Pi etc.) com conectores e furos | ✅ |
 | RF-2.5 | Molde a partir de STL, molde em branco e biblioteca do usuário (`moldes/*.json`) | ✅ |
 | RF-2.6 | Altura estimada por categoria, sinalizada como estimada | ✅ |
-| RF-2.7 | Contorno real (arbitrário) da PCB | ⬜ (só retângulo) |
-| RF-2.8 | Importar KiCad (`.kicad_pcb`/STEP de placa) | ⬜ |
+| RF-2.7 | Contorno real (arbitrário) da PCB | ✅ (2026-12-08: desenhado na vista Superior ou importado do KiCad; a caixa, a tampa e os postes acompanham) |
+| RF-2.8 | Importar KiCad (`.kicad_pcb`/STEP de placa) | 🟡 `.kicad_pcb` ✅ (contorno Edge.Cuts, furos, componentes pelo courtyard, altura estimada); STEP da placa ⬜ |
 
 ### RF-3 Gerador de caixa e tampa
 | ID | Requisito | Estado |
@@ -67,9 +67,9 @@ Legenda de estado: ✅ implementado e testado · 🟡 parcial · ⬜ não implem
 | ID | Requisito | Estado |
 |---|---|---|
 | RF-6.1 | Salvar e abrir projeto em JSON | ✅ |
-| RF-6.2 | Versão de esquema e migração de projetos antigos | ⬜ |
-| RF-6.3 | Autosave e recuperação após falha | ⬜ |
-| RF-6.4 | Operação sem janela (CLI) para automação | ⬜ |
+| RF-6.2 | Versão de esquema e migração de projetos antigos | ✅ |
+| RF-6.3 | Autosave e recuperação após falha | ✅ |
+| RF-6.4 | Operação sem janela (CLI) para automação | ✅ `gerar`, `verificar`, `info` (.fzz e .kicad_pcb) |
 
 ## 2.2 Requisitos não funcionais (RNF)
 
