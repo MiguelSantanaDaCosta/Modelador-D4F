@@ -26,7 +26,7 @@ else
   TODOS=1
 fi
 
-SAIDA="$OUT" cargo test --release -q gerar_capturas_da_documentacao -- --ignored --nocapture 2>&1 \
+SAIDA="$OUT" cargo test --release -q gerar_ -- --ignored --nocapture 2>&1 \
   | tee "$TMP/saida.txt" | grep -E "^(OK|PULADO)" || true
 grep -q "test result: ok" "$TMP/saida.txt" || { cat "$TMP/saida.txt"; echo "falhou ao gerar as capturas"; exit 1; }
 
@@ -39,7 +39,7 @@ if [ "$TODOS" -eq 1 ]; then
 import json,os,sys
 nomes={c["nome"] for c in json.load(open(sys.argv[1]))}
 for f in os.listdir(sys.argv[2]):
-    if f.endswith(".png") and f[:-4] not in nomes:
+    if f.endswith(".png") and f[:-4] not in nomes and not f.startswith("interface-"):
         os.remove(os.path.join(sys.argv[2], f)); print("apagada  ", f)
 PY
 fi

@@ -496,6 +496,9 @@ mod tests {
         for e in std::fs::read_dir(raiz.join("capturas")).unwrap().flatten() {
             let f = e.file_name().to_string_lossy().to_string();
             let base = f.strip_suffix(".png").unwrap_or(&f).to_string();
+            if base.starts_with("interface-") {
+                continue; // imagens de docs/INTERFACE.md (capturas_docs.rs)
+            }
             assert!(
                 nomes.contains(base.as_str()),
                 "captura velha em docs/capturas: {f} (apague e rode scripts/capturas.sh)"

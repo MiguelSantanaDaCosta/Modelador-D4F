@@ -43,6 +43,49 @@ pub(crate) enum Icon {
     Object,
 }
 
+#[cfg(test)]
+impl Icon {
+    /// Todos os ícones, na ordem da declaração (catálogo da documentação).
+    pub(crate) const TODOS: [Icon; 36] = [
+        Icon::Select,
+        Icon::Rect,
+        Icon::Circle,
+        Icon::Slot,
+        Icon::Polygon,
+        Icon::Triangle,
+        Icon::Polyline,
+        Icon::Guide,
+        Icon::Base,
+        Icon::Join,
+        Icon::Cut,
+        Icon::Rotate,
+        Icon::Delete,
+        Icon::Undo,
+        Icon::Redo,
+        Icon::Save,
+        Icon::Open,
+        Icon::HoleOnFace,
+        Icon::Text,
+        Icon::Vent,
+        Icon::Dots,
+        Icon::Screw,
+        Icon::Box,
+        Icon::Lid,
+        Icon::Mark,
+        Icon::Assembly,
+        Icon::Chip,
+        Icon::Library,
+        Icon::Thickness,
+        Icon::Wireframe,
+        Icon::Projection,
+        Icon::Fit,
+        Icon::Export,
+        Icon::Duplicate,
+        Icon::Floor,
+        Icon::Object,
+    ];
+}
+
 /// Cor de destaque (selecionado) e de traço padrão.
 pub(crate) const ACCENT: Color32 = Color32::from_rgb(86, 156, 235);
 
