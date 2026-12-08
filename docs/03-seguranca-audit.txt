@@ -1,0 +1,43 @@
+      Loaded 1627 security advisories (from /tmp/claude-1000/-home-santana/0bcd395d-70d1-4327-baec-91e5e69f2b63/scratchpad/advisory-db)
+    Scanning Cargo.lock for vulnerabilities (467 crate dependencies)
+Crate:     ttf-parser
+Version:   0.25.1
+Warning:   unmaintained
+Title:     `ttf-parser` is unmaintained
+Date:      2026-06-28
+ID:        RUSTSEC-2026-0192
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0192
+Solution:  No fixed upgrade is available!
+
+Crate:     zbus_names
+Version:   4.3.5
+Warning:   unmaintained
+Title:     `zbus_names` is unmaintained
+Date:      2026-10-16
+ID:        RUSTSEC-2026-0371
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0371
+Solution:  No fixed upgrade is available!
+
+Crate:     zvariant
+Version:   5.15.1
+Warning:   unmaintained
+Title:     `zvariant` is unmaintained
+Date:      2026-10-16
+ID:        RUSTSEC-2026-0370
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0370
+Solution:  No fixed upgrade is available!
+
+Crate:     zvariant_derive
+Version:   5.15.1
+Warning:   unmaintained
+Title:     `zvariant_derive` is unmaintained
+Date:      2026-10-16
+ID:        RUSTSEC-2026-0372
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0372
+Solution:  No fixed upgrade is available!
+
+Crate:     pin-project-lite
+Version:   0.2.18
+Warning:   yanked
+
+warning: 5 allowed warnings found

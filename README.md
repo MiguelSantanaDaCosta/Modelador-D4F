@@ -468,6 +468,13 @@ As folgas dos recursos automáticos já estão nas dimensões geradas. Para form
 manuais de corte, a compensação do perfil pode ser ligada individualmente.
 Valores de perfil são pontos de partida editáveis, não calibração automática.
 
+## Documentação de engenharia
+
+- [`docs/01-arquitetura-e-situacao-atual.md`](docs/01-arquitetura-e-situacao-atual.md): estrutura, padrões, problemas e arquitetura-alvo.
+- [`docs/02-requisitos-e-comparativo.md`](docs/02-requisitos-e-comparativo.md): requisitos funcionais e não funcionais, comparação com o mercado e próximas implementações.
+- [`docs/03-seguranca.md`](docs/03-seguranca.md): análise de segurança, PoCs, fuzzing e dependências.
+- [`docs/04-mercado-e-comercializacao.md`](docs/04-mercado-e-comercializacao.md): pesquisa de mercado, viabilidade e plano de lançamento.
+
 ## Organização do código
 
 Camadas: `core/` e `scene/` são geometria pura (sem egui e sem depender de
