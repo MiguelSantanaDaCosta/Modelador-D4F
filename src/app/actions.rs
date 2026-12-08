@@ -89,37 +89,52 @@ impl App {
 
     pub(crate) fn save_project(&mut self) {
         let p = self.project();
-        self.status = match serde_json::to_string_pretty(&p)
-            .map_err(|e| e.to_string())
-            .and_then(|s| std::fs::write(&self.project_path, s).map_err(|e| e.to_string()))
+        self.status = match super::persistence::serializar(&p)
+            .and_then(|s| crate::safeio::gravar_atomico(&self.project_path, s.as_bytes()))
         {
-            Ok(_) => format!("Projeto salvo: {}", self.project_path),
+            Ok(_) => {
+                self.marcar_salvo();
+                format!("Projeto salvo: {}", self.project_path)
+            }
             Err(e) => format!("Erro ao salvar: {e}"),
         };
     }
 
     pub(crate) fn load_project(&mut self) {
         let res = crate::safeio::ler_texto(&self.project_path, crate::safeio::MAX_PROJETO)
-            .and_then(|s| serde_json::from_str::<Project>(&s).map_err(|e| e.to_string()));
+            .and_then(|s| super::persistence::ler_projeto(&s));
         match res {
-            Ok(mut p) => {
-                for m in &mut p.molds {
-                    if let Some(path) = m.comp.stl_path.clone()
-                        && let Ok((_, mesh)) = mold::load_stl(&path)
-                    {
-                        m.comp.mesh = Some(std::rc::Rc::new(mesh));
-                    }
+            Ok((p, original)) => {
+                let mut msg = format!("Projeto aberto: {}", self.project_path);
+                if original < super::persistence::SCHEMA_ATUAL {
+                    msg.push_str(&format!(
+                        " (formato {original} atualizado para {}; salve para gravar no novo formato)",
+                        super::persistence::SCHEMA_ATUAL
+                    ));
                 }
-                self.restore_project(p);
-                self.undo.clear();
-                self.redo.clear();
-                self.selected = None;
-                self.sel_mold = None;
-                self.sel_guide = None;
-                self.focus_content();
-                self.status = format!("Projeto aberto: {}", self.project_path);
+                self.aplicar_projeto(p, msg);
+                self.marcar_salvo();
             }
             Err(e) => self.status = format!("Erro ao abrir: {e}"),
         }
+    }
+
+    /// Troca o projeto atual por `p` (aberto de arquivo ou recuperado do autosave).
+    pub(crate) fn aplicar_projeto(&mut self, mut p: Project, status: String) {
+        for m in &mut p.molds {
+            if let Some(path) = m.comp.stl_path.clone()
+                && let Ok((_, mesh)) = mold::load_stl(&path)
+            {
+                m.comp.mesh = Some(std::rc::Rc::new(mesh));
+            }
+        }
+        self.restore_project(p);
+        self.undo.clear();
+        self.redo.clear();
+        self.selected = None;
+        self.sel_mold = None;
+        self.sel_guide = None;
+        self.focus_content();
+        self.status = status;
     }
 }

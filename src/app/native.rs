@@ -9,6 +9,10 @@ struct Native {
 }
 
 impl eframe::App for Native {
+    fn on_exit(&mut self) {
+        self.app.ao_fechar();
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.app.draw_ui(ui);
         if self.capture.is_some() {
@@ -55,6 +59,7 @@ pub(crate) fn run() -> eframe::Result {
         },
         Box::new(|_cc| {
             let mut app = App::new();
+            app.iniciar_autosave();
             for path in std::env::args_os().skip(1) {
                 app.import_model(&path.to_string_lossy());
                 // com captura, o quadro precisa sair já com o modelo

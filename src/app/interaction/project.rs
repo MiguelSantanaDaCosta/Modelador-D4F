@@ -5,6 +5,7 @@ use super::*;
 impl App {
     pub(crate) fn project(&self) -> Project {
         Project {
+            schema_version: crate::app::persistence::SCHEMA_ATUAL,
             sk: self.sk.clone(),
             molds: self.molds.clone(),
             objects: self.obj.list.clone(),

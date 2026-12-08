@@ -57,6 +57,38 @@ pub(crate) fn ler_de(r: impl Read, max: u64) -> Result<Vec<u8>, String> {
     Ok(buf)
 }
 
+/// Grava sem nunca deixar o arquivo pela metade: escreve num temporário na mesma
+/// pasta, força para o disco e troca por `rename` (atômico). A versão anterior
+/// fica em `<arquivo>.bak`. Uma queda de energia ou falha no meio da gravação
+/// deixa o arquivo antigo intacto.
+pub(crate) fn gravar_atomico(path: impl AsRef<Path>, dados: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let path = path.as_ref();
+    let nome = path
+        .file_name()
+        .ok_or("caminho sem nome de arquivo")?
+        .to_string_lossy()
+        .into_owned();
+    let tmp = path.with_file_name(format!("{nome}.tmp"));
+    let escrever = || -> std::io::Result<()> {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(dados)?;
+        f.sync_all()?;
+        Ok(())
+    };
+    if let Err(e) = escrever() {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.to_string());
+    }
+    if path.is_file() {
+        let _ = std::fs::copy(path, path.with_file_name(format!("{nome}.bak")));
+    }
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e.to_string()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -72,6 +104,21 @@ mod tests {
         let r = ler_de(std::io::repeat(0), 1000);
         assert!(r.unwrap_err().contains("limite"));
         assert_eq!(ler_de(&b"abc"[..], 10).unwrap(), b"abc");
+    }
+
+    #[test]
+    fn gravacao_atomica_troca_o_arquivo_e_guarda_a_versao_anterior() {
+        let d = std::env::temp_dir().join(format!("atomico-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("a.json");
+        gravar_atomico(&p, b"um").unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"um");
+        assert!(!d.join("a.json.bak").exists());
+        gravar_atomico(&p, b"dois").unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"dois");
+        assert_eq!(std::fs::read(d.join("a.json.bak")).unwrap(), b"um");
+        assert!(!d.join("a.json.tmp").exists(), "temporário deve sumir");
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]

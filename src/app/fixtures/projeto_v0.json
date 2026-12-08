@@ -1,0 +1,203 @@
+{
+  "sk": {
+    "views": [
+      [
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                10.0,
+                19.25
+              ],
+              "max": [
+                44.0,
+                35.0
+              ],
+              "corner": {
+                "size": 0.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Add",
+          "span": null,
+          "fit": true,
+          "group": 0,
+          "auto": false,
+          "pre": false
+        }
+      ],
+      [
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                10.0,
+                -15.0
+              ],
+              "max": [
+                15.0,
+                -10.0
+              ],
+              "corner": {
+                "size": 0.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Add",
+          "span": null,
+          "fit": true,
+          "group": 0,
+          "auto": false,
+          "pre": false
+        },
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                12.5,
+                -12.5
+              ],
+              "max": [
+                19.0,
+                -8.0
+              ],
+              "corner": {
+                "size": 0.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Add",
+          "span": null,
+          "fit": true,
+          "group": 0,
+          "auto": false,
+          "pre": false
+        }
+      ],
+      [
+        {
+          "geom": {
+            "Rect": {
+              "min": [
+                -36.0,
+                9.0
+              ],
+              "max": [
+                -4.0,
+                22.0
+              ],
+              "corner": {
+                "size": 0.0,
+                "chamfer": false
+              }
+            }
+          },
+          "op": "Add",
+          "span": null,
+          "fit": true,
+          "group": 0,
+          "auto": false,
+          "pre": false
+        }
+      ]
+    ]
+  },
+  "molds": [],
+  "objects": [],
+  "box_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "export_scope": "Box",
+  "profile": {
+    "printer": "A1",
+    "nozzle": 0.4,
+    "material": "Pla",
+    "clearance": 0.1,
+    "shrink_pct": 0.2,
+    "min_wall": 1.26,
+    "volume": [
+      256.0,
+      256.0,
+      256.0
+    ],
+    "apply_on_export": true
+  },
+  "enc": {
+    "wall": 2.0,
+    "floor": 2.0,
+    "lid": 2.0,
+    "gap": 2.0,
+    "gap_top": 3.0,
+    "standoff_h": 3.0,
+    "corner_r": 3.0,
+    "lip_h": 3.0,
+    "lip_w": 1.2,
+    "fit": 0.2,
+    "corner_posts": true,
+    "screw_d": 3.0,
+    "screw_mode": "SelfTap",
+    "post_wall": 1.6,
+    "pilot_depth": 8.0,
+    "standoffs": true,
+    "cutouts": true,
+    "cutout_margin": 0.2,
+    "snap": "None",
+    "snap_per_side": 1,
+    "snap_w": 8.0,
+    "snap_prot": 0.5,
+    "edge_r": 0.0,
+    "edge_chamfer": false,
+    "lid_screws": [],
+    "ears": {
+      "layout": "None",
+      "len": 10.0,
+      "width": 12.0,
+      "thick": 3.0,
+      "hole": 4.2
+    },
+    "braces": {
+      "on": false,
+      "size": 8.0,
+      "height": 10.0
+    },
+    "hinge": {
+      "on": false,
+      "pin_d": 3.0,
+      "gap": 0.4,
+      "width": 40.0
+    }
+  },
+  "other_sk": {
+    "views": [
+      [],
+      [],
+      []
+    ]
+  },
+  "guides": {
+    "views": [
+      [],
+      [],
+      []
+    ]
+  },
+  "enc_part": "Base",
+  "flip_print": false,
+  "print_face": "Auto",
+  "nets": [],
+  "material": {
+    "color": [
+      125,
+      170,
+      235
+    ],
+    "pattern": "Smooth",
+    "scale": 0.6,
+    "strength": 0.35
+  }
+}

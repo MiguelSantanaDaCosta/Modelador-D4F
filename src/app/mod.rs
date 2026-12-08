@@ -12,6 +12,7 @@ mod layout;
 mod native;
 mod object_ui;
 mod panels;
+mod persistence;
 mod projections;
 mod ribbon;
 mod shapes;
@@ -91,6 +92,9 @@ impl App {
         self.setup_style(ui.ctx());
         self.poll_dialog();
         self.poll_importacao(ui.ctx());
+        let (agora, mouse_ocupado) = ui.input(|i| (i.time, i.pointer.any_down()));
+        self.tick_autosave(agora, mouse_ocupado);
+        self.janela_de_recuperacao(ui.ctx());
         // Arrastar um arquivo do sistema para a janela: .fzz importa o projeto
         // inteiro; .fzpz acrescenta a peça à biblioteca.
         let dropped = ui.input(|i| i.raw.dropped_files.clone());

@@ -50,6 +50,9 @@ pub(crate) struct View2D {
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 pub(crate) struct Project {
+    /// Versão do formato (0 = projetos antigos, sem o campo). Ver `persistence`.
+    #[serde(default)]
+    pub(crate) schema_version: u32,
     #[serde(default)]
     pub(crate) sk: Sketches,
     #[serde(default)]
@@ -85,6 +88,7 @@ pub(crate) struct Project {
 pub(crate) struct App {
     pub(crate) sk: Sketches,
     pub(crate) guides: Guides,
+    pub(crate) auto: super::persistence::Autosave,
     pub(crate) undo: Vec<Project>,
     pub(crate) redo: Vec<Project>,
     pub(crate) panel_edit_active: bool,
@@ -269,6 +273,9 @@ impl App {
             material: render::Material::default(),
             file: "peca".into(),
             project_path: "projeto.modelador.json".into(),
+            auto: super::persistence::Autosave::novo(
+                (!cfg!(test)).then(|| super::persistence::pasta_de_dados().join("autosave.json")),
+            ),
             dialog: None,
             status: "Desenhe em qualquer vista. O 3D se monta sozinho.".into(),
             next_group: 0,
