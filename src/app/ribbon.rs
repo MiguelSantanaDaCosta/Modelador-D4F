@@ -105,6 +105,13 @@ impl App {
         }
     }
 
+    /// Estado ao abrir o programa: no primeiro passo do fluxo (Componentes),
+    /// com a barra recolhida.
+    pub(crate) fn aba_inicial(&mut self) {
+        self.select_ribbon_tab(RibbonTab::Components);
+        self.chrome.ribbon_open = false;
+    }
+
     /// Clicar numa aba: abre a barra nela; clicar de novo na ativa recolhe a barra.
     pub(crate) fn toggle_ribbon_tab(&mut self, t: RibbonTab) {
         if self.ribbon == t && self.chrome.ribbon_open {
@@ -315,7 +322,7 @@ impl App {
                 false,
                 self.selected.is_some(),
             )
-            .on_hover_text("Gira a forma selecionada (digite R e Enter)")
+            .on_hover_text("Gira a forma selecionada (tecla R)")
             .clicked()
             {
                 self.rotate_selected();

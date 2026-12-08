@@ -4432,3 +4432,55 @@ fn clicar_de_novo_tira_a_selecao() {
         "outra aba só troca"
     );
 }
+
+/// "R" sozinho gira a forma selecionada depois de uma breve espera; "REC" continua comando.
+#[test]
+fn tecla_r_gira_e_rec_continua_comando() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.set_tool(Tool::Select);
+    a.add_shape(
+        ViewKind::Top,
+        Shape::new(
+            Geometry::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::new(40.0, 10.0),
+                corner: Corner::default(),
+            },
+            Op::Add,
+        ),
+    );
+    let texto = |s: &str| egui::Event::Text(s.to_string());
+    a.selected = Some((ViewKind::Top, 0));
+    frame_at(&ctx, &mut a, 0.0, vec![]);
+    frame_at(&ctx, &mut a, 1.0, vec![texto("r")]);
+    let tam = |a: &App| a.sk.view(ViewKind::Top)[0].size().unwrap();
+    assert_eq!(tam(&a), (40.0, 10.0), "espera um instante antes de girar");
+    frame_at(&ctx, &mut a, 1.1, vec![]);
+    assert_eq!(tam(&a), (40.0, 10.0));
+    frame_at(&ctx, &mut a, 1.5, vec![]);
+    let (w, h) = tam(&a);
+    assert!(
+        (w - 10.0).abs() < 1e-3 && (h - 40.0).abs() < 1e-3,
+        "girou: {w} x {h}"
+    );
+    assert!(a.chrome.cmd.buf.is_empty());
+
+    // R seguido de mais letras não gira: vira o comando REC
+    a.selected = Some((ViewKind::Top, 0));
+    frame_at(&ctx, &mut a, 2.0, vec![texto("r")]);
+    frame_at(&ctx, &mut a, 2.1, vec![texto("e"), texto("c")]);
+    frame_at(&ctx, &mut a, 3.0, vec![]);
+    assert_eq!(a.chrome.cmd.buf, "rec");
+    assert_eq!(tam(&a).0.round(), 10.0, "não girou de novo");
+}
+
+#[test]
+fn programa_abre_no_primeiro_passo_do_fluxo() {
+    let mut a = app();
+    a.aba_inicial();
+    assert_eq!(a.ribbon, RibbonTab::Components);
+    assert_eq!(a.tab, Tab::Fritz);
+    assert!(!a.chrome.ribbon_open);
+}

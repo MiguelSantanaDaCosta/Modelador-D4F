@@ -134,7 +134,12 @@ pub(crate) struct CommandLine {
     /// Zoom por janela: o próximo arrasto numa vista define a área.
     pub(crate) zoom_window: bool,
     pub(crate) zoom_start: Option<(ViewKind, Vec2)>,
+    /// Instante em que o buffer virou só "R": se nada vier depois, gira a forma.
+    pub(crate) r_desde: Option<f64>,
 }
+
+/// Tempo (s) esperando mais letras depois de um "R" sozinho.
+pub(crate) const ESPERA_R: f64 = 0.35;
 
 impl Default for CommandLine {
     fn default() -> Self {
@@ -145,6 +150,7 @@ impl Default for CommandLine {
             cursor: Vec2::ZERO,
             zoom_window: false,
             zoom_start: None,
+            r_desde: None,
         }
     }
 }
@@ -163,6 +169,23 @@ impl App {
     pub(crate) fn command_input(&mut self, ui: &egui::Ui) -> bool {
         if ui.ctx().egui_wants_keyboard_input() {
             return false;
+        }
+        // "R" sozinho (nada digitado depois dele) gira a forma selecionada;
+        // se vierem mais letras, é um comando (REC, REDO...).
+        let agora = ui.input(|i| i.time);
+        if let Some(t0) = self.chrome.cmd.r_desde {
+            if !self.chrome.cmd.buf.eq_ignore_ascii_case("r") {
+                self.chrome.cmd.r_desde = None;
+            } else if agora - t0 >= ESPERA_R {
+                self.chrome.cmd.r_desde = None;
+                if self.selected.is_some() {
+                    self.chrome.cmd.buf.clear();
+                    self.rotate_selected();
+                }
+            } else {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_secs_f64(ESPERA_R));
+            }
         }
         let events = ui.input(|i| i.events.clone());
         let mut consumido = false;
@@ -192,6 +215,12 @@ impl App {
                         if pega && self.chrome.cmd.buf.chars().count() < 40 {
                             self.chrome.cmd.buf.push(ch);
                             consumido = true;
+                            self.chrome.cmd.r_desde = self
+                                .chrome
+                                .cmd
+                                .buf
+                                .eq_ignore_ascii_case("r")
+                                .then_some(agora);
                         }
                     }
                 }

@@ -182,7 +182,7 @@ pub(crate) fn aplicar(app: &mut App, nome: &str) -> Result<(), String> {
     app.auto.arquivo = None;
     app.auto.oferta = None;
     match nome {
-        "inicio" => {}
+        "inicio" => app.aba_inicial(),
         "barra-componentes" => aba(app, RibbonTab::Components),
         "barra-caixa" => aba(app, RibbonTab::Enclosure),
         "barra-esboco" => aba(app, RibbonTab::Sketch),

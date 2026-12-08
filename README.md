@@ -471,6 +471,7 @@ Valores de perfil são pontos de partida editáveis, não calibração automáti
 
 ## Documentação de engenharia
 
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): o que falta implementar, em ordem, com critério de pronto.
 - [`docs/FUNCIONALIDADES.md`](docs/FUNCIONALIDADES.md): todas as funcionalidades com capturas de tela (geradas por `scripts/capturas.sh` a partir de `src/app/cenarios.rs`).
 - [`docs/sessoes/INDEX.md`](docs/sessoes/INDEX.md): índice das sessões de trabalho, capturas históricas, plano e estado atual.
 - [`docs/01-arquitetura-e-situacao-atual.md`](docs/01-arquitetura-e-situacao-atual.md): estrutura, padrões, problemas e arquitetura-alvo.

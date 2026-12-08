@@ -293,7 +293,7 @@ impl App {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             if !grouped {
-                rotate |= ui.button("Girar 90° (R+Enter)").clicked();
+                rotate |= ui.button("Girar 90° (R)").clicked();
             }
             delete |= ui.button("Excluir (Del)").clicked();
         });

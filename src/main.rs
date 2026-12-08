@@ -1,5 +1,6 @@
 mod app;
 mod cli;
+mod cli_run;
 mod render;
 #[cfg(test)]
 mod seguranca_tests;
@@ -28,6 +29,16 @@ fn main() -> eframe::Result {
             print!("{}", cli::ajuda());
             Ok(())
         }
+        cli::Cli::Comando(c) => match cli_run::executar(c) {
+            Ok(t) => {
+                print!("{t}");
+                Ok(())
+            }
+            Err(e) => {
+                eprintln!("modelador3d: {}", e.trim_end());
+                std::process::exit(1);
+            }
+        },
         cli::Cli::Cenarios => {
             println!("{}", cli::cenarios_json());
             Ok(())

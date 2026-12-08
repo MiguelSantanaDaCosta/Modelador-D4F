@@ -61,6 +61,7 @@ pub(crate) fn run() -> eframe::Result {
         },
         Box::new(|_cc| {
             let mut app = App::new();
+            app.aba_inicial();
             // captura de diagnóstico não deve deixar autosave nem pedir recuperação
             if std::env::var_os("MODELADOR_CAPTURA").is_some() {
                 app.auto.arquivo = None;

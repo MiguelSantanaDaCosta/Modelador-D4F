@@ -12,7 +12,10 @@ pub(crate) const SHORTCUTS: [(&str, &str); 14] = [
         "Del",
         "Excluir a seleção (forma, recurso ou linha de construção)",
     ),
-    ("R + Enter", "Girar 90° a forma selecionada"),
+    (
+        "R",
+        "Girar 90° a forma selecionada (aperte R e espere um instante; R + Enter também vale)",
+    ),
     (
         "Ctrl+D",
         "Duplicar a seleção (forma, recurso, componente ou linha)",
