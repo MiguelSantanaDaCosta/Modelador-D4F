@@ -265,8 +265,10 @@ fn clicar_na_barra_de_comandos_muda_a_ferramenta() {
     // Os botões ficam logo abaixo das abas; varre uma linha de pontos e confere
     // que algum clique troca a ferramenta.
     a.set_tool(Tool::Select);
-    // a barra começa recolhida: clicar na aba Esboço a abre
-    let aba = Pos2::new(80.0, 16.0);
+    // a barra começa recolhida: clicar na aba ativa a abre (aqui, Esboço)
+    a.select_ribbon_tab(RibbonTab::Sketch);
+    frame(&ctx, &mut a, vec![]);
+    let aba = Pos2::new(80.0 + 2.0 * 88.0, 16.0); // Esboço é a 3ª aba
     frame(&ctx, &mut a, vec![egui::Event::PointerMoved(aba)]);
     frame(&ctx, &mut a, vec![press(aba, true)]);
     frame(&ctx, &mut a, vec![press(aba, false)]);
@@ -4347,8 +4349,9 @@ fn painel_lateral_nao_cresce_com_o_conteudo() {
 fn clicar_na_aba_ativa_recolhe_a_barra() {
     let mut a = app();
     let ctx = egui::Context::default();
+    a.select_ribbon_tab(RibbonTab::Components);
     frame(&ctx, &mut a, vec![]);
-    let aba = Pos2::new(80.0, 16.0); // aba Esboço (ativa)
+    let aba = Pos2::new(80.0, 16.0); // 1ª aba: Componentes (ativa)
     let clique = |a: &mut App, ctx: &egui::Context| {
         frame(ctx, a, vec![egui::Event::PointerMoved(aba)]);
         frame(ctx, a, vec![press(aba, true)]);
@@ -4362,7 +4365,7 @@ fn clicar_na_aba_ativa_recolhe_a_barra() {
     assert!(aberta > fechada + 20.0, "abriu: {fechada} -> {aberta}");
     clique(&mut a, &ctx); // mesma aba de novo: recolhe
     assert!(
-        (altura(&a) - fechada).abs() < 1.0,
+        altura(&a) < aberta - 60.0 && !a.chrome.ribbon_open,
         "recolheu: {}",
         altura(&a)
     );

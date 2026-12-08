@@ -84,7 +84,7 @@ pub(crate) const STEPS: [&str; 5] = [
 pub(crate) const AREAS: [(&str, &str); 6] = [
     (
         "Barra de comandos",
-        "Abas Esboço, Recursos, Caixa, Componentes, Avaliar e Imprimir, com os botões de cada assunto.",
+        "Abas na ordem do fluxo: Componentes, Caixa, Esboço, Recursos, Avaliar e Imprimir, com os botões de cada assunto.",
     ),
     (
         "Árvore de recursos",

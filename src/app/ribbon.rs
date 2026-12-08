@@ -15,11 +15,12 @@ pub(crate) enum RibbonTab {
 }
 
 impl RibbonTab {
+    /// Na ordem do fluxo: Componentes → Caixa → Detalhes (Esboço, Recursos) → Avaliar → Imprimir.
     pub(crate) const ALL: [RibbonTab; 6] = [
+        RibbonTab::Components,
+        RibbonTab::Enclosure,
         RibbonTab::Sketch,
         RibbonTab::Features,
-        RibbonTab::Enclosure,
-        RibbonTab::Components,
         RibbonTab::Evaluate,
         RibbonTab::Print,
     ];
