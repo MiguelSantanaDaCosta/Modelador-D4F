@@ -4737,3 +4737,50 @@ fn linha_de_construcao_e_ranhura_travam_na_vertical() {
         }
     }
 }
+
+/// Contorno real da placa: a caixa em L gera um sólido em L, menor que o retângulo.
+#[test]
+fn caixa_acompanha_o_contorno_da_placa_no_solido() {
+    let mut a = app();
+    let ptos = [
+        (0.0, 0.0),
+        (60.0, 0.0),
+        (60.0, 15.0),
+        (25.0, 15.0),
+        (25.0, 40.0),
+        (0.0, 40.0),
+    ];
+    let mut placa = PlacedMold::new(mold::custom_component("PCB", Vec3::new(60.0, 6.0, 40.0)));
+    let mut sem_contorno = placa.clone();
+    // contorno definido pela polilinha na vista Superior (x, -z)
+    placa.set_outline_from_top(&ptos.map(|(x, z)| Vec2::new(x, -z)));
+    assert_eq!(placa.comp.outline.len(), 6);
+    a.molds = vec![placa];
+    a.mark_on_box();
+    a.generate_enclosure(crate::enclosure::Part::Base, false);
+    let s_l = solid::build_defined(&a.sk, BuildOpts::default()).expect("sólido em L");
+    let externo =
+        a.sk.view(ViewKind::Top)
+            .iter()
+            .find(|s| s.auto && s.op == Op::Add)
+            .unwrap()
+            .clone();
+    assert!(
+        matches!(&externo.geom, Geometry::Poly { pts, .. } if pts.len() > 8),
+        "a forma externa da caixa segue o contorno em L"
+    );
+    a.molds = vec![{
+        sem_contorno.comp.outline.clear();
+        sem_contorno
+    }];
+    a.mark_on_box();
+    a.generate_enclosure(crate::enclosure::Part::Base, false);
+    let s_r = solid::build_defined(&a.sk, BuildOpts::default()).expect("sólido retangular");
+    assert!(
+        s_l.volume() < s_r.volume(),
+        "L {} x retângulo {}",
+        s_l.volume(),
+        s_r.volume()
+    );
+    assert!(s_l.volume() > 1000.0);
+}

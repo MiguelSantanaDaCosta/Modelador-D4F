@@ -139,12 +139,17 @@ pub(super) fn blocked_by_other(
             return false;
         }
         let (blo, bhi) = m.body_box();
-        bhi.x > lo.x + E
-            && blo.x < hi.x - E
-            && bhi.y > lo.y + E
-            && blo.y < hi.y - E
-            && bhi.z > lo.z + E
-            && blo.z < hi.z - E
+        let em_xz = if let Some(c) = m.outline_top().filter(|_| true) {
+            // placa com contorno: só ocupa o que está dentro do contorno
+            super::contorno::retangulo_toca_poligono(
+                &c,
+                Vec2::new(lo.x + E, -hi.z + E),
+                Vec2::new(hi.x - E, -lo.z - E),
+            )
+        } else {
+            bhi.x > lo.x + E && blo.x < hi.x - E && bhi.z > lo.z + E && blo.z < hi.z - E
+        };
+        em_xz && bhi.y > lo.y + E && blo.y < hi.y - E
     })
 }
 
@@ -202,15 +207,35 @@ pub fn screw_points_report(
             out.push(pt);
         }
     }
+    // Com contorno de placa, os postes vão para o canto mais próximo do contorno
+    let mut contorno_dono: Option<(usize, Vec<Vec2>)> = None;
+    if p.follow_outline
+        && let Some(c) = super::contorno::contorno_da_caixa(molds)
+        // no meio da faixa entre "encostar na placa" e "encostar na parede"
+        && let Some(inset) = crate::solid::offset_polygon_com(&c, folga_lateral(p) / 2.0, true)
+    {
+        for pt in out.iter_mut() {
+            *pt = super::contorno::puxar_para_dentro(&inset, pt.0, pt.1);
+        }
+        out.dedup_by(|a, b| (a.0 - b.0).abs() < 0.5 && (a.1 - b.1).abs() < 0.5);
+        contorno_dono = super::contorno::indice_do_contorno(molds).map(|i| (i, c));
+    }
     // Pontos que cairiam dentro de um componente são dispensados.
     let before = out.len();
     out.retain(|(x, z)| {
-        !blocked_by_other(
-            molds,
-            None,
-            Vec3::new(x - r, l.cav_min.y, z - r),
-            Vec3::new(x + r, l.cav_max.y, z + r),
-        )
+        let dono = contorno_dono.as_ref().map(|(i, _)| *i);
+        // o poste redondo não pode tocar o contorno da placa
+        let livre_do_contorno = contorno_dono.as_ref().is_none_or(|(_, c)| {
+            super::contorno::distancia_a_borda(c, Vec2::new(*x, -*z)) >= r - 0.02
+                && !super::contorno::esta_dentro(c, Vec2::new(*x, -*z))
+        });
+        livre_do_contorno
+            && !blocked_by_other(
+                molds,
+                dono,
+                Vec3::new(x - r, l.cav_min.y, z - r),
+                Vec3::new(x + r, l.cav_max.y, z + r),
+            )
     });
     let skipped = before - out.len();
     (out, skipped)

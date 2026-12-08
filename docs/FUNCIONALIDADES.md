@@ -2,7 +2,7 @@
 
 > Gerado por `scripts/capturas.sh` — **não edite à mão**. Os textos vêm de `src/app/cenarios.rs`; as imagens, do próprio programa.
 
-- **Commit representado:** `957b45e` — feat(edicao): mover, copiar, espelhar, deslocar, filete, chanfro, aparar e estender com ponto base (M, CO, MI, O, F, CHA, TR, EX) (+ alterações ainda não commitadas)
+- **Commit representado:** `5e64b98` — feat(desenho): polar e 90° na linha de construção e na ranhura; documentação das edições (+ alterações ainda não commitadas)
 - **Gerado em:** 2026-12-08
 - **Regra:** ao mudar, corrigir ou acrescentar uma funcionalidade, ajuste o cenário e rode `scripts/capturas.sh`: as capturas antigas são apagadas e este documento é reescrito. O histórico de capturas de sessões passadas fica em `docs/sessoes/` (não é a referência atual).
 
@@ -24,6 +24,7 @@
 - [Camadas](#camadas)
 - [Seleção múltipla](#selecao-multipla)
 - [Editar com ponto base: mover, copiar, espelhar, deslocar](#edicao-ponto-base)
+- [Contorno real da placa](#contorno-placa)
 - [Perspectivas da vista 3D](#perspectiva-iso-traseira)
 - [Layout: 3D grande](#layout-3d-grande)
 - [Vista em foco](#vista-focada)
@@ -40,7 +41,7 @@ Ao abrir, a barra de comandos fica recolhida para dar espaço ao desenho. Clique
 
 ![Tela inicial](capturas/inicio.png)
 
-*Captura de `inicio.png` no commit `957b45e`.*
+*Captura de `inicio.png` no commit `5e64b98`.*
 
 <a id="barra-componentes"></a>
 ## Aba Componentes
@@ -49,7 +50,7 @@ Biblioteca de peças do Fritzing, Moldes (referência de posição e medidas) e 
 
 ![Aba Componentes](capturas/barra-componentes.png)
 
-*Captura de `barra-componentes.png` no commit `957b45e`.*
+*Captura de `barra-componentes.png` no commit `5e64b98`.*
 
 <a id="barra-caixa"></a>
 ## Aba Caixa
@@ -58,7 +59,7 @@ Gera a caixa e a tampa em volta dos componentes marcados, com parafusos, dobradi
 
 ![Aba Caixa](capturas/barra-caixa.png)
 
-*Captura de `barra-caixa.png` no commit `957b45e`.*
+*Captura de `barra-caixa.png` no commit `5e64b98`.*
 
 <a id="barra-esboco"></a>
 ## Aba Esboço
@@ -67,7 +68,7 @@ Ferramentas de desenho (Selecionar, Retângulo, Círculo, Ranhura, Polígono, Po
 
 ![Aba Esboço](capturas/barra-esboco.png)
 
-*Captura de `barra-esboco.png` no commit `957b45e`.*
+*Captura de `barra-esboco.png` no commit `5e64b98`.*
 
 <a id="barra-recursos"></a>
 ## Aba Recursos
@@ -76,7 +77,7 @@ Cortes e furos na face, parafusos e acabamentos (texto gravado, ventilação, te
 
 ![Aba Recursos](capturas/barra-recursos.png)
 
-*Captura de `barra-recursos.png` no commit `957b45e`.*
+*Captura de `barra-recursos.png` no commit `5e64b98`.*
 
 <a id="barra-avaliar"></a>
 ## Aba Avaliar
@@ -85,7 +86,7 @@ Espessura de parede, arame, projeções das outras vistas e enquadrar.
 
 ![Aba Avaliar](capturas/barra-avaliar.png)
 
-*Captura de `barra-avaliar.png` no commit `957b45e`.*
+*Captura de `barra-avaliar.png` no commit `5e64b98`.*
 
 <a id="barra-imprimir"></a>
 ## Aba Imprimir
@@ -94,7 +95,7 @@ Perfil da impressora, verificação de impressão (balanços, espessura) e expor
 
 ![Aba Imprimir](capturas/barra-imprimir.png)
 
-*Captura de `barra-imprimir.png` no commit `957b45e`.*
+*Captura de `barra-imprimir.png` no commit `5e64b98`.*
 
 <a id="esboco-uma-vista"></a>
 ## Desenhar uma vista só não cria o 3D
@@ -103,7 +104,7 @@ Com apenas a vista Superior desenhada, a linha amarela aparece projetada nas out
 
 ![Desenhar uma vista só não cria o 3D](capturas/esboco-uma-vista.png)
 
-*Captura de `esboco-uma-vista.png` no commit `957b45e`.*
+*Captura de `esboco-uma-vista.png` no commit `5e64b98`.*
 
 <a id="esboco-tres-vistas"></a>
 ## Três vistas geram o 3D
@@ -112,7 +113,7 @@ Desenhando a base em duas ou três vistas, o 3D se monta sozinho como a interse�
 
 ![Três vistas geram o 3D](capturas/esboco-tres-vistas.png)
 
-*Captura de `esboco-tres-vistas.png` no commit `957b45e`.*
+*Captura de `esboco-tres-vistas.png` no commit `5e64b98`.*
 
 <a id="polilinha-oca"></a>
 ## Polilinha oca com parede ajustável
@@ -121,7 +122,7 @@ Toda polilinha nova nasce oca: só a parede, com a espessura do campo "Parede da
 
 ![Polilinha oca com parede ajustável](capturas/polilinha-oca.png)
 
-*Captura de `polilinha-oca.png` no commit `957b45e`.*
+*Captura de `polilinha-oca.png` no commit `5e64b98`.*
 
 <a id="polilinha-angulos"></a>
 ## Polilinha com ângulos e 90°
@@ -130,7 +131,7 @@ Durante a polilinha aparecem comprimento e ângulo interno com arco. Perto de 90
 
 ![Polilinha com ângulos e 90°](capturas/polilinha-angulos.png)
 
-*Captura de `polilinha-angulos.png` no commit `957b45e`.*
+*Captura de `polilinha-angulos.png` no commit `5e64b98`.*
 
 <a id="desenho-dois-cliques"></a>
 ## Desenho por dois cliques e snaps
@@ -139,7 +140,7 @@ Clique o primeiro ponto, mova o mouse (pré-visualização com medida) e clique 
 
 ![Desenho por dois cliques e snaps](capturas/desenho-dois-cliques.png)
 
-*Captura de `desenho-dois-cliques.png` no commit `957b45e`.*
+*Captura de `desenho-dois-cliques.png` no commit `5e64b98`.*
 
 <a id="linha-de-comando"></a>
 ## Linha de comando e medidas digitadas
@@ -148,7 +149,7 @@ Digite REC, C, L, SL, POL, XL, ZE, ZW, U, DEL, OS, ISO… e Enter. Com um desenh
 
 ![Linha de comando e medidas digitadas](capturas/linha-de-comando.png)
 
-*Captura de `linha-de-comando.png` no commit `957b45e`.*
+*Captura de `linha-de-comando.png` no commit `5e64b98`.*
 
 <a id="camadas"></a>
 ## Camadas
@@ -157,7 +158,7 @@ Camadas valem para as três vistas. Ver oculta (some do desenho e do 3D), Trava 
 
 ![Camadas](capturas/camadas.png)
 
-*Captura de `camadas.png` no commit `957b45e`.*
+*Captura de `camadas.png` no commit `5e64b98`.*
 
 <a id="selecao-multipla"></a>
 ## Seleção múltipla
@@ -166,7 +167,7 @@ Ctrl+clique soma ou tira uma forma da seleção; arrastar no vazio faz a janela 
 
 ![Seleção múltipla](capturas/selecao-multipla.png)
 
-*Captura de `selecao-multipla.png` no commit `957b45e`.*
+*Captura de `selecao-multipla.png` no commit `5e64b98`.*
 
 <a id="edicao-ponto-base"></a>
 ## Editar com ponto base: mover, copiar, espelhar, deslocar
@@ -175,7 +176,16 @@ Selecione formas e digite M (mover), CO (copiar), MI (espelhar), O (deslocar), F
 
 ![Editar com ponto base: mover, copiar, espelhar, deslocar](capturas/edicao-ponto-base.png)
 
-*Captura de `edicao-ponto-base.png` no commit `957b45e`.*
+*Captura de `edicao-ponto-base.png` no commit `5e64b98`.*
+
+<a id="contorno-placa"></a>
+## Contorno real da placa
+
+Se o componente (a placa) tem um contorno que não é retângulo, a caixa e a tampa acompanham a forma, com os postes de parafuso encostados nela. O contorno vem de um projeto KiCad ou de uma forma desenhada na vista Superior: selecione-a e use "Usar a forma selecionada" na aba Moldes. A opção "Acompanhar o contorno da placa" (aba Caixa) liga e desliga.
+
+![Contorno real da placa](capturas/contorno-placa.png)
+
+*Captura de `contorno-placa.png` no commit `5e64b98`.*
 
 <a id="perspectiva-iso-traseira"></a>
 ## Perspectivas da vista 3D
@@ -184,7 +194,7 @@ Menu Perspectiva (ou comandos ISO…ISO4, CIMA, BAIXO, FRENTE, TRAS, DIR, ESQ): 
 
 ![Perspectivas da vista 3D](capturas/perspectiva-iso-traseira.png)
 
-*Captura de `perspectiva-iso-traseira.png` no commit `957b45e`.*
+*Captura de `perspectiva-iso-traseira.png` no commit `5e64b98`.*
 
 <a id="layout-3d-grande"></a>
 ## Layout: 3D grande
@@ -193,7 +203,7 @@ Menu Layout: Grade 2×2, Em colunas e 3D grande. As divisórias arrastam em conj
 
 ![Layout: 3D grande](capturas/layout-3d-grande.png)
 
-*Captura de `layout-3d-grande.png` no commit `957b45e`.*
+*Captura de `layout-3d-grande.png` no commit `5e64b98`.*
 
 <a id="vista-focada"></a>
 ## Vista em foco
@@ -202,7 +212,7 @@ Clicar no botão de uma vista (ou teclas 1–4) mostra só ela; clicar de novo v
 
 ![Vista em foco](capturas/vista-focada.png)
 
-*Captura de `vista-focada.png` no commit `957b45e`.*
+*Captura de `vista-focada.png` no commit `5e64b98`.*
 
 <a id="ajuda"></a>
 ## Ajuda rápida (F1)
@@ -211,7 +221,7 @@ Roteiro de uso, atalhos, comandos digitados, mouse e áreas da tela. Abre pelo b
 
 ![Ajuda rápida (F1)](capturas/ajuda.png)
 
-*Captura de `ajuda.png` no commit `957b45e`.*
+*Captura de `ajuda.png` no commit `5e64b98`.*
 
 <a id="projeto-fritzing"></a>
 ## Projeto Fritzing importado
@@ -220,7 +230,7 @@ Importar um .fzz traz a placa, as peças e as conexões; os componentes aparecem
 
 ![Projeto Fritzing importado](capturas/projeto-fritzing.png)
 
-*Captura de `projeto-fritzing.png` no commit `957b45e`.*
+*Captura de `projeto-fritzing.png` no commit `5e64b98`.*
 
 <a id="caixa-gerada"></a>
 ## Caixa gerada com parâmetros
@@ -229,7 +239,7 @@ Aba Caixa na lateral: paredes, parafusos, recortes de conectores, dobradiça e o
 
 ![Caixa gerada com parâmetros](capturas/caixa-gerada.png)
 
-*Captura de `caixa-gerada.png` no commit `957b45e`.*
+*Captura de `caixa-gerada.png` no commit `5e64b98`.*
 
 <a id="impressao-verificacao"></a>
 ## Impressão: perfil, verificação e exportação
@@ -238,7 +248,7 @@ Escolha a impressora, o bico e o material (a folga e o encolhimento vêm sugerid
 
 ![Impressão: perfil, verificação e exportação](capturas/impressao-verificacao.png)
 
-*Captura de `impressao-verificacao.png` no commit `957b45e`.*
+*Captura de `impressao-verificacao.png` no commit `5e64b98`.*
 
 <a id="objetos-3d"></a>
 ## Objetos 3D importados
@@ -247,4 +257,4 @@ Importe STL, OBJ ou FCStd (arrastar para a janela também funciona). A lateral m
 
 ![Objetos 3D importados](capturas/objetos-3d.png)
 
-*Captura de `objetos-3d.png` no commit `957b45e`.*
+*Captura de `objetos-3d.png` no commit `5e64b98`.*

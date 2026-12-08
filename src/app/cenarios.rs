@@ -93,6 +93,11 @@ pub(crate) const CENARIOS: &[(&str, &str, &str)] = &[
         "Selecione formas e digite M (mover), CO (copiar), MI (espelhar), O (deslocar), F (filete), CHA (chanfro), TR (aparar) ou EX (estender) e Enter. Clique o ponto base e o destino, ou digite dx,dy · distância<ângulo; a pré-visualização acompanha o mouse e Esc cancela. Deslocar e filete usam a medida digitada; aparar e estender agem nas linhas de construção.",
     ),
     (
+        "contorno-placa",
+        "Contorno real da placa",
+        "Se o componente (a placa) tem um contorno que não é retângulo, a caixa e a tampa acompanham a forma, com os postes de parafuso encostados nela. O contorno vem de um projeto KiCad ou de uma forma desenhada na vista Superior: selecione-a e use \"Usar a forma selecionada\" na aba Moldes. A opção \"Acompanhar o contorno da placa\" (aba Caixa) liga e desliga.",
+    ),
+    (
         "perspectiva-iso-traseira",
         "Perspectivas da vista 3D",
         "Menu Perspectiva (ou comandos ISO…ISO4, CIMA, BAIXO, FRENTE, TRAS, DIR, ESQ): quatro isométricas, de cima, de baixo e as laterais, uma por vez. Aqui, a isométrica trás-esquerda.",
@@ -323,6 +328,28 @@ pub(crate) fn aplicar(app: &mut App, nome: &str) -> Result<(), String> {
             app.chrome.edit.base = Some((ViewKind::Top, Vec2::new(7.0, -13.0)));
             app.chrome.hover_sim = Some((ViewKind::Top, Vec2::new(57.0, -13.0)));
             app.layout.focus = Some(Pane::Flat(ViewKind::Top));
+            app.focus_content();
+        }
+        "contorno-placa" => {
+            let mut placa = crate::mold::PlacedMold::new(crate::mold::custom_component(
+                "PCB em L",
+                Vec3::new(60.0, 6.0, 40.0),
+            ));
+            let pts = [
+                (0.0, 0.0),
+                (60.0, 0.0),
+                (60.0, 15.0),
+                (25.0, 15.0),
+                (25.0, 40.0),
+                (0.0, 40.0),
+            ];
+            placa.set_outline_from_top(&pts.map(|(x, z)| Vec2::new(x, -z)));
+            app.molds = vec![placa];
+            aba(app, RibbonTab::Enclosure);
+            app.mark_on_box();
+            app.generate_enclosure(crate::enclosure::Part::Base, false);
+            app.solid = crate::solid::build_defined(&app.sk, Default::default());
+            app.solid_version += 1;
             app.focus_content();
         }
         "perspectiva-iso-traseira" => {

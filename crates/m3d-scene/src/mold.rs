@@ -128,6 +128,10 @@ pub struct Component {
     /// Perfil da abertura quando a peça é uma porta de parede.
     #[serde(default)]
     pub port_kind: ports::PortKind,
+    /// Contorno da placa no plano X–Z do componente (mm, a partir do canto do
+    /// corpo). Vazio = o retângulo do corpo. A caixa gerada acompanha o contorno.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outline: Vec<Vec2>,
     #[serde(skip)]
     pub mesh: Option<std::sync::Arc<MeshData>>,
 }
@@ -248,6 +252,44 @@ impl PlacedMold {
         self.rotate(p) + self.offset()
     }
 
+    /// Contorno da placa visto de cima (x, -z), anti-horário, ou `None` sem contorno.
+    pub fn outline_top(&self) -> Option<Vec<Vec2>> {
+        if self.comp.outline.len() < 3 {
+            return None;
+        }
+        let mut v: Vec<Vec2> = self
+            .comp
+            .outline
+            .iter()
+            .map(|q| {
+                let w = self.to_world(Vec3::new(q.x, 0.0, q.y));
+                Vec2::new(w.x, -w.z)
+            })
+            .collect();
+        let area: f32 = (0..v.len())
+            .map(|i| v[i].perp_dot(v[(i + 1) % v.len()]))
+            .sum();
+        if area < 0.0 {
+            v.reverse();
+        }
+        Some(v)
+    }
+
+    /// Define o contorno a partir de um polígono visto de cima (x, -z).
+    pub fn set_outline_from_top(&mut self, pts: &[Vec2]) {
+        let col = |v: Vec3| self.rotate(v);
+        let m = glam::Mat3::from_cols(col(Vec3::X), col(Vec3::Y), col(Vec3::Z));
+        let inv = m.inverse();
+        let off = self.offset();
+        self.comp.outline = pts
+            .iter()
+            .map(|p| {
+                let local = inv * (Vec3::new(p.x, 0.0, -p.y) - off);
+                Vec2::new(local.x, local.z)
+            })
+            .collect();
+    }
+
     pub fn world_box(&self, min: Vec3, max: Vec3) -> (Vec3, Vec3) {
         let corners = [
             min,
@@ -339,6 +381,7 @@ fn comp(
         height_guessed: false,
         port: false,
         port_kind: ports::PortKind::Auto,
+        outline: vec![],
         mesh: None,
     }
 }

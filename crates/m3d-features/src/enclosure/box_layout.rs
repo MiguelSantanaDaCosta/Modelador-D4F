@@ -11,6 +11,17 @@ pub struct Layout {
     pub out_max: Vec3,
 }
 
+/// Folga lateral entre os componentes e a parede em X (e ao redor do contorno):
+/// com postes de canto, cabe o poste.
+pub fn folga_lateral(p: &EncParams) -> f32 {
+    let post_d = hole_diameter(p.screw_mode, p.screw_d).max(p.screw_d) + 2.0 * p.post_wall;
+    if p.corner_posts {
+        p.gap.max(post_d + p.fit)
+    } else {
+        p.gap
+    }
+}
+
 pub fn layout(molds: &[PlacedMold], p: &EncParams) -> Result<Layout, String> {
     if [p.wall, p.floor, p.lid, p.lip_w, p.lip_h, p.screw_d]
         .iter()

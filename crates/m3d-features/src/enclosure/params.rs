@@ -202,6 +202,13 @@ pub struct EncParams {
     /// Dobradiça de pino.
     #[serde(default)]
     pub hinge: Hinge,
+    /// A caixa acompanha o contorno da placa (quando o componente tem um).
+    #[serde(default = "verdadeiro")]
+    pub follow_outline: bool,
+}
+
+fn verdadeiro() -> bool {
+    true
 }
 
 impl Default for EncParams {
@@ -235,6 +242,7 @@ impl Default for EncParams {
             ears: Ears::default(),
             braces: Braces::default(),
             hinge: Hinge::default(),
+            follow_outline: true,
         }
     }
 }

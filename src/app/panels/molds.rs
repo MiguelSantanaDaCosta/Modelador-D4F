@@ -82,6 +82,44 @@ impl App {
             return;
         };
         ui.separator();
+        // Contorno da placa: a caixa acompanha a forma real (não só o retângulo)
+        ui.label(egui::RichText::new("Contorno da placa").strong());
+        let pontos = self.molds[mi].comp.outline.len();
+        ui.small(if pontos >= 3 {
+            format!("{pontos} pontos: a caixa e a tampa acompanham este contorno.")
+        } else {
+            "Sem contorno: a caixa segue o retângulo do corpo. Desenhe a forma da placa com a polilinha (vista Superior), selecione-a e use o botão abaixo.".to_string()
+        });
+        let (mut definir, mut tirar) = (false, false);
+        ui.horizontal_wrapped(|ui| {
+            definir = ui
+                .button("Usar a forma selecionada")
+                .on_hover_text("Usa o contorno da forma (polilinha, retângulo...) selecionada na vista Superior.")
+                .clicked();
+            tirar = pontos >= 3 && ui.button("Remover contorno").clicked();
+        });
+        if definir {
+            match self.selected {
+                Some((ViewKind::Top, i)) if i < self.sk.view(ViewKind::Top).len() => {
+                    let pts = self.sk.view(ViewKind::Top)[i].outline();
+                    self.push_undo_named("Contorno da placa");
+                    self.molds[mi].set_outline_from_top(&pts);
+                    self.dirty = true;
+                    self.status = format!(
+                        "Contorno da placa definido ({} pontos). Gere a caixa de novo.",
+                        pts.len()
+                    );
+                }
+                _ => self.status = "Selecione uma forma na vista Superior primeiro.".into(),
+            }
+        }
+        if tirar {
+            self.push_undo_named("Contorno da placa");
+            self.molds[mi].comp.outline.clear();
+            self.dirty = true;
+            self.status = "Contorno removido: a caixa volta a seguir o retângulo.".into();
+        }
+        ui.separator();
         let mut remove = false;
         let mark_box;
         let mut cut_requests: Vec<(ViewKind, Geometry, (f32, f32))> = vec![];

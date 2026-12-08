@@ -8,6 +8,7 @@
 //! (lip) que entra na cavidade. Y é a altura.
 
 mod box_layout;
+mod contorno;
 mod features;
 mod generate;
 mod mechanical;
@@ -21,6 +22,7 @@ use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 pub use box_layout::*;
+pub use contorno::contorno_da_caixa;
 pub use features::*;
 pub use generate::*;
 pub use mechanical::*;

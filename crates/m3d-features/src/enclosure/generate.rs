@@ -227,6 +227,13 @@ pub fn generate(
         notes: vec![],
     };
     let inner_r = (p.corner_r - p.wall).max(0.0);
+    // contorno real da placa (se houver): a caixa e a tampa o acompanham
+    let contorno = if p.follow_outline {
+        super::contorno::contorno_da_caixa(molds)
+    } else {
+        None
+    };
+    let gx = folga_lateral(p);
     let pilot = hole_diameter(p.screw_mode, p.screw_d);
     let clear = hole_diameter(ScrewMode::Clearance, p.screw_d);
     let post_d = pilot.max(p.screw_d) + 2.0 * p.post_wall;
@@ -259,14 +266,28 @@ pub fn generate(
             }
             g.push(
                 ViewKind::Top,
-                rect_top(l.out_min, l.out_max, p.corner_r, p.edge_chamfer),
+                super::contorno::forma_superior(
+                    &contorno,
+                    gx + p.wall,
+                    l.out_min,
+                    l.out_max,
+                    p.corner_r,
+                    p.edge_chamfer,
+                ),
                 Op::Add,
                 None,
                 0,
             );
             g.push(
                 ViewKind::Top,
-                rect_top(l.cav_min, l.cav_max, inner_r, p.edge_chamfer),
+                super::contorno::forma_superior(
+                    &contorno,
+                    gx,
+                    l.cav_min,
+                    l.cav_max,
+                    inner_r,
+                    p.edge_chamfer,
+                ),
                 Op::Cut,
                 Some((cav_bot, cav_top + 1.0)),
                 0,
@@ -562,7 +583,14 @@ pub fn generate(
             }
             g.push(
                 ViewKind::Top,
-                rect_top(l.out_min, l.out_max, p.corner_r, p.edge_chamfer),
+                super::contorno::forma_superior(
+                    &contorno,
+                    gx + p.wall,
+                    l.out_min,
+                    l.out_max,
+                    p.corner_r,
+                    p.edge_chamfer,
+                ),
                 Op::Add,
                 None,
                 0,
@@ -596,7 +624,14 @@ pub fn generate(
             let lip_r = (inner_r - p.fit).max(0.0);
             g.push(
                 ViewKind::Top,
-                rect_top(lip_lo, lip_hi, lip_r, p.edge_chamfer),
+                super::contorno::forma_superior(
+                    &contorno,
+                    gx - p.fit,
+                    lip_lo,
+                    lip_hi,
+                    lip_r,
+                    p.edge_chamfer,
+                ),
                 Op::Join,
                 Some((top - p.lip_h, top + 0.01)),
                 0,
@@ -605,7 +640,14 @@ pub fn generate(
             let in_hi = lip_hi - Vec3::new(p.lip_w, 0.0, p.lip_w);
             g.push(
                 ViewKind::Top,
-                rect_top(in_lo, in_hi, (lip_r - p.lip_w).max(0.0), p.edge_chamfer),
+                super::contorno::forma_superior(
+                    &contorno,
+                    gx - p.fit - p.lip_w,
+                    in_lo,
+                    in_hi,
+                    (lip_r - p.lip_w).max(0.0),
+                    p.edge_chamfer,
+                ),
                 Op::Cut,
                 Some((top - p.lip_h - 1.0, top)),
                 0,

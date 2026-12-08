@@ -140,11 +140,21 @@ fn span_of(s: &Shape) -> (f64, f64) {
 /// Contorno deslocado `delta` mm para fora (positivo) ou para dentro (negativo).
 /// Devolve o maior contorno resultante, ou `None` se a forma some.
 pub fn offset_polygon(pts: &[glam::Vec2], delta: f32) -> Option<Vec<glam::Vec2>> {
+    offset_polygon_com(pts, delta, false)
+}
+
+/// Como [`offset_polygon`], com cantos arredondados quando `round`.
+pub fn offset_polygon_com(pts: &[glam::Vec2], delta: f32, round: bool) -> Option<Vec<glam::Vec2>> {
     if pts.len() < 3 || !delta.is_finite() || delta.abs() > 1e4 {
         return None;
     }
     let poly: Vec<[f64; 2]> = pts.iter().map(|p| [p.x as f64, p.y as f64]).collect();
-    let cs = CrossSection::from_polygons(&[poly]).offset(delta as f64, JoinType::Miter, 2.0, 24);
+    let junta = if round {
+        JoinType::Round
+    } else {
+        JoinType::Miter
+    };
+    let cs = CrossSection::from_polygons(&[poly]).offset(delta as f64, junta, 2.0, 24);
     cs.to_polygons()
         .into_iter()
         .max_by(|a, b| {

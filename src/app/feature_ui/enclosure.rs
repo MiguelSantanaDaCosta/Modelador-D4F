@@ -400,6 +400,10 @@ impl App {
                     &mut self.enc.corner_posts,
                     "Postes de parafuso nos 4 cantos (tampa parafusada)",
                 );
+                ui.checkbox(
+                    &mut self.enc.follow_outline,
+                    "Acompanhar o contorno da placa (quando o componente tem um)",
+                );
                 ui.label(format!(
                     "Parafusos livres da tampa ({})",
                     self.enc.lid_screws.len()
