@@ -1,5 +1,6 @@
 //! Objetos e consultas geométricas da cena, sem dependência de egui.
 
+pub(crate) mod circuit;
 pub(crate) mod combine;
 pub(crate) mod cuts;
 pub(crate) mod fcstd;

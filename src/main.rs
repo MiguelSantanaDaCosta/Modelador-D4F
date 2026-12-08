@@ -18,12 +18,13 @@ mod seguranca_tests;
 #[allow(unused_imports)]
 pub(crate) use app::{App, DragPayload, Project, Tab, Tool, View2D, to_screen, to_world};
 #[allow(unused_imports)]
-pub(crate) use core::{circuit, handles, jobs, printcheck, safeio, sketch, solid, thickness};
+pub(crate) use core::{handles, jobs, safeio, sketch, solid, thickness};
 pub(crate) use features::enclosure;
 pub(crate) use features::fritzing;
-pub(crate) use features::printing::{check, export, profile};
+pub(crate) use features::printing::{check, export, printcheck, profile};
 pub(crate) use scene::{
-    combine, cuts, fcstd, finish, guides, mold, objects, objedit, picking, ports, primitives,
+    circuit, combine, cuts, fcstd, finish, guides, mold, objects, objedit, picking, ports,
+    primitives,
 };
 
 pub(crate) use eframe::egui;
