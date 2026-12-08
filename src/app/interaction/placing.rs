@@ -38,7 +38,7 @@ impl App {
         // Peças do Fritzing entram pelo mesmo caminho do botão "Adicionar ao
         // projeto", mas com a posição do cursor em vez de "ao lado do conteúdo".
         if let DragPayload::Fritzing(i) = payload {
-            let Some(c) = self.fz_index.parts.get(i).and_then(fritzing::to_component) else {
+            let Some(c) = self.fz.index.parts.get(i).and_then(fritzing::to_component) else {
                 return;
             };
             let mut pos = world_point(view, at, depth);
@@ -58,7 +58,7 @@ impl App {
             }
             // Se a peça arrastada é a que está selecionada no painel, respeita
             // a altura editada ali; senão usa a estimativa da própria peça.
-            let height = (self.fz_sel == Some(i)).then_some(self.fz_height);
+            let height = (self.fz.sel == Some(i)).then_some(self.fz.height);
             self.add_fz_part(i, height, Some(pos));
             self.selected = None;
             self.sel_guide = None;

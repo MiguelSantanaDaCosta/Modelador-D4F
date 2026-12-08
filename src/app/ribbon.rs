@@ -140,18 +140,18 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(6.0);
                 if ui
-                    .add(egui::Button::new("Ajuda").selected(self.show_help))
+                    .add(egui::Button::new("Ajuda").selected(self.chrome.show_help))
                     .on_hover_text("Atalhos e roteiro de uso (F1)")
                     .clicked()
                 {
-                    self.show_help = !self.show_help;
+                    self.chrome.show_help = !self.chrome.show_help;
                 }
                 if ui
-                    .add(egui::Button::new("Formas").selected(self.show_shapes))
+                    .add(egui::Button::new("Formas").selected(self.chrome.show_shapes))
                     .on_hover_text("Mostrar ou ocultar o painel de formas")
                     .clicked()
                 {
-                    self.show_shapes = !self.show_shapes;
+                    self.chrome.show_shapes = !self.chrome.show_shapes;
                 }
                 if icon_button(ui, Icon::Save, "Salvar projeto (Ctrl+S)", true).clicked() {
                     self.save_project();
@@ -601,8 +601,8 @@ impl App {
             }
             // mensagem velha vira a dica da ferramenta (em cinza) para a barra
             // não ficar mostrando algo de minutos atrás
-            let age = ui.input(|i| i.time) - self.status_since;
-            if self.status_since >= 0.0 && age > super::flow::STATUS_STALE_SECS {
+            let age = ui.input(|i| i.time) - self.chrome.status_since;
+            if self.chrome.status_since >= 0.0 && age > super::flow::STATUS_STALE_SECS {
                 ui.label(
                     egui::RichText::new(super::flow::tool_hint(self.tool))
                         .size(12.0)
@@ -648,7 +648,7 @@ mod tests {
     #[test]
     fn aba_lateral_ajusta_a_barra_e_vice_versa() {
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.tab = Tab::Enc;
         a.sync_ribbon();
         assert_eq!(a.ribbon, RibbonTab::Enclosure);

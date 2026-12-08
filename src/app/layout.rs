@@ -567,9 +567,9 @@ impl App {
             )
         });
         if f1 {
-            self.show_help = !self.show_help;
-        } else if esc && self.show_help {
-            self.show_help = false;
+            self.chrome.show_help = !self.chrome.show_help;
+        } else if esc && self.chrome.show_help {
+            self.chrome.show_help = false;
         }
         let keys = [
             egui::Key::Num1,

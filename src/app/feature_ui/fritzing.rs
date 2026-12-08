@@ -15,7 +15,7 @@ const FZ_PREVIEW_ASPECT: f32 = FZ_PREVIEW_W as f32 / FZ_PREVIEW_H as f32;
 
 impl App {
     pub(crate) fn poll_index(&mut self, ctx: &egui::Context) {
-        let Some(rx) = &self.fz_rx else { return };
+        let Some(rx) = &self.fz.rx else { return };
         match rx.try_recv() {
             Ok(idx) => {
                 if self.status == "Indexando a biblioteca Fritzing…"
@@ -23,42 +23,42 @@ impl App {
                 {
                     self.status = format!("Biblioteca Fritzing pronta: {} peças", idx.parts.len());
                 }
-                self.fz_index = idx;
-                self.preview_cache.clear();
-                self.preview_large = None;
-                self.fz_results = self.fz_index.search(&self.fz_query, 80);
-                self.fz_sel = None;
-                self.fz_rx = None;
+                self.fz.index = idx;
+                self.fz.preview_cache.clear();
+                self.fz.preview_large = None;
+                self.fz.results = self.fz.index.search(&self.fz.query, 80);
+                self.fz.sel = None;
+                self.fz.rx = None;
             }
             Err(mpsc::TryRecvError::Empty) => {
                 ctx.request_repaint_after(std::time::Duration::from_millis(150))
             }
             Err(mpsc::TryRecvError::Disconnected) => {
-                self.fz_rx = None;
-                self.preview_large = None;
+                self.fz.rx = None;
+                self.fz.preview_large = None;
                 self.status = "Falha ao indexar a biblioteca Fritzing.".into();
             }
         }
     }
 
     pub(crate) fn start_index(&mut self) {
-        if self.fz_rx.is_some() {
+        if self.fz.rx.is_some() {
             self.status = "A indexação da biblioteca já está em andamento.".into();
             return;
         }
-        let d = expand_path(&self.fz_dir);
+        let d = expand_path(&self.fz.dir);
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let _ = tx.send(fritzing::scan(&d));
         });
-        self.fz_rx = Some(rx);
+        self.fz.rx = Some(rx);
         // A lista antiga não pode continuar aceitando drops enquanto o índice
         // é substituído; o usuário escolheu limpar tudo ao reindexar.
-        self.fz_index = fritzing::Index::default();
-        self.fz_results.clear();
-        self.fz_sel = None;
-        self.preview_large = None;
-        self.preview_cache.clear();
+        self.fz.index = fritzing::Index::default();
+        self.fz.results.clear();
+        self.fz.sel = None;
+        self.fz.preview_large = None;
+        self.fz.preview_cache.clear();
         self.status = "Indexando a biblioteca Fritzing…".into();
     }
 
@@ -73,7 +73,7 @@ impl App {
         height: Option<f32>,
         at: Option<Vec3>,
     ) -> Option<usize> {
-        let Some(part) = self.fz_index.parts.get(i) else {
+        let Some(part) = self.fz.index.parts.get(i) else {
             self.status = "Peça Fritzing não encontrada na biblioteca.".into();
             return None;
         };
@@ -114,7 +114,7 @@ impl App {
     /// Importa um `.fzpz` avulso para a biblioteca, mantendo o pacote para a
     /// próxima abertura. Usado pelo botão e pelo drop externo de arquivos.
     pub(crate) fn import_fz_part_file(&mut self) {
-        match fritzing::load_fzpz(&expand_path(&self.fz_path)) {
+        match fritzing::load_fzpz(&expand_path(&self.fz.path)) {
             Ok(parts) => {
                 if parts.is_empty() {
                     self.status = "Nenhuma peça encontrada no .fzpz".into();
@@ -123,15 +123,15 @@ impl App {
                 let n = parts.len();
                 let first = parts[0].title.clone();
                 for p in parts {
-                    self.fz_index.add(p);
+                    self.fz.index.add(p);
                 }
-                self.preview_cache.clear();
-                self.fz_query = first;
-                self.fz_results = self.fz_index.search(&self.fz_query, 80);
-                self.fz_sel = None;
+                self.fz.preview_cache.clear();
+                self.fz.query = first;
+                self.fz.results = self.fz.index.search(&self.fz.query, 80);
+                self.fz.sel = None;
                 self.status = format!("{n} peça(s) importada(s) do .fzpz");
                 if let Err(e) =
-                    fritzing::keep_package(&expand_path(&self.fz_path), &expand_path(&self.fz_dir))
+                    fritzing::keep_package(&expand_path(&self.fz.path), &expand_path(&self.fz.dir))
                 {
                     self.status += &format!("; não foi possível guardar o pacote: {e}");
                 }
@@ -154,9 +154,9 @@ impl App {
     }
 
     pub(crate) fn select_fz_part(&mut self, i: usize) {
-        if let Some(p) = self.fz_index.parts.get(i) {
-            self.fz_sel = Some(i);
-            self.fz_height = fritzing::guess_height(&p.title, &p.family, &p.package);
+        if let Some(p) = self.fz.index.parts.get(i) {
+            self.fz.sel = Some(i);
+            self.fz.height = fritzing::guess_height(&p.title, &p.family, &p.package);
         }
     }
 
@@ -167,10 +167,10 @@ impl App {
         kind: fritzing::PreviewKind,
     ) -> Option<egui::TextureHandle> {
         let (key, svg) = {
-            let p = self.fz_index.parts.get(part)?;
+            let p = self.fz.index.parts.get(part)?;
             ((p.id.clone(), kind), p.preview_svg(kind))
         };
-        if let Some(texture) = self.preview_cache.get(&key) {
+        if let Some(texture) = self.fz.preview_cache.get(&key) {
             return Some(texture.clone());
         }
         let svg = svg?;
@@ -184,7 +184,7 @@ impl App {
             image,
             egui::TextureOptions::LINEAR,
         );
-        self.preview_cache.insert(key, texture.clone());
+        self.fz.preview_cache.insert(key, texture.clone());
         Some(texture)
     }
 
@@ -211,7 +211,7 @@ impl App {
                             .sense(egui::Sense::click()),
                     );
                     if response.clicked() {
-                        self.preview_large = Some((part, kind));
+                        self.fz.preview_large = Some((part, kind));
                     }
                     response.on_hover_text("Clique para ampliar");
                 } else {
@@ -229,12 +229,12 @@ impl App {
     }
 
     pub(crate) fn preview_window(&mut self, ctx: &egui::Context) {
-        let Some((part, mut kind)) = self.preview_large else {
+        let Some((part, mut kind)) = self.fz.preview_large else {
             return;
         };
         let (title, available) = {
-            let Some(p) = self.fz_index.parts.get(part) else {
-                self.preview_large = None;
+            let Some(p) = self.fz.index.parts.get(part) else {
+                self.fz.preview_large = None;
                 return;
             };
             (
@@ -261,7 +261,7 @@ impl App {
                     for k in &available {
                         if ui.selectable_label(kind == *k, k.label()).clicked() {
                             kind = *k;
-                            self.preview_large = Some((part, kind));
+                            self.fz.preview_large = Some((part, kind));
                         }
                     }
                 });
@@ -281,15 +281,15 @@ impl App {
                 self.fz_preview(ui, part, kind, width, height);
             });
         if !open {
-            self.preview_large = None;
+            self.fz.preview_large = None;
         }
     }
 
     pub(crate) fn import_fz_project(&mut self) {
-        match fritzing::import_fzz(&expand_path(&self.fz_proj), &self.fz_index) {
+        match fritzing::import_fzz(&expand_path(&self.fz.proj), &self.fz.index) {
             Ok(mut imp) => {
                 self.push_undo();
-                if self.fz_replace {
+                if self.fz.replace {
                     self.molds.clear();
                     self.nets.clear();
                     for v in self
@@ -336,10 +336,10 @@ impl App {
                         imp.missing.join(", ")
                     );
                 }
-                self.import_report = msg.clone();
+                self.fz.import_report = msg.clone();
                 self.status = msg;
                 self.focus_content();
-                if self.fz_make_box {
+                if self.fz.make_box {
                     self.generate_enclosure(enclosure::Part::Base, false);
                     self.focus_content();
                 }
@@ -351,7 +351,7 @@ impl App {
     pub(crate) fn tab_fritzing(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.heading("Componentes");
-            if self.fz_rx.is_some() {
+            if self.fz.rx.is_some() {
                 ui.spinner();
             }
         });
@@ -361,12 +361,12 @@ impl App {
         ui.add_space(4.0);
 
         egui::CollapsingHeader::new("Abrir projeto Fritzing (.fzz)")
-            .default_open(self.molds.is_empty() && self.fz_proj.is_empty())
+            .default_open(self.molds.is_empty() && self.fz.proj.is_empty())
             .show(ui, |ui| {
                 ui.small("Traz a placa, as peças e as conexões elétricas de um projeto Fritzing.");
                 if ui
                     .add_enabled(
-                        self.dialog.is_none() && self.fz_rx.is_none(),
+                        self.dialog.is_none() && self.fz.rx.is_none(),
                         egui::Button::new("Escolher projeto…"),
                     )
                     .on_hover_text("Abre o gerenciador de arquivos e já importa o projeto")
@@ -376,18 +376,18 @@ impl App {
                     self.browse(&ctx, DialogTarget::FzProject);
                 }
                 ui.add(
-                    egui::TextEdit::singleline(&mut self.fz_proj)
+                    egui::TextEdit::singleline(&mut self.fz.proj)
                         .hint_text("ou cole o caminho do projeto .fzz")
                         .desired_width(f32::INFINITY),
                 );
-                ui.checkbox(&mut self.fz_replace, "Substituir os moldes atuais");
+                ui.checkbox(&mut self.fz.replace, "Substituir os moldes atuais");
                 ui.checkbox(
-                    &mut self.fz_make_box,
+                    &mut self.fz.make_box,
                     "Gerar a caixa ao redor automaticamente",
                 );
                 if ui
                     .add_enabled(
-                        self.fz_rx.is_none(),
+                        self.fz.rx.is_none(),
                         egui::Button::new("Importar projeto e montar"),
                     )
                     .clicked()
@@ -400,45 +400,46 @@ impl App {
         ui.separator();
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new("Buscar peça").strong());
-            if self.fz_rx.is_some() {
+            if self.fz.rx.is_some() {
                 ui.small("indexando a biblioteca…");
             } else {
-                ui.small(format!("{} peças disponíveis", self.fz_index.parts.len()));
+                ui.small(format!("{} peças disponíveis", self.fz.index.parts.len()));
             }
         });
         ui.horizontal(|ui| {
             let width = (ui.available_width() - 62.0).max(120.0);
             let edit = ui.add_sized(
                 [width, 24.0],
-                egui::TextEdit::singleline(&mut self.fz_query).hint_text("ESP32, sensor, display…"),
+                egui::TextEdit::singleline(&mut self.fz.query).hint_text("ESP32, sensor, display…"),
             );
             if edit.changed() {
-                self.fz_results = self.fz_index.search(&self.fz_query, 80);
+                self.fz.results = self.fz.index.search(&self.fz.query, 80);
             }
             if ui.button("Limpar").clicked() {
-                self.fz_query.clear();
-                self.fz_results = self.fz_index.search("", 80);
-                self.fz_sel = None;
+                self.fz.query.clear();
+                self.fz.results = self.fz.index.search("", 80);
+                self.fz.sel = None;
             }
         });
-        if self.fz_query.is_empty() && self.fz_results.is_empty() && !self.fz_index.parts.is_empty()
+        if self.fz.query.is_empty() && self.fz.results.is_empty() && !self.fz.index.parts.is_empty()
         {
-            self.fz_results = self.fz_index.search("", 80);
+            self.fz.results = self.fz.index.search("", 80);
         }
-        if self.fz_sel.is_none()
-            && let Some(&i) = self.fz_results.first()
+        if self.fz.sel.is_none()
+            && let Some(&i) = self.fz.results.first()
         {
             self.select_fz_part(i);
         }
         ui.small(format!(
             "{} resultado(s). Clique para ver a prévia; arraste a peça para uma vista.",
-            self.fz_results.len()
+            self.fz.results.len()
         ));
         let rows: Vec<(usize, String, String)> = self
-            .fz_results
+            .fz
+            .results
             .iter()
             .map(|&i| {
-                let p = &self.fz_index.parts[i];
+                let p = &self.fz.index.parts[i];
                 let (w, d) = p.size_mm.unwrap_or((0.0, 0.0));
                 let detail = if p.family.is_empty() {
                     format!("{w:.1} × {d:.1} mm")
@@ -475,7 +476,7 @@ impl App {
                                         egui::RichText::new(format!("{title}\n{detail}"))
                                             .size(12.0),
                                     )
-                                    .selected(self.fz_sel == Some(*i))
+                                    .selected(self.fz.sel == Some(*i))
                                     .sense(Sense::click_and_drag()),
                                 );
                                 response.dnd_set_drag_payload(DragPayload::Fritzing(*i));
@@ -493,8 +494,8 @@ impl App {
             self.add_fz_part(i, None, None);
         }
 
-        if let Some(i) = self.fz_sel.filter(|&i| i < self.fz_index.parts.len()) {
-            let p = self.fz_index.parts[i].clone();
+        if let Some(i) = self.fz.sel.filter(|&i| i < self.fz.index.parts.len()) {
+            let p = self.fz.index.parts[i].clone();
             ui.add_space(6.0);
             let mut add = false;
             egui::Frame::new()
@@ -570,12 +571,12 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.label("Altura:");
                         ui.add(
-                            egui::DragValue::new(&mut self.fz_height)
+                            egui::DragValue::new(&mut self.fz.height)
                                 .speed(0.1)
                                 .range(0.1..=500.0)
                                 .suffix(" mm"),
                         );
-                        if (self.fz_height - guess).abs() < 0.05 {
+                        if (self.fz.height - guess).abs() < 0.05 {
                             ui.small("(estimada — confira no físico)");
                         }
                     });
@@ -592,17 +593,17 @@ impl App {
                     });
                 });
             if add {
-                let h = self.fz_height;
+                let h = self.fz.height;
                 self.add_fz_part(i, Some(h), None);
             }
-        } else if !self.fz_results.is_empty() {
+        } else if !self.fz.results.is_empty() {
             ui.small("Selecione uma peça na lista para ver a prévia.");
         }
 
-        if !self.import_report.is_empty() {
+        if !self.fz.import_report.is_empty() {
             ui.separator();
             ui.small("Última importação:");
-            ui.label(&self.import_report);
+            ui.label(&self.fz.import_report);
         }
 
         ui.separator();
@@ -617,7 +618,7 @@ impl App {
                 self.browse(&ctx, DialogTarget::FzPart);
             }
             ui.add(
-                egui::TextEdit::singleline(&mut self.fz_path)
+                egui::TextEdit::singleline(&mut self.fz.path)
                     .hint_text("ou cole o caminho do arquivo .fzpz")
                     .desired_width(f32::INFINITY),
             );
@@ -630,7 +631,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.label("Pasta:");
                 ui.add(
-                    egui::TextEdit::singleline(&mut self.fz_dir)
+                    egui::TextEdit::singleline(&mut self.fz.dir)
                         .desired_width(f32::INFINITY),
                 );
             });

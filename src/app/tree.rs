@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn selecionar_na_arvore_marca_a_forma_e_limpa_os_outros() {
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.add_shape(ViewKind::Front, rect(0, Op::Add));
         a.add_shape(ViewKind::Top, rect(0, Op::Cut));
         a.sel_mold = Some(0);
@@ -287,7 +287,7 @@ mod tests {
     #[test]
     fn arvore_e_propriedades_desenham_com_selecao_em_todas_as_abas() {
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.molds.push(PlacedMold::new(mold::custom_component(
             "Placa teste",
             Vec3::new(40.0, 12.0, 25.0),

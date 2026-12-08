@@ -59,10 +59,10 @@ impl App {
     fn dialog_start_dir(&self, target: DialogTarget) -> Option<PathBuf> {
         let text = match target {
             DialogTarget::Model3D => &self.obj.path,
-            DialogTarget::FzProject => &self.fz_proj,
-            DialogTarget::FzPart => &self.fz_path,
+            DialogTarget::FzProject => &self.fz.proj,
+            DialogTarget::FzPart => &self.fz.path,
             DialogTarget::MoldStl => &self.stl_path,
-            DialogTarget::FzLibraryDir => &self.fz_dir,
+            DialogTarget::FzLibraryDir => &self.fz.dir,
             DialogTarget::ProjectOpen | DialogTarget::ProjectSave => &self.project_path,
         };
         let p = expand_path(text);
@@ -139,11 +139,11 @@ impl App {
                 self.import_model(path);
             }
             DialogTarget::FzProject => {
-                self.fz_proj = path.into();
+                self.fz.proj = path.into();
                 self.import_fz_project();
             }
             DialogTarget::FzPart => {
-                self.fz_path = path.into();
+                self.fz.path = path.into();
                 self.import_fz_part_file();
             }
             DialogTarget::MoldStl => {
@@ -151,7 +151,7 @@ impl App {
                 self.import_stl_mold();
             }
             DialogTarget::FzLibraryDir => {
-                self.fz_dir = path.into();
+                self.fz.dir = path.into();
                 self.start_index();
             }
             DialogTarget::ProjectOpen => {

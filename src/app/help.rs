@@ -104,7 +104,7 @@ pub(crate) fn focus_shortcut() -> (String, String) {
 impl App {
     /// Janela de ajuda rápida.
     pub(crate) fn help_window(&mut self, ctx: &egui::Context) {
-        if !self.show_help {
+        if !self.chrome.show_help {
             return;
         }
         let mut open = true;
@@ -154,7 +154,7 @@ impl App {
                     }
                 });
             });
-        self.show_help = open;
+        self.chrome.show_help = open;
     }
 }
 

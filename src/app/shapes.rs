@@ -114,15 +114,15 @@ impl App {
                 });
             });
         if (nw - w).abs() > 1e-4 || (nh - h).abs() > 1e-4 {
-            if !self.dim_edit {
+            if !self.chrome.dim_edit {
                 self.push_undo();
-                self.dim_edit = true;
+                self.chrome.dim_edit = true;
             }
             self.sk.view_mut(view)[i].set_size(nw, nh);
             self.dirty = true;
         }
         if !ctx.input(|i| i.pointer.any_down()) && !ctx.egui_wants_keyboard_input() {
-            self.dim_edit = false;
+            self.chrome.dim_edit = false;
         }
     }
 }

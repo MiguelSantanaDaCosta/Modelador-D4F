@@ -285,7 +285,7 @@ mod tests {
     fn salvar_e_abrir_usa_gravacao_atomica_e_versao() {
         let d = pasta("salvar");
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.project_path = d.join("p.json").to_string_lossy().into();
         a.save_project();
         a.save_project();
@@ -296,7 +296,7 @@ mod tests {
         let t = std::fs::read_to_string(d.join("p.json")).unwrap();
         assert!(t.contains("\"schema_version\": 1"));
         let mut b = App::new();
-        b.fz_rx = None;
+        b.fz.rx = None;
         b.project_path = a.project_path.clone();
         b.load_project();
         assert!(b.status.starts_with("Projeto aberto"), "{}", b.status);
@@ -308,7 +308,7 @@ mod tests {
         let d = pasta("auto");
         let arq = d.join("autosave.json");
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.auto = Autosave::novo(Some(arq.clone()));
         a.marcar_salvo();
         // sem mudança: nada é gravado
@@ -326,7 +326,7 @@ mod tests {
 
         // "falha": nova sessão encontra o autosave e oferece recuperar
         let mut b = App::new();
-        b.fz_rx = None;
+        b.fz.rx = None;
         b.auto = Autosave::novo(Some(arq.clone()));
         assert!(b.auto.oferta.is_some());
         assert!(b.molds.is_empty());
@@ -341,7 +341,7 @@ mod tests {
         let d = pasta("fechar");
         let arq = d.join("autosave.json");
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.auto = Autosave::novo(Some(arq.clone()));
         a.marcar_salvo();
         a.ao_fechar();
@@ -361,7 +361,7 @@ mod tests {
         let arq = d.join("autosave.json");
         std::fs::write(&arq, "{}").unwrap();
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.auto = Autosave::novo(Some(arq.clone()));
         assert!(a.auto.oferta.is_some());
         a.apagar_autosave();

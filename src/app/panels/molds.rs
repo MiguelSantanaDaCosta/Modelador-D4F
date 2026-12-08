@@ -233,12 +233,12 @@ impl App {
         if let Some(source) = self.molds[mi].comp.source.clone()
             && ui.button("Ver aparência e esquema no Fritzing").clicked()
         {
-            if let Some(i) = self.fz_index.parts.iter().position(|p| p.id == source) {
+            if let Some(i) = self.fz.index.parts.iter().position(|p| p.id == source) {
                 self.select_fz_part(i);
-                self.fz_query = self.fz_index.parts[i].title.clone();
-                self.fz_results = self.fz_index.search(&self.fz_query, 80);
+                self.fz.query = self.fz.index.parts[i].title.clone();
+                self.fz.results = self.fz.index.search(&self.fz.query, 80);
                 self.tab = Tab::Fritz;
-                self.status = format!("Prévia de {}", self.fz_index.parts[i].title);
+                self.status = format!("Prévia de {}", self.fz.index.parts[i].title);
             } else {
                 self.status = "A peça original não está na biblioteca Fritzing indexada.".into();
             }

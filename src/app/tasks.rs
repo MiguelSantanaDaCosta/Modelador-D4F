@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn concluir_roda_na_interface_com_o_resultado() {
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.tasks.sincronas = false;
         a.executar(
             "soma",
@@ -171,7 +171,7 @@ mod tests {
     #[test]
     fn panico_na_tarefa_vira_mensagem_e_o_app_continua() {
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.executar::<u8>(
             "ruim",
             || panic!("explodiu"),
@@ -188,7 +188,7 @@ mod tests {
     #[test]
     fn cancelar_descarta_sem_aplicar_o_resultado() {
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.tasks.sincronas = false;
         a.executar::<u8>(
             "lenta",
@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn copia_de_trabalho_ve_o_projeto_mas_nao_altera_o_original() {
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a.molds.push(PlacedMold::new(a.library[0].clone()));
         a.executar_em_copia(
             "copia",

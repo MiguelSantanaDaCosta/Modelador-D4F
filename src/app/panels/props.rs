@@ -277,17 +277,17 @@ impl App {
                 ui.label("Copiar (matriz)");
                 ui.horizontal(|ui| {
                     ui.add(
-                        egui::DragValue::new(&mut self.copy_dx)
+                        egui::DragValue::new(&mut self.copy.dx)
                             .speed(0.1)
                             .prefix("dx "),
                     );
                     ui.add(
-                        egui::DragValue::new(&mut self.copy_dy)
+                        egui::DragValue::new(&mut self.copy.dy)
                             .speed(0.1)
                             .prefix("dy "),
                     );
                     ui.add(
-                        egui::DragValue::new(&mut self.copy_n)
+                        egui::DragValue::new(&mut self.copy.n)
                             .range(1..=100)
                             .prefix("× "),
                     );
@@ -295,10 +295,10 @@ impl App {
                 copy |= ui.button("Copiar").clicked();
                 ui.label("Espelhar (cria cópia)");
                 ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.mirror_vertical, true, "eixo X =");
-                    ui.selectable_value(&mut self.mirror_vertical, false, "eixo Y =");
+                    ui.selectable_value(&mut self.copy.mirror_vertical, true, "eixo X =");
+                    ui.selectable_value(&mut self.copy.mirror_vertical, false, "eixo Y =");
                     ui.add(
-                        egui::DragValue::new(&mut self.mirror_at)
+                        egui::DragValue::new(&mut self.copy.mirror_at)
                             .speed(0.1)
                             .suffix(" mm"),
                     );
@@ -308,27 +308,27 @@ impl App {
 
         if changed {
             // um gesto de edição = um passo de desfazer
-            if !self.panel_edit_active {
+            if !self.chrome.panel_edit_active {
                 self.push_undo();
-                self.panel_edit_active = true;
+                self.chrome.panel_edit_active = true;
             }
             self.sk.view_mut(k)[i] = s.clone();
             self.dirty = true;
         } else if !ui.input(|i| i.pointer.any_down()) {
-            self.panel_edit_active = false;
+            self.chrome.panel_edit_active = false;
         }
 
         if copy {
-            self.copy_group(k, i, Vec2::new(self.copy_dx, self.copy_dy), self.copy_n);
+            self.copy_group(k, i, Vec2::new(self.copy.dx, self.copy.dy), self.copy.n);
         }
         if mirror {
             self.push_undo();
             self.next_group += 1;
             let group = self.group_shapes(k, i);
-            let (axis, at) = match (k, self.mirror_vertical) {
-                (ViewKind::Top, true) | (ViewKind::Front, true) => (0, self.mirror_at),
-                (ViewKind::Front, false) | (ViewKind::Right, false) => (1, self.mirror_at),
-                _ => (2, -self.mirror_at),
+            let (axis, at) = match (k, self.copy.mirror_vertical) {
+                (ViewKind::Top, true) | (ViewKind::Front, true) => (0, self.copy.mirror_at),
+                (ViewKind::Front, false) | (ViewKind::Right, false) => (1, self.copy.mirror_at),
+                _ => (2, -self.copy.mirror_at),
             };
             for (view, _, original) in group {
                 let mut m = if view.depth_axis() == axis {

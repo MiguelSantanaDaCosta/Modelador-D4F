@@ -18,6 +18,7 @@ mod projections;
 mod ribbon;
 mod shapes;
 mod state;
+mod substates;
 mod tasks;
 mod tree;
 mod views;
@@ -69,10 +70,10 @@ pub(crate) fn expand_path(p: &str) -> std::path::PathBuf {
 impl App {
     /// Textos um pouco maiores: as dicas pequenas eram difíceis de ler.
     fn setup_style(&mut self, ctx: &egui::Context) {
-        if self.style_ready {
+        if self.chrome.style_ready {
             return;
         }
-        self.style_ready = true;
+        self.chrome.style_ready = true;
         ctx.global_style_mut(|s| {
             use egui::TextStyle::*;
             for (style, size) in [
@@ -109,19 +110,19 @@ impl App {
                 .to_ascii_lowercase();
             match ext.as_str() {
                 "fzz" => {
-                    self.fz_proj = path.to_string_lossy().to_string();
+                    self.fz.proj = path.to_string_lossy().to_string();
                     self.import_fz_project();
                 }
                 "stl" | "obj" | "fcstd" => self.import_model(&path.to_string_lossy()),
                 "fzpz" => {
-                    self.fz_path = path.to_string_lossy().to_string();
+                    self.fz.path = path.to_string_lossy().to_string();
                     self.import_fz_part_file();
                 }
                 _ => {}
             }
         }
 
-        let help_was_open = self.show_help;
+        let help_was_open = self.chrome.show_help;
         let now = ui.input(|i| i.time);
         self.track_status(now);
         if !ui.ctx().egui_wants_keyboard_input() {
@@ -177,7 +178,8 @@ impl App {
             .show(ui, |ui| self.side_panel(ui));
 
         // O painel de formas só serve nas abas de desenho.
-        if self.show_shapes && matches!(self.ribbon, RibbonTab::Sketch | RibbonTab::Features) {
+        if self.chrome.show_shapes && matches!(self.ribbon, RibbonTab::Sketch | RibbonTab::Features)
+        {
             egui::Panel::right("formas")
                 .default_size(230.0)
                 .min_size(200.0)

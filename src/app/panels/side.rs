@@ -49,7 +49,7 @@ impl App {
             && epoch == self.history_epoch
             && before_bytes != serde_json::to_vec(&self.project()).ok()
         {
-            if !self.sidebar_edit {
+            if !self.chrome.sidebar_edit {
                 self.undo.push(before);
                 if self.undo.len() > 200 {
                     self.undo.remove(0);
@@ -57,10 +57,10 @@ impl App {
                 self.redo.clear();
                 self.history_epoch += 1;
             }
-            self.sidebar_edit = true;
+            self.chrome.sidebar_edit = true;
         }
         if !ui.input(|i| i.pointer.any_down()) && !ui.ctx().egui_wants_keyboard_input() {
-            self.sidebar_edit = false;
+            self.chrome.sidebar_edit = false;
         }
     }
 }

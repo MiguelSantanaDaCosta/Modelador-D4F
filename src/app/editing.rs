@@ -135,10 +135,10 @@ impl App {
         if nothing || (dx == 0.0 && dy == 0.0) {
             return;
         }
-        if now - self.nudge_since > NUDGE_GROUP_SECS {
+        if now - self.chrome.nudge_since > NUDGE_GROUP_SECS {
             self.push_undo();
         }
-        self.nudge_since = now;
+        self.chrome.nudge_since = now;
         if let Some((k, i)) = self.selected.filter(|(k, i)| *i < self.sk.view(*k).len()) {
             let d = Vec2::new(dx, dy);
             let world = match k {

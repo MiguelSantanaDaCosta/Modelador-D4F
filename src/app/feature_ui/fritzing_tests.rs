@@ -34,7 +34,7 @@ fn test_part(id: &str, title: &str) -> PartInfo {
 fn drop_de_peca_fritzing_centraliza_no_cursor() {
     use glam::Vec2;
     let mut app = crate::App::new();
-    app.fz_rx = None;
+    app.fz.rx = None;
     let fz = FzpData {
         id: "drop-teste".into(),
         title: "Sensor de drop".into(),
@@ -56,7 +56,7 @@ fn drop_de_peca_fritzing_centraliza_no_cursor() {
             inline: Some("<svg width=\"10mm\" height=\"5mm\"></svg>".into()),
         },
     );
-    app.fz_index.add(PartInfo::build(fz, images));
+    app.fz.index.add(PartInfo::build(fz, images));
     app.drop_payload(
         crate::DragPayload::Fritzing(0),
         crate::sketch::ViewKind::Top,
@@ -83,8 +83,8 @@ fn drop_de_peca_fritzing_centraliza_no_cursor() {
 #[test]
 fn adicionar_peca_fritzing_registra_um_unico_undo() {
     let mut app = crate::App::new();
-    app.fz_rx = None;
-    app.fz_index.add(test_part("undo-teste", "Peça undo"));
+    app.fz.rx = None;
+    app.fz.index.add(test_part("undo-teste", "Peça undo"));
     let undo = app.undo.len();
 
     assert!(app.add_fz_part(usize::MAX, None, None).is_none());
@@ -109,7 +109,7 @@ fn adicionar_peca_fritzing_registra_um_unico_undo() {
 fn drop_de_peca_inexistente_nao_altera_projeto_nem_undo() {
     use glam::Vec2;
     let mut app = crate::App::new();
-    app.fz_rx = None;
+    app.fz.rx = None;
     let undo = app.undo.len();
     app.drop_payload(
         crate::DragPayload::Fritzing(42),
@@ -124,42 +124,42 @@ fn drop_de_peca_inexistente_nao_altera_projeto_nem_undo() {
 #[test]
 fn reindexar_limpa_lista_selecao_e_previa_antes_de_concluir() {
     let mut app = crate::App::new();
-    app.fz_rx = None;
-    app.fz_index.add(test_part("reindex-teste", "Peça reindex"));
-    app.fz_results = vec![0];
-    app.fz_sel = Some(0);
-    app.preview_large = Some((0, PreviewKind::Pcb));
-    app.fz_dir = std::env::temp_dir()
+    app.fz.rx = None;
+    app.fz.index.add(test_part("reindex-teste", "Peça reindex"));
+    app.fz.results = vec![0];
+    app.fz.sel = Some(0);
+    app.fz.preview_large = Some((0, PreviewKind::Pcb));
+    app.fz.dir = std::env::temp_dir()
         .join(format!("modelador3d-vazio-{}", std::process::id()))
         .to_string_lossy()
         .into_owned();
 
     app.start_index();
-    assert!(app.fz_index.parts.is_empty());
-    assert!(app.fz_results.is_empty());
-    assert_eq!(app.fz_sel, None);
-    assert!(app.preview_large.is_none());
-    assert!(app.fz_rx.is_some());
+    assert!(app.fz.index.parts.is_empty());
+    assert!(app.fz.results.is_empty());
+    assert_eq!(app.fz.sel, None);
+    assert!(app.fz.preview_large.is_none());
+    assert!(app.fz.rx.is_some());
 }
 
 #[test]
 fn concluir_reindexacao_fecha_previa_antiga() {
     let mut app = crate::App::new();
-    app.fz_rx = None;
-    app.preview_large = Some((0, PreviewKind::Pcb));
+    app.fz.rx = None;
+    app.fz.preview_large = Some((0, PreviewKind::Pcb));
     let (tx, rx) = std::sync::mpsc::channel();
     tx.send(Index::default()).unwrap();
-    app.fz_rx = Some(rx);
+    app.fz.rx = Some(rx);
 
     app.poll_index(&crate::egui::Context::default());
-    assert!(app.fz_rx.is_none());
-    assert!(app.preview_large.is_none());
+    assert!(app.fz.rx.is_none());
+    assert!(app.fz.preview_large.is_none());
 }
 
 #[test]
 fn interface_mostra_previas_sem_janela() {
     let mut app = crate::App::new();
-    app.fz_rx = None;
+    app.fz.rx = None;
     let fz = parse_fzp(
         r#"<module moduleId="previa"><title>Sensor de teste</title>
               <properties><property name="family">Sensor</property></properties>
@@ -197,9 +197,9 @@ fn interface_mostra_previas_sem_janela() {
             ),
         },
     );
-    app.fz_index.add(PartInfo::build(fz, images));
-    app.fz_results = app.fz_index.search("", 10);
-    app.fz_sel = Some(0);
+    app.fz.index.add(PartInfo::build(fz, images));
+    app.fz.results = app.fz.index.search("", 10);
+    app.fz.sel = Some(0);
     app.tab = crate::Tab::Fritz;
     let ctx = crate::egui::Context::default();
     let mut out = ctx.run_ui(
@@ -213,8 +213,8 @@ fn interface_mostra_previas_sem_janela() {
         |ui| app.draw_ui(ui),
     );
     out.textures_delta.clear();
-    assert!(app.preview_cache.len() >= 2, "prévias não foram geradas");
-    app.preview_large = Some((0, PreviewKind::Schematic));
+    assert!(app.fz.preview_cache.len() >= 2, "prévias não foram geradas");
+    app.fz.preview_large = Some((0, PreviewKind::Schematic));
     let mut out = ctx.run_ui(
         crate::egui::RawInput {
             screen_rect: Some(crate::egui::Rect::from_min_size(

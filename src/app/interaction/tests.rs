@@ -4,7 +4,7 @@ use super::*;
 
 fn app() -> App {
     let mut app = App::new();
-    app.fz_rx = None;
+    app.fz.rx = None;
     app.molds.push(PlacedMold::new(mold::custom_component(
         "Placa teste",
         Vec3::new(40.0, 12.0, 25.0),

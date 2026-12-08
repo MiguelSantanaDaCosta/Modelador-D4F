@@ -6,7 +6,7 @@ use crate::picking::Ray;
 
 fn app() -> App {
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a
 }
 
@@ -77,11 +77,11 @@ fn projetos_reais_atravessam_o_fluxo_completo() {
             break; // em debug cada projeto leva alguns segundos
         }
         let mut a = app();
-        a.fz_index = std::mem::take(&mut index);
-        a.fz_proj = file.to_string_lossy().into();
-        a.fz_replace = true;
+        a.fz.index = std::mem::take(&mut index);
+        a.fz.proj = file.to_string_lossy().into();
+        a.fz.replace = true;
         a.import_fz_project();
-        index = std::mem::take(&mut a.fz_index);
+        index = std::mem::take(&mut a.fz.index);
         if a.molds.is_empty() {
             continue;
         }
@@ -440,11 +440,11 @@ fn medicao_de_quadros_com_projeto_real() {
     };
     let mut a = app();
     for file in files {
-        a.fz_index = std::mem::take(&mut index);
-        a.fz_proj = file.to_string_lossy().into();
-        a.fz_replace = true;
+        a.fz.index = std::mem::take(&mut index);
+        a.fz.proj = file.to_string_lossy().into();
+        a.fz.replace = true;
         a.import_fz_project();
-        index = std::mem::take(&mut a.fz_index);
+        index = std::mem::take(&mut a.fz.index);
         if a.molds.len() >= 4 {
             break;
         }
@@ -930,20 +930,20 @@ fn ajuda_abre_com_f1_e_fecha_com_esc() {
     let mut a = app();
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
-    assert!(!a.show_help);
+    assert!(!a.chrome.show_help);
     frame(
         &ctx,
         &mut a,
         vec![key(egui::Key::F1, true), key(egui::Key::F1, false)],
     );
-    assert!(a.show_help, "F1 abre");
+    assert!(a.chrome.show_help, "F1 abre");
     frame(&ctx, &mut a, vec![]);
     frame(
         &ctx,
         &mut a,
         vec![key(egui::Key::Escape, true), key(egui::Key::Escape, false)],
     );
-    assert!(!a.show_help, "Esc fecha");
+    assert!(!a.chrome.show_help, "Esc fecha");
     frame(
         &ctx,
         &mut a,
@@ -954,7 +954,7 @@ fn ajuda_abre_com_f1_e_fecha_com_esc() {
         &mut a,
         vec![key(egui::Key::F1, true), key(egui::Key::F1, false)],
     );
-    assert!(!a.show_help, "F1 de novo fecha");
+    assert!(!a.chrome.show_help, "F1 de novo fecha");
 }
 
 /// A tecla 1 realmente foca a primeira vista, como a ajuda diz.
@@ -983,7 +983,7 @@ fn inspecao_visual_da_ajuda() {
         return;
     };
     let mut a = app();
-    a.show_help = true;
+    a.chrome.show_help = true;
     rasterize_ui(&mut a, 1300, 800, &format!("{dir}/ui_ajuda.rgb"));
 }
 
@@ -1119,11 +1119,11 @@ fn todos_os_projetos_reais_sem_invasao_de_componentes() {
     let (mut testados, mut ruins) = (0, vec![]);
     for file in files {
         let mut a = app();
-        a.fz_index = std::mem::take(&mut index);
-        a.fz_proj = file.to_string_lossy().into();
-        a.fz_replace = true;
+        a.fz.index = std::mem::take(&mut index);
+        a.fz.proj = file.to_string_lossy().into();
+        a.fz.replace = true;
         a.import_fz_project();
-        index = std::mem::take(&mut a.fz_index);
+        index = std::mem::take(&mut a.fz.index);
         if a.molds.is_empty() {
             continue;
         }
@@ -1175,11 +1175,11 @@ fn medicao_do_arrasto_de_componente() {
     };
     let mut a = app();
     for file in files {
-        a.fz_index = std::mem::take(&mut index);
-        a.fz_proj = file.to_string_lossy().into();
-        a.fz_replace = true;
+        a.fz.index = std::mem::take(&mut index);
+        a.fz.proj = file.to_string_lossy().into();
+        a.fz.replace = true;
         a.import_fz_project();
-        index = std::mem::take(&mut a.fz_index);
+        index = std::mem::take(&mut a.fz.index);
         if a.molds.len() >= 5 {
             break;
         }
@@ -1614,7 +1614,7 @@ fn esc_com_ajuda_aberta_nao_troca_de_ferramenta() {
     let mut a = app();
     let ctx = egui::Context::default();
     a.set_tool(Tool::Circle);
-    a.show_help = true;
+    a.chrome.show_help = true;
     let _ = frame_at(&ctx, &mut a, 0.0, vec![]);
     let _ = frame_at(
         &ctx,
@@ -1622,7 +1622,7 @@ fn esc_com_ajuda_aberta_nao_troca_de_ferramenta() {
         0.1,
         vec![key(egui::Key::Escape, true), key(egui::Key::Escape, false)],
     );
-    assert!(!a.show_help);
+    assert!(!a.chrome.show_help);
     assert_eq!(a.tool, Tool::Circle);
 }
 
@@ -2294,7 +2294,7 @@ fn pasta_temp(nome: &str) -> std::path::PathBuf {
 fn importa_seleciona_e_transforma_objetos_em_grupo() {
     let dir = pasta_temp("objetos");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&cubo_obj(&dir, "a.obj", 10.0));
     a.import_model(&cubo_obj(&dir, "b.obj", 20.0));
     assert_eq!(a.obj.list.len(), 2);
@@ -2335,7 +2335,7 @@ fn importa_seleciona_e_transforma_objetos_em_grupo() {
 fn enquadrar_selecao_ignora_objeto_distante() {
     let dir = pasta_temp("enquadrar_selecao");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&cubo_obj(&dir, "perto.obj", 10.0));
     a.import_model(&cubo_obj(&dir, "longe.obj", 20.0));
     // uma peça solta a 1 m deixaria a seleção minúscula no enquadramento geral
@@ -2371,7 +2371,7 @@ fn enquadrar_selecao_ignora_objeto_distante() {
 fn objetos_duplicam_excluem_e_voltam_com_desfazer() {
     let dir = pasta_temp("objetos_dup");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&cubo_obj(&dir, "c.obj", 10.0));
     a.duplicate_selected();
     assert_eq!(a.obj.list.len(), 2);
@@ -2389,13 +2389,13 @@ fn objetos_duplicam_excluem_e_voltam_com_desfazer() {
 fn objetos_vao_para_o_projeto_e_recarregam_a_malha() {
     let dir = pasta_temp("objetos_proj");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&cubo_obj(&dir, "d.obj", 10.0));
     a.obj.list[0].pos = Vec3::new(5.0, 1.0, 2.0);
     a.obj.list[0].rot = Vec3::new(0.0, 30.0, 0.0);
     let json = serde_json::to_string(&a.project()).unwrap();
     let mut b = App::new();
-    b.fz_rx = None;
+    b.fz.rx = None;
     b.restore_project(serde_json::from_str(&json).unwrap());
     assert_eq!(b.obj.list.len(), 1);
     assert!(b.obj.list[0].mesh.is_some(), "relida do arquivo de origem");
@@ -2404,7 +2404,7 @@ fn objetos_vao_para_o_projeto_e_recarregam_a_malha() {
     // arquivo sumiu: o projeto abre e avisa
     std::fs::remove_file(&a.obj.list[0].source).unwrap();
     let mut c = App::new();
-    c.fz_rx = None;
+    c.fz.rx = None;
     c.restore_project(serde_json::from_str(&json).unwrap());
     assert!(c.status.contains("com problema"), "{}", c.status);
     let _ = std::fs::remove_dir_all(dir);
@@ -2414,7 +2414,7 @@ fn objetos_vao_para_o_projeto_e_recarregam_a_malha() {
 fn objetos_aparecem_na_arvore_no_3d_e_nas_vistas() {
     let dir = pasta_temp("objetos_tela");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&cubo_obj(&dir, "e.obj", 10.0));
     assert!(
         a.ghosts(false).iter().any(|g| g.alpha > 0.8),
@@ -2447,7 +2447,7 @@ fn volume_do_objeto(a: &App, i: usize) -> f32 {
 fn clicar_no_objeto_com_o_corte_3d_fura_o_objeto() {
     let dir = pasta_temp("obj_furo");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&cubo_obj(&dir, "f.obj", 20.0));
     a.dirty = false;
     let (lo, hi) = a.obj.list[0].bounds().unwrap();
@@ -2493,7 +2493,7 @@ fn clicar_no_objeto_com_o_corte_3d_fura_o_objeto() {
 fn furo_acompanha_o_objeto_girado_e_vai_para_o_projeto() {
     let dir = pasta_temp("obj_furo_rot");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&cubo_obj(&dir, "g.obj", 20.0));
     let id = a.obj.list[0].id;
     // gira 90° em X e fura a face que ficou virada para cima
@@ -2513,7 +2513,7 @@ fn furo_acompanha_o_objeto_girado_e_vai_para_o_projeto() {
     // o projeto guarda as operações e a malha é refeita ao abrir
     let json = serde_json::to_string(&a.project()).unwrap();
     let mut b = App::new();
-    b.fz_rx = None;
+    b.fz.rx = None;
     b.restore_project(serde_json::from_str(&json).unwrap());
     assert_eq!(b.obj.list[0].ops.len(), 1);
     assert!(
@@ -2528,7 +2528,7 @@ fn furo_acompanha_o_objeto_girado_e_vai_para_o_projeto() {
 fn corte_por_plano_e_lista_de_operacoes() {
     let dir = pasta_temp("obj_plano");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&cubo_obj(&dir, "h.obj", 20.0));
     let id = a.obj.list[0].id;
     a.obj.list[0].pos = Vec3::new(10.0, 0.0, 0.0);
@@ -2606,7 +2606,7 @@ fn sobreposicao_aparece_e_cada_modo_muda_o_resultado() {
     a.obj.box_offset = Vec3::new(3.0, 0.0, 0.0);
     let json = serde_json::to_string(&a.project()).unwrap();
     let mut b = App::new();
-    b.fz_rx = None;
+    b.fz.rx = None;
     b.restore_project(serde_json::from_str(&json).unwrap());
     assert_eq!(b.obj.list[0].box_mode, crate::combine::BoxMode::Fuse);
     assert_eq!(b.obj.box_offset, Vec3::new(3.0, 0.0, 0.0));
@@ -2774,7 +2774,7 @@ fn exportar_combinacao_leva_caixa_e_objetos_com_cores() {
     // o escopo vai para o projeto
     let json = serde_json::to_string(&a.project()).unwrap();
     let mut b = App::new();
-    b.fz_rx = None;
+    b.fz.rx = None;
     b.restore_project(serde_json::from_str(&json).unwrap());
     assert_eq!(b.print.scope, ExportScope::Objects);
     let _ = std::fs::remove_dir_all(dir);
@@ -3083,7 +3083,7 @@ fn medicao_das_etapas_com_objeto_pesado() {
 fn malha_pesada_vira_caixa_so_durante_o_movimento() {
     let dir = pasta_temp("prev_pesada");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&esfera_obj(&dir, "e.obj", 20.0, 200));
     let tris = a.obj.list[0].mesh.as_ref().unwrap().tris.len();
     assert!(tris > super::state::HEAVY_MESH_TRIS);
@@ -3099,7 +3099,7 @@ fn malha_pesada_vira_caixa_so_durante_o_movimento() {
     );
     // objeto leve continua inteiro
     let mut b = App::new();
-    b.fz_rx = None;
+    b.fz.rx = None;
     b.import_model(&cubo_obj(&dir, "c.obj", 10.0));
     assert_eq!(b.ghosts(true)[0].tris.len(), 12);
     let _ = std::fs::remove_dir_all(dir);
@@ -3180,7 +3180,7 @@ fn interface_nao_usa_simbolos_que_a_fonte_nao_desenha() {
 fn previa_do_furo_no_objeto_usa_o_plano_real_da_face() {
     let dir = pasta_temp("previa_furo");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&cubo_obj(&dir, "p.obj", 20.0));
     let id = a.obj.list[0].id;
     a.cut_spec.diameter = 6.0;
@@ -3270,7 +3270,7 @@ fn stl_ascii(dir: &std::path::Path, nome: &str) -> String {
 fn arquivo_escolhido_no_gerenciador_ja_e_importado() {
     let dir = pasta_temp("dialogos");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     // modelo 3D vira objeto
     let obj = cubo_obj(&dir, "d.obj", 10.0);
     escolher(&mut a, DialogTarget::Model3D, Some(&obj));
@@ -3303,7 +3303,7 @@ fn arquivo_escolhido_no_gerenciador_ja_e_importado() {
 #[test]
 fn cancelar_o_dialogo_nao_muda_nada() {
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     escolher(&mut a, DialogTarget::Model3D, None);
     assert!(a.obj.list.is_empty() && a.dialog.is_none());
     assert_eq!(a.status, "Nenhum arquivo escolhido.");
@@ -3329,7 +3329,7 @@ fn cancelar_o_dialogo_nao_muda_nada() {
 #[test]
 fn botoes_de_escolher_arquivo_aparecem_e_travam_com_dialogo_aberto() {
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     let ctx = egui::Context::default();
     let alta = |a: &mut App, t: f64| {
         let mut out = ctx.run_ui(
@@ -3433,7 +3433,7 @@ fn importa_fcstd_com_os_objetos_visiveis_na_posicao_certa() {
     let dir = pasta_temp("fcstd_import");
     let arq = fcstd_de_teste(&dir, "peca.FCStd");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&arq);
     // só os visíveis com forma: cilindro e cubo (o oculto e o esboço ficam de fora)
     assert_eq!(a.obj.list.len(), 2, "{}", a.status);
@@ -3483,12 +3483,12 @@ fn tolerancia_menor_da_malha_mais_fina_e_o_projeto_relê_o_fcstd() {
     let dir = pasta_temp("fcstd_proj");
     let arq = fcstd_de_teste(&dir, "peca.FCStd");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.obj.fc_tol = 1.0;
     a.import_model(&arq);
     let grossa = a.obj.list[0].mesh.as_ref().unwrap().tris.len();
     let mut b = App::new();
-    b.fz_rx = None;
+    b.fz.rx = None;
     b.obj.fc_tol = 0.02;
     b.import_model(&arq);
     let fina = b.obj.list[0].mesh.as_ref().unwrap().tris.len();
@@ -3498,7 +3498,7 @@ fn tolerancia_menor_da_malha_mais_fina_e_o_projeto_relê_o_fcstd() {
     let json = serde_json::to_string(&b.project()).unwrap();
     assert!(json.contains("\"part\":\"Cylinder\""), "nome da peça salvo");
     let mut c = App::new();
-    c.fz_rx = None;
+    c.fz.rx = None;
     c.restore_project(serde_json::from_str(&json).unwrap());
     assert_eq!(c.obj.list.len(), 2);
     assert_eq!(
@@ -3510,12 +3510,12 @@ fn tolerancia_menor_da_malha_mais_fina_e_o_projeto_relê_o_fcstd() {
     // o arquivo mudou e a peça sumiu: o projeto abre e avisa
     let sem_peca = fcstd_de_teste(&dir, "outra.FCStd");
     let mut d = App::new();
-    d.fz_rx = None;
+    d.fz.rx = None;
     d.import_model(&sem_peca);
     d.obj.list[0].part = Some("NaoExiste".into());
     let json = serde_json::to_string(&d.project()).unwrap();
     let mut e = App::new();
-    e.fz_rx = None;
+    e.fz.rx = None;
     e.restore_project(serde_json::from_str(&json).unwrap());
     assert!(
         e.status.contains("não está mais no arquivo"),
@@ -3530,7 +3530,7 @@ fn objeto_do_fcstd_aceita_furo_porque_a_malha_e_um_solido_fechado() {
     let dir = pasta_temp("fcstd_furo");
     let arq = fcstd_de_teste(&dir, "peca.FCStd");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.import_model(&arq);
     let id = a.obj.list[0].id;
     let (lo, hi) = a.obj.list[0].bounds().unwrap();
@@ -3557,7 +3557,7 @@ fn objeto_do_fcstd_aceita_furo_porque_a_malha_e_um_solido_fechado() {
 fn fcstd_invalido_ou_sem_visiveis_avisa_sem_travar() {
     let dir = pasta_temp("fcstd_erro");
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     // não é um zip
     let ruim = dir.join("ruim.FCStd");
     std::fs::write(&ruim, "isto nao e um fcstd").unwrap();
@@ -3614,7 +3614,7 @@ fn importacao_de_fcstd_reais_pelo_app() {
     };
     for caminho in lista.split(':').filter(|c| !c.is_empty()) {
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         let ini = std::time::Instant::now();
         a.import_model(caminho);
         let ms = ini.elapsed().as_secs_f64() * 1000.0;
@@ -3699,7 +3699,7 @@ fn importacao_de_fcstd_roda_em_segundo_plano_e_pode_ser_cancelada() {
 
     // no app: a chamada não bloqueia; o resultado chega pelo quadro (poll)
     let mut a = App::new();
-    a.fz_rx = None;
+    a.fz.rx = None;
     a.tasks.sincronas = false;
     a.import_model(&arq);
     let ctx = egui::Context::default();
@@ -3715,7 +3715,7 @@ fn importacao_de_fcstd_roda_em_segundo_plano_e_pode_ser_cancelada() {
 
     // cancelar logo após pedir não importa nada
     let mut b = App::new();
-    b.fz_rx = None;
+    b.fz.rx = None;
     b.tasks.sincronas = false;
     b.import_model(&arq);
     b.cancelar_tarefas();

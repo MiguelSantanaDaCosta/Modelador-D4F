@@ -63,8 +63,8 @@ impl App {
             0
         };
         self.history_epoch += 1;
-        self.panel_edit_active = false;
-        self.sidebar_edit = false;
+        self.chrome.panel_edit_active = false;
+        self.chrome.sidebar_edit = false;
         self.dirty = true;
         self.view3d.assembly_key = 0;
     }

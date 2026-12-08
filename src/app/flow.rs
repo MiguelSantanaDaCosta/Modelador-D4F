@@ -234,18 +234,18 @@ impl App {
     /// Acompanha mudanças da mensagem de status (para o aviso flutuante e para
     /// envelhecer mensagens).
     pub(crate) fn track_status(&mut self, now: f64) {
-        if self.status_since < 0.0 {
+        if self.chrome.status_since < 0.0 {
             // primeira vez: só memoriza, sem avisar
-            self.status_seen = self.status.clone();
-            self.status_since = now;
+            self.chrome.status_seen = self.status.clone();
+            self.chrome.status_since = now;
             return;
         }
-        if self.status != self.status_seen {
-            self.status_seen = self.status.clone();
-            self.status_since = now;
+        if self.status != self.chrome.status_seen {
+            self.chrome.status_seen = self.status.clone();
+            self.chrome.status_since = now;
             if !self.status.is_empty() {
-                self.toast_text = self.status.clone();
-                self.toast_since = now;
+                self.chrome.toast_text = self.status.clone();
+                self.chrome.toast_since = now;
             }
         }
     }
@@ -338,8 +338,8 @@ impl App {
 
     /// Aviso flutuante que mostra o resultado da última ação por alguns segundos.
     pub(crate) fn toast_overlay(&mut self, ctx: &egui::Context, now: f64) {
-        let age = now - self.toast_since;
-        if self.toast_text.is_empty() || !(0.0..TOAST_SECS).contains(&age) {
+        let age = now - self.chrome.toast_since;
+        if self.chrome.toast_text.is_empty() || !(0.0..TOAST_SECS).contains(&age) {
             return;
         }
         let fade = ((TOAST_SECS - age) / 1.0).clamp(0.0, 1.0) as f32;
@@ -347,7 +347,7 @@ impl App {
         if area.width() < 200.0 {
             return;
         }
-        let text: String = self.toast_text.chars().take(140).collect();
+        let text: String = self.chrome.toast_text.chars().take(140).collect();
         egui::Area::new(egui::Id::unique("aviso_flutuante"))
             .fixed_pos(egui::pos2(area.center().x - 230.0, area.max.y - 74.0))
             .order(egui::Order::Foreground)
@@ -434,7 +434,7 @@ mod tests {
 
     fn app() -> App {
         let mut a = App::new();
-        a.fz_rx = None;
+        a.fz.rx = None;
         a
     }
 
@@ -532,14 +532,17 @@ mod tests {
         let mut a = app();
         a.status = "inicial".into();
         a.track_status(1.0); // primeira vez: sem aviso
-        assert!(a.toast_text.is_empty());
+        assert!(a.chrome.toast_text.is_empty());
         a.track_status(2.0);
-        assert!(a.toast_text.is_empty(), "mesma mensagem não avisa");
+        assert!(a.chrome.toast_text.is_empty(), "mesma mensagem não avisa");
         a.status = "Caixa gerada.".into();
         a.track_status(3.0);
-        assert_eq!(a.toast_text, "Caixa gerada.");
-        assert_eq!(a.toast_since, 3.0);
+        assert_eq!(a.chrome.toast_text, "Caixa gerada.");
+        assert_eq!(a.chrome.toast_since, 3.0);
         a.track_status(4.0);
-        assert_eq!(a.toast_since, 3.0, "o aviso não reinicia sem mudança");
+        assert_eq!(
+            a.chrome.toast_since, 3.0,
+            "o aviso não reinicia sem mudança"
+        );
     }
 }
