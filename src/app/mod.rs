@@ -236,6 +236,7 @@ impl App {
         self.dimension_box(ui.ctx());
         self.toast_overlay(ui.ctx(), now);
         self.help_window(ui.ctx());
+        self.janela_de_confirmacao(ui.ctx());
         self.poll_index(ui.ctx());
         // Com o botão do mouse pressionado (arrastar componente, forma ou valor)
         // a caixa não é regerada a cada movimento: regerar e reconstruir o

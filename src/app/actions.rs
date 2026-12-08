@@ -1,5 +1,12 @@
 use super::*;
 
+/// O que fazer quando o usuário confirmar a substituição de um arquivo.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum AcaoConfirmada {
+    Salvar,
+    Exportar(bool),
+}
+
 /// Resumo de uma exportação concluída (calculado fora da interface).
 pub(crate) struct Exportado {
     path: String,
@@ -11,6 +18,19 @@ impl App {
     /// Exporta STL ou 3MF. A montagem das peças e a gravação rodam numa cópia de
     /// trabalho, fora da thread da interface.
     pub(crate) fn export(&mut self, three_mf: bool) {
+        let base = self
+            .file
+            .trim_end_matches(".stl")
+            .trim_end_matches(".3mf")
+            .to_string();
+        let destino = format!("{base}.{}", if three_mf { "3mf" } else { "stl" });
+        if self.pedir_confirmacao(&destino, AcaoConfirmada::Exportar(three_mf)) {
+            return;
+        }
+        self.export_agora(three_mf);
+    }
+
+    fn export_agora(&mut self, three_mf: bool) {
         let opts = self.build_opts();
         let base = self
             .file
@@ -19,6 +39,9 @@ impl App {
             .to_string();
         let colorir = self.print.color;
         let versao = self.solid_version;
+        self.chrome
+            .gravados
+            .push(format!("{base}.{}", if three_mf { "3mf" } else { "stl" }));
         self.status = format!("Exportando {base}…");
         self.executar_em_copia(
             "Exportando",
@@ -121,11 +144,78 @@ impl App {
     }
 
     pub(crate) fn save_project(&mut self) {
+        let destino = self.project_path.clone();
+        if self.pedir_confirmacao(&destino, AcaoConfirmada::Salvar) {
+            return;
+        }
+        self.save_project_agora();
+    }
+
+    /// Se `destino` já existe e não foi gravado ou aberto por esta sessão,
+    /// pergunta antes de substituir (S-14) e devolve `true` (a ação espera).
+    fn pedir_confirmacao(&mut self, destino: &str, acao: AcaoConfirmada) -> bool {
+        let caminho = expand_path(destino);
+        if !caminho.exists() || self.chrome.gravados.iter().any(|g| g == destino) {
+            return false;
+        }
+        self.chrome.confirmar = Some((
+            format!("O arquivo \"{destino}\" já existe. Substituir?"),
+            acao,
+        ));
+        true
+    }
+
+    /// Janela de confirmação de sobrescrita.
+    pub(crate) fn janela_de_confirmacao(&mut self, ctx: &egui::Context) {
+        let Some((texto, acao)) = self.chrome.confirmar.clone() else {
+            return;
+        };
+        let mut decisao = None;
+        egui::Window::new("Substituir arquivo?")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.label(&texto);
+                ui.horizontal(|ui| {
+                    if ui.button("Substituir").clicked() {
+                        decisao = Some(true);
+                    }
+                    if ui.button("Cancelar").clicked() {
+                        decisao = Some(false);
+                    }
+                });
+            });
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            decisao = Some(false);
+        }
+        match decisao {
+            Some(true) => {
+                self.chrome.confirmar = None;
+                match acao {
+                    AcaoConfirmada::Salvar => {
+                        let d = self.project_path.clone();
+                        self.chrome.gravados.push(d);
+                        self.save_project_agora();
+                    }
+                    AcaoConfirmada::Exportar(mf) => self.export_agora(mf),
+                }
+            }
+            Some(false) => {
+                self.chrome.confirmar = None;
+                self.status = "Nada foi substituído.".into();
+            }
+            None => {}
+        }
+    }
+
+    fn save_project_agora(&mut self) {
         let p = self.project();
         self.status = match super::persistence::serializar(&p)
             .and_then(|s| crate::safeio::gravar_atomico(&self.project_path, s.as_bytes()))
         {
             Ok(_) => {
+                self.chrome.gravados.push(self.project_path.clone());
                 self.marcar_salvo();
                 format!("Projeto salvo: {}", self.project_path)
             }
@@ -157,6 +247,7 @@ impl App {
             },
             move |app, r| match r {
                 Ok((p, original)) => {
+                    app.chrome.gravados.push(destino.clone());
                     let mut msg = format!("Projeto aberto: {destino}");
                     if original < super::persistence::SCHEMA_ATUAL {
                         msg.push_str(&format!(

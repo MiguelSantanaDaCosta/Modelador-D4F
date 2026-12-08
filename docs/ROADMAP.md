@@ -42,7 +42,7 @@ Regras de cada item: um pacote por vez, com testes, `fmt`/`clippy` limpos, commi
 | # | Item | Critério de pronto | Estado |
 |---|---|---|---|
 | E1 | Fuzz de STL, OBJ e JSON de projeto | 0 abortos em N mil entradas, no CI noturno | ✅ achou o S-18 (abort por exceção C++); corrigido; 150 mil entradas sem falha |
-| E2 | S-13 (moldes fora do diretório atual), S-14 (confirmar sobrescrita) e S-15 (SHA-256 nos `.fzpz`) | comportamento testado; `03-seguranca.md` atualizado | 🔨 S-13 e S-15 ✅; S-14 ⬜ |
+| E2 | S-13 (moldes fora do diretório atual), S-14 (confirmar sobrescrita) e S-15 (SHA-256 nos `.fzpz`) | comportamento testado; `03-seguranca.md` atualizado | ✅ S-13, S-14 e S-15 |
 | E3 | Analisar os travamentos de `/var/lib/systemd/coredump/` | causa identificada ou descartada, com teste se for bug | ✅ eram as provas de conceito do BREP forjado (`seguranca_tests::reproduz_entrada`, 07/12 21:36–21:40, falta de memória no `spade`), corrigidas em `a7a9e65` às 21:50. Os 3 arquivos (5 GB) podem ser apagados com `sudo rm /var/lib/systemd/coredump/core.modelador3d*` |
 
 ## Ordem sugerida

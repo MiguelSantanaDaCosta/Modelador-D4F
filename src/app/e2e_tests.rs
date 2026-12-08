@@ -189,6 +189,7 @@ fn projetos_reais_atravessam_o_fluxo_completo() {
 
         // 6. salvar e abrir devolvem o mesmo desenho
         a.project_path = tmp.join("p.json").to_string_lossy().into();
+        let _ = std::fs::remove_file(&a.project_path); // sobra do projeto anterior: não perguntar
         a.save_project();
         let antes = serde_json::to_string(&a.sk).unwrap();
         let mut b = app();
@@ -4483,4 +4484,50 @@ fn programa_abre_no_primeiro_passo_do_fluxo() {
     assert_eq!(a.ribbon, RibbonTab::Components);
     assert_eq!(a.tab, Tab::Fritz);
     assert!(!a.chrome.ribbon_open);
+}
+
+/// S-14: salvar ou exportar por cima de um arquivo que já existia pergunta antes;
+/// depois de confirmado (ou de gravado nesta sessão) não pergunta de novo.
+#[test]
+fn substituir_arquivo_existente_pede_confirmacao() {
+    let dir = std::env::temp_dir().join(format!("m3d-confirma-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let alvo = dir.join("proj.json");
+    std::fs::write(&alvo, "ANTIGO").unwrap();
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.project_path = alvo.to_string_lossy().into();
+    a.save_project();
+    assert!(a.chrome.confirmar.is_some(), "deveria perguntar");
+    assert_eq!(
+        std::fs::read_to_string(&alvo).unwrap(),
+        "ANTIGO",
+        "nada foi gravado ainda"
+    );
+    // cancelar (Esc) mantém o arquivo
+    frame(
+        &ctx,
+        &mut a,
+        vec![key(egui::Key::Escape, true), key(egui::Key::Escape, false)],
+    );
+    assert!(a.chrome.confirmar.is_none());
+    assert_eq!(std::fs::read_to_string(&alvo).unwrap(), "ANTIGO");
+    // de novo, e confirmar
+    a.save_project();
+    a.chrome.confirmar = None;
+    a.chrome.gravados.push(a.project_path.clone());
+    a.save_project();
+    assert_ne!(
+        std::fs::read_to_string(&alvo).unwrap(),
+        "ANTIGO",
+        "confirmado: gravou"
+    );
+    // gravado nesta sessão: não pergunta mais
+    a.save_project();
+    assert!(a.chrome.confirmar.is_none());
+    // arquivo novo nunca pergunta
+    a.project_path = dir.join("novo.json").to_string_lossy().into();
+    a.save_project();
+    assert!(a.chrome.confirmar.is_none() && dir.join("novo.json").exists());
+    let _ = std::fs::remove_dir_all(dir);
 }

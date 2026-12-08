@@ -87,6 +87,10 @@ pub(crate) struct Chrome {
     pub(crate) obj_was_selected: bool,
     /// Mouse de mentira (vista, ponto do desenho) usado só nas capturas de documentação.
     pub(crate) hover_sim: Option<(ViewKind, Vec2)>,
+    /// Substituir um arquivo que já existe: pergunta pendente (texto, ação).
+    pub(crate) confirmar: Option<(String, super::actions::AcaoConfirmada)>,
+    /// Arquivos que esta sessão já gravou ou abriu (substituir de novo não pergunta).
+    pub(crate) gravados: Vec<String>,
 }
 
 impl Default for Chrome {
@@ -108,6 +112,8 @@ impl Default for Chrome {
             ribbon_open: false,
             obj_was_selected: false,
             hover_sim: None,
+            confirmar: None,
+            gravados: vec![],
         }
     }
 }
