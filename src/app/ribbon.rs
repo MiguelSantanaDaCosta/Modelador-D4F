@@ -107,7 +107,7 @@ impl App {
     /// Barra superior: abas, acesso rápido e comandos da aba ativa.
     pub(crate) fn ribbon_bar(&mut self, ui: &mut Ui) {
         let open_id = egui::Id::unique("ribbon_open");
-        let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
+        let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false); // recolhida por padrão: mais espaço para o desenho
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             if ui

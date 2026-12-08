@@ -265,6 +265,12 @@ fn clicar_na_barra_de_comandos_muda_a_ferramenta() {
     // Os botões ficam logo abaixo das abas; varre uma linha de pontos e confere
     // que algum clique troca a ferramenta.
     a.set_tool(Tool::Select);
+    // a barra começa recolhida: clicar na aba Esboço a abre
+    let aba = Pos2::new(80.0, 16.0);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(aba)]);
+    frame(&ctx, &mut a, vec![press(aba, true)]);
+    frame(&ctx, &mut a, vec![press(aba, false)]);
+    frame(&ctx, &mut a, vec![]);
     let y = 70.0;
     let mut trocou = false;
     for i in 0..14 {
