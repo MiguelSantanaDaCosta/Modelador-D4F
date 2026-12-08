@@ -96,8 +96,8 @@ pub(crate) struct App {
     pub(crate) chrome: super::substates::Chrome,
     pub(crate) auto: super::persistence::Autosave,
     pub(crate) tasks: super::tasks::Tarefas,
-    pub(crate) undo: Vec<Project>,
-    pub(crate) redo: Vec<Project>,
+    /// Desfazer/refazer por instantâneos nomeados.
+    pub(crate) history: super::history::History,
     pub(crate) solid: Option<Solid>,
     pub(crate) solid_version: u64,
     pub(crate) dirty: bool,
@@ -170,7 +170,6 @@ pub(crate) struct App {
     pub(crate) show_nets: bool,
     pub(crate) other_sk: Sketches,
     pub(crate) drag3d: Option<interaction::Drag3D>,
-    pub(crate) history_epoch: u64,
 }
 
 /// Acima disto (triângulos) o objeto vira caixa envolvente enquanto algo se move.
@@ -210,8 +209,7 @@ impl App {
         App {
             sk: Sketches::default(),
             guides: Guides::default(),
-            undo: vec![],
-            redo: vec![],
+            history: super::history::History::new(),
             solid: None,
             solid_version: 0,
             dirty: false,
@@ -287,7 +285,6 @@ impl App {
             show_nets: true,
             other_sk: Sketches::default(),
             drag3d: None,
-            history_epoch: 0,
         }
     }
 
@@ -394,26 +391,61 @@ impl App {
         best.map(|b| b.1).unwrap_or_else(|| self.snap_pt(w))
     }
 
+    /// Guarda o estado atual para desfazer (ação sem nome específico; usado nos testes).
+    #[cfg(test)]
     pub(crate) fn push_undo(&mut self) {
-        self.undo.push(self.project());
-        self.history_epoch += 1;
-        if self.undo.len() > 200 {
-            self.undo.remove(0);
+        self.push_undo_named("Edição");
+    }
+
+    /// Guarda o estado atual para desfazer, com o nome da ação que vem a seguir.
+    pub(crate) fn push_undo_named(&mut self, rotulo: &str) {
+        let p = self.project();
+        self.history.empilhar(rotulo, p);
+    }
+
+    /// Como `push_undo_named`, mas repetições com a mesma `chave` num intervalo
+    /// curto (teclas de seta, por exemplo) viram uma única ação desfazível.
+    /// `agora` é o relógio de quem chama (tempo da interface), para o teste poder controlá-lo.
+    pub(crate) fn push_undo_merge(&mut self, chave: &'static str, agora: f64, rotulo: &str) {
+        let p = self.project();
+        self.history.empilhar_fundindo(chave, agora, rotulo, || p);
+    }
+
+    pub(crate) fn dica_desfazer(&self) -> String {
+        match self.history.rotulo_desfazer() {
+            Some(r) => format!("Desfazer: {r} (Ctrl+Z)"),
+            None => "Desfazer (Ctrl+Z)".into(),
         }
-        self.redo.clear();
+    }
+
+    pub(crate) fn dica_refazer(&self) -> String {
+        match self.history.rotulo_refazer() {
+            Some(r) => format!("Refazer: {r} (Ctrl+Y)"),
+            None => "Refazer (Ctrl+Y)".into(),
+        }
     }
 
     pub(crate) fn do_undo(&mut self) {
-        if let Some(s) = self.undo.pop() {
-            self.redo.push(self.project());
-            self.restore_project(s);
+        if let Some(e) = self.history.undo.pop() {
+            let atual = self.project();
+            self.history.redo.push(super::history::Entrada {
+                rotulo: e.rotulo.clone(),
+                projeto: atual,
+            });
+            self.restore_project(e.projeto);
+            self.status = format!("Desfeito: {}", e.rotulo);
         }
     }
 
     pub(crate) fn do_redo(&mut self) {
-        if let Some(s) = self.redo.pop() {
-            self.undo.push(self.project());
-            self.restore_project(s);
+        if let Some(e) = self.history.redo.pop() {
+            let atual = self.project();
+            self.history.undo.push(super::history::Entrada {
+                rotulo: e.rotulo.clone(),
+                projeto: atual,
+            });
+            self.restore_project(e.projeto);
+            self.status = format!("Refeito: {}", e.rotulo);
         }
     }
 
@@ -427,7 +459,7 @@ impl App {
         }
         if let Some((k, i)) = self.sel_guide.take() {
             if i < self.guides.view(k).len() {
-                self.push_undo();
+                self.push_undo_named("Excluir");
                 self.guides.view_mut(k).remove(i);
                 self.dirty = true;
                 self.status = "Linha-guia excluída".into();
@@ -437,7 +469,7 @@ impl App {
         if let Some((k, i)) = self.selected.take()
             && i < self.sk.view(k).len()
         {
-            self.push_undo();
+            self.push_undo_named("Excluir");
             // formas do mesmo grupo (poste + furo, recorte, etc.) saem juntas
             let g = self.sk.view(k)[i].group;
             if g != 0 {
@@ -467,7 +499,7 @@ impl App {
             // une: começa na face próxima do sólido atual
             shape.span = Some(self.near_face_span(k));
         }
-        self.push_undo();
+        self.push_undo_named("Desenhar forma");
         self.sk.view_mut(k).push(shape);
         self.selected = Some((k, self.sk.view(k).len() - 1));
         self.sel_guide = None;
@@ -534,7 +566,7 @@ impl App {
         if a.distance(b) < 1e-3 {
             return;
         }
-        self.push_undo();
+        self.push_undo_named("Linha-guia");
         self.guides.view_mut(k).push((a, b));
         self.sel_guide = Some((k, self.guides.view(k).len() - 1));
         self.selected = None;
@@ -562,7 +594,7 @@ impl App {
                 "Girar não se aplica a recursos agrupados (texto, ventilação, postes).".into();
             return;
         }
-        self.push_undo();
+        self.push_undo_named("Girar forma");
         for (view, index, _) in self.group_shapes(k, i) {
             if let Some(s) = self.sk.view_mut(view).get_mut(index) {
                 s.rotate90();

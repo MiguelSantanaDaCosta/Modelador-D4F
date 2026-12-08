@@ -216,7 +216,7 @@ fn projetos_reais_atravessam_o_fluxo_completo() {
 
         // 8. desfazer tudo não quebra nada
         let mut n = 0;
-        while !a.undo.is_empty() && n < 300 {
+        while !a.history.undo.is_empty() && n < 300 {
             a.do_undo();
             n += 1;
         }
@@ -872,13 +872,13 @@ fn painel_de_formas_coloca_por_clique_e_por_arrasto() {
 
     // a caixa de dimensões redimensiona a forma selecionada e desfaz de uma vez
     a.selected = Some((ViewKind::Top, 0));
-    let undo = a.undo.len();
+    let undo = a.history.undo.len();
     a.push_undo();
     a.sk.view_mut(ViewKind::Top)[0].set_size(12.0, 12.0);
     assert_eq!(a.sk.view(ViewKind::Top)[0].size(), Some((12.0, 12.0)));
     a.do_undo();
     assert_eq!(a.sk.view(ViewKind::Top)[0].size(), Some((8.0, 8.0)));
-    assert!(a.undo.len() >= undo);
+    assert!(a.history.undo.len() >= undo);
 }
 
 /// Colocar uma forma numa face do 3D corta ou une a partir da face.
@@ -1850,7 +1850,7 @@ fn ctrl_d_e_setas() {
     // setas
     a.selected = Some((ViewKind::Top, 0));
     let c0 = a.sk.view(ViewKind::Top)[0].center();
-    let undo0 = a.undo.len();
+    let undo0 = a.history.undo.len();
     let _ = frame_at(
         &ctx,
         &mut a,
@@ -1875,7 +1875,7 @@ fn ctrl_d_e_setas() {
         "{c:?} vs {c0:?}"
     );
     assert_eq!(
-        a.undo.len(),
+        a.history.undo.len(),
         undo0 + 1,
         "setas seguidas = um passo de desfazer"
     );
@@ -1898,7 +1898,7 @@ fn ctrl_d_e_setas() {
         12.0,
         key_mod(egui::Key::ArrowDown, egui::Modifiers::NONE),
     );
-    assert_eq!(a.undo.len(), undo0 + 2);
+    assert_eq!(a.history.undo.len(), undo0 + 2);
     a.do_undo();
     a.do_undo();
     assert!(
@@ -3791,4 +3791,27 @@ fn verificar_exportar_e_abrir_nao_bloqueiam_e_dao_o_mesmo_resultado() {
     assert_eq!(e.molds.len(), 1, "{}", e.status);
     assert!(e.status.starts_with("Projeto aberto"), "{}", e.status);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn desfazer_e_refazer_mostram_o_nome_da_acao() {
+    let mut a = app();
+    assert_eq!(a.dica_desfazer(), "Desfazer (Ctrl+Z)");
+    let r = Shape::new(
+        Geometry::Rect {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(10.0, 10.0),
+            corner: Corner::default(),
+        },
+        Op::Add,
+    );
+    a.add_shape(ViewKind::Top, r);
+    assert_eq!(a.dica_desfazer(), "Desfazer: Desenhar forma (Ctrl+Z)");
+    a.do_undo();
+    assert_eq!(a.status, "Desfeito: Desenhar forma");
+    assert_eq!(a.dica_refazer(), "Refazer: Desenhar forma (Ctrl+Y)");
+    assert_eq!(a.dica_desfazer(), "Desfazer (Ctrl+Z)");
+    a.do_redo();
+    assert_eq!(a.status, "Refeito: Desenhar forma");
+    assert_eq!(a.sk.view(ViewKind::Top).len(), 1);
 }

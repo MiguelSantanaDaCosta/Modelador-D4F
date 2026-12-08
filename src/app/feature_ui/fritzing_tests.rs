@@ -85,11 +85,11 @@ fn adicionar_peca_fritzing_registra_um_unico_undo() {
     let mut app = crate::App::new();
     app.fz.rx = None;
     app.fz.index.add(test_part("undo-teste", "Peça undo"));
-    let undo = app.undo.len();
+    let undo = app.history.undo.len();
 
     assert!(app.add_fz_part(usize::MAX, None, None).is_none());
     assert_eq!(
-        app.undo.len(),
+        app.history.undo.len(),
         undo,
         "índice inválido não entra no histórico"
     );
@@ -97,12 +97,12 @@ fn adicionar_peca_fritzing_registra_um_unico_undo() {
 
     let idx = app.add_fz_part(0, None, None).expect("peça adicionada");
     assert_eq!(idx, 0);
-    assert_eq!(app.undo.len(), undo + 1);
+    assert_eq!(app.history.undo.len(), undo + 1);
     assert_eq!(app.molds.len(), 1);
 
     app.do_undo();
     assert!(app.molds.is_empty());
-    assert_eq!(app.undo.len(), undo);
+    assert_eq!(app.history.undo.len(), undo);
 }
 
 #[test]
@@ -110,14 +110,14 @@ fn drop_de_peca_inexistente_nao_altera_projeto_nem_undo() {
     use glam::Vec2;
     let mut app = crate::App::new();
     app.fz.rx = None;
-    let undo = app.undo.len();
+    let undo = app.history.undo.len();
     app.drop_payload(
         crate::DragPayload::Fritzing(42),
         crate::sketch::ViewKind::Top,
         Vec2::ZERO,
         0.0,
     );
-    assert_eq!(app.undo.len(), undo);
+    assert_eq!(app.history.undo.len(), undo);
     assert!(app.molds.is_empty());
 }
 

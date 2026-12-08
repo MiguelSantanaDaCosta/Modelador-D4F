@@ -68,7 +68,6 @@ impl Default for CopyMirror {
 pub(crate) struct Chrome {
     pub(crate) show_shapes: bool,
     pub(crate) style_ready: bool,
-    pub(crate) nudge_since: f64,
     pub(crate) show_help: bool,
     pub(crate) status_seen: String,
     pub(crate) status_since: f64,
@@ -84,7 +83,6 @@ impl Default for Chrome {
         Chrome {
             show_shapes: true,
             style_ready: false,
-            nudge_since: -100.0,
             show_help: false,
             status_seen: String::new(),
             status_since: -1.0,

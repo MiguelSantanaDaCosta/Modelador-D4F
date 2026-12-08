@@ -62,7 +62,7 @@ impl App {
         } else {
             0
         };
-        self.history_epoch += 1;
+        self.history.epoch += 1;
         self.chrome.panel_edit_active = false;
         self.chrome.sidebar_edit = false;
         self.dirty = true;

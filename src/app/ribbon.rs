@@ -156,11 +156,23 @@ impl App {
                 if icon_button(ui, Icon::Save, "Salvar projeto (Ctrl+S)", true).clicked() {
                     self.save_project();
                 }
-                if icon_button(ui, Icon::Redo, "Refazer (Ctrl+Y)", !self.redo.is_empty()).clicked()
+                if icon_button(
+                    ui,
+                    Icon::Redo,
+                    &self.dica_refazer(),
+                    !self.history.redo.is_empty(),
+                )
+                .clicked()
                 {
                     self.do_redo();
                 }
-                if icon_button(ui, Icon::Undo, "Desfazer (Ctrl+Z)", !self.undo.is_empty()).clicked()
+                if icon_button(
+                    ui,
+                    Icon::Undo,
+                    &self.dica_desfazer(),
+                    !self.history.undo.is_empty(),
+                )
+                .clicked()
                 {
                     self.do_undo();
                 }
@@ -386,7 +398,7 @@ impl App {
             .on_hover_text("Remove os parafusos livres (os dos cantos continuam)")
             .clicked()
             {
-                self.push_undo();
+                self.push_undo_named("Caixa");
                 self.enc.lid_screws.clear();
             }
         });

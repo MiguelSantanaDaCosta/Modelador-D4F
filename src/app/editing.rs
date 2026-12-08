@@ -13,9 +13,6 @@ pub(crate) fn nudge_step(snap: f32, shift: bool) -> f32 {
     if shift { base * 10.0 } else { base }
 }
 
-/// Em até quantos segundos várias setas contam como um só passo de desfazer.
-const NUDGE_GROUP_SECS: f64 = 0.8;
-
 impl App {
     /// A forma pode ser redimensionada pelas alças? (simples, do usuário)
     pub(crate) fn can_handle(&self, k: ViewKind, i: usize) -> bool {
@@ -62,7 +59,7 @@ impl App {
     /// Copia o recurso (a forma e as do mesmo grupo) `count` vezes, cada cópia
     /// deslocada mais um `delta` em unidades da vista.
     pub(crate) fn copy_group(&mut self, k: ViewKind, i: usize, delta: Vec2, count: u32) {
-        self.push_undo();
+        self.push_undo_named("Copiar forma");
         let group = self.group_shapes(k, i);
         for n in 1..=count {
             self.next_group += 1;
@@ -102,7 +99,7 @@ impl App {
             self.status = "Cópia criada ao lado. Ctrl+Z desfaz.".into();
         } else if self.sel_mold.is_none() && self.duplicate_objects() {
         } else if let Some(mi) = self.sel_mold.filter(|i| *i < self.molds.len()) {
-            self.push_undo();
+            self.push_undo_named("Duplicar forma");
             let mut m = self.molds[mi].clone();
             m.pos += Vec3::new(off, 0.0, off);
             // a cópia não participa das redes elétricas do original
@@ -113,7 +110,7 @@ impl App {
             self.status = "Componente duplicado. Ctrl+Z desfaz.".into();
         } else if let Some((gk, gi)) = self.sel_guide {
             if let Some((a, b)) = self.guides.view(gk).get(gi).copied() {
-                self.push_undo();
+                self.push_undo_named("Duplicar forma");
                 self.guides
                     .view_mut(gk)
                     .push((a + Vec2::splat(off), b + Vec2::splat(off)));
@@ -135,10 +132,7 @@ impl App {
         if nothing || (dx == 0.0 && dy == 0.0) {
             return;
         }
-        if now - self.chrome.nudge_since > NUDGE_GROUP_SECS {
-            self.push_undo();
-        }
-        self.chrome.nudge_since = now;
+        self.push_undo_merge("setas", now, "Mover forma (setas)");
         if let Some((k, i)) = self.selected.filter(|(k, i)| *i < self.sk.view(*k).len()) {
             let d = Vec2::new(dx, dy);
             let world = match k {

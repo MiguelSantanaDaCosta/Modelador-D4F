@@ -241,7 +241,7 @@ impl App {
             );
         });
         if ui.button("Mover").clicked() {
-            self.push_undo();
+            self.push_undo_named("Mover objetos");
             let d = self.obj.move_by;
             self.move_objects(d);
         }

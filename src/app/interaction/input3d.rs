@@ -189,7 +189,7 @@ impl App {
                 .flatten()
                 .reduce(f32::min);
             if let Some(p) = box_hit {
-                self.push_undo();
+                self.push_undo_named("Editar no 3D");
                 self.drag3d = Some(Drag3D::Box {
                     original: off,
                     start: p,
@@ -215,7 +215,7 @@ impl App {
                 self.selected = None;
                 self.sel_guide = None;
                 if resp.drag_started() {
-                    self.push_undo();
+                    self.push_undo_named("Editar no 3D");
                     let p = start_ray.origin + start_ray.dir * t;
                     self.drag3d = Some(Drag3D::Mold {
                         index: i,
@@ -228,7 +228,7 @@ impl App {
                 self.sel_mold = None;
                 self.sel_guide = None;
                 if resp.drag_started() {
-                    self.push_undo();
+                    self.push_undo_named("Editar no 3D");
                     self.drag3d = Some(Drag3D::Group {
                         shapes: self.group_shapes(v, i),
                         start: start_ray.origin + start_ray.dir * t,

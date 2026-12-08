@@ -5,7 +5,7 @@ use super::*;
 impl App {
     /// Começa a arrastar a seleção no plano horizontal a partir de `start`.
     pub(crate) fn begin_object_drag(&mut self, start: Vec3) {
-        self.push_undo();
+        self.push_undo_named("Mover objetos");
         self.obj.drag = Some(ObjDrag {
             start,
             originals: self
@@ -44,7 +44,7 @@ impl App {
             self.status = "Selecione um objeto para girar.".into();
             return;
         };
-        self.push_undo();
+        self.push_undo_named("Girar objetos");
         for o in self.selected_objects_mut() {
             objects::rotate_about(o, pivot, axis, deg);
         }
@@ -60,7 +60,7 @@ impl App {
         if !(0.01..=100.0).contains(&f) {
             return;
         }
-        self.push_undo();
+        self.push_undo_named("Escalar objetos");
         for o in self.selected_objects_mut() {
             objects::scale_about(o, pivot, f);
         }
@@ -72,7 +72,7 @@ impl App {
         if self.obj.selected.is_empty() {
             return;
         }
-        self.push_undo();
+        self.push_undo_named("Apoiar na mesa");
         let mut sel = self.selected_objects_mut();
         objects::drop_to_floor(&mut sel);
         self.status = "Seleção apoiada no plano.".into();
@@ -90,7 +90,7 @@ impl App {
         if self.obj.selected.is_empty() {
             return false;
         }
-        self.push_undo();
+        self.push_undo_named("Excluir objetos");
         let sel = std::mem::take(&mut self.obj.selected);
         let n = sel.len();
         self.obj.list.retain(|o| !sel.contains(&o.id));
@@ -103,7 +103,7 @@ impl App {
         if self.obj.selected.is_empty() {
             return false;
         }
-        self.push_undo();
+        self.push_undo_named("Duplicar objetos");
         let sel = self.obj.selected.clone();
         let mut novos = vec![];
         let copias: Vec<Object3D> = self

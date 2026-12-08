@@ -85,7 +85,7 @@ impl App {
         if part == self.enc_part {
             return;
         }
-        self.push_undo();
+        self.push_undo_named("Trocar a peça ativa");
         std::mem::swap(&mut self.sk, &mut self.other_sk);
         self.enc_part = part;
         self.print.flip = part == Part::Lid;
@@ -112,7 +112,7 @@ impl App {
         if i >= self.molds.len() {
             return;
         }
-        self.push_undo();
+        self.push_undo_named("Caixa em volta dos componentes");
         for (j, m) in self.molds.iter_mut().enumerate() {
             m.in_box = j == i;
         }
@@ -124,7 +124,7 @@ impl App {
 
     /// Marca todos os componentes como "na caixa" e regera.
     pub(crate) fn box_around_all(&mut self) {
-        self.push_undo();
+        self.push_undo_named("Caixa em volta dos componentes");
         for m in &mut self.molds {
             m.in_box = true;
         }
@@ -149,7 +149,7 @@ impl App {
             return;
         }
         let p = self.snap_pt(Vec2::new(x, z));
-        self.push_undo();
+        self.push_undo_named("Parafuso da tampa");
         self.enc.lid_screws.push([p.x, p.y]);
         self.status = format!(
             "Parafuso livre em X {:.1}, Z {:.1}. A caixa e a tampa são regeradas se a atualização automática estiver ligada.",
@@ -183,7 +183,7 @@ impl App {
             Err(e) => self.status = e,
             Ok(g) => {
                 if record_undo {
-                    self.push_undo();
+                    self.push_undo_named("Gerar caixa ou tampa");
                 }
                 if part != self.enc_part {
                     std::mem::swap(&mut self.sk, &mut self.other_sk);
@@ -231,7 +231,7 @@ impl App {
     }
 
     pub(crate) fn clear_generated(&mut self) {
-        self.push_undo();
+        self.push_undo_named("Limpar formas geradas");
         for v in &mut self.sk.views {
             v.retain(|s| !s.auto);
         }
@@ -255,7 +255,7 @@ impl App {
         self.next_group += 1;
         match place_feature(kind, at, self.feature, &fp, self.next_group) {
             Ok(shapes) => {
-                self.push_undo();
+                self.push_undo_named("Colocar recurso");
                 for s in shapes {
                     self.sk.view_mut(kind).push(s);
                 }

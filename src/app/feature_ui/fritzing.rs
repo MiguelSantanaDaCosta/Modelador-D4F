@@ -96,7 +96,7 @@ impl App {
         });
         // Registra o undo somente depois de validar a peça. O chamador não
         // precisa mais fazer isso, evitando entradas vazias em caso de falha.
-        self.push_undo();
+        self.push_undo_named("Adicionar peça Fritzing");
         self.status = format!(
             "Adicionado: {} ({:.1} × {:.1} × {:.1} mm)",
             m.comp.name, m.comp.size.x, m.comp.size.z, m.comp.size.y
@@ -288,7 +288,7 @@ impl App {
     pub(crate) fn import_fz_project(&mut self) {
         match fritzing::import_fzz(&expand_path(&self.fz.proj), &self.fz.index) {
             Ok(mut imp) => {
-                self.push_undo();
+                self.push_undo_named("Importar projeto Fritzing");
                 if self.fz.replace {
                     self.molds.clear();
                     self.nets.clear();
@@ -302,7 +302,7 @@ impl App {
                     }
                 }
                 // Instâncias de projetos diferentes nunca devem compartilhar a mesma rede.
-                let prefix = format!("{}:", self.history_epoch);
+                let prefix = format!("{}:", self.history.epoch);
                 for m in &mut imp.molds {
                     if !m.instance.is_empty() {
                         m.instance = format!("{prefix}{}", m.instance);

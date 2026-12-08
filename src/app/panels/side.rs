@@ -15,7 +15,7 @@ impl App {
         });
         let before = may_edit.then(|| self.project());
         let before_bytes = before.as_ref().and_then(|b| serde_json::to_vec(b).ok());
-        let epoch = self.history_epoch;
+        let epoch = self.history.epoch;
         // Árvore de recursos no alto; abaixo, propriedades da seleção e as
         // configurações da aba escolhida na barra de comandos.
         self.feature_tree(ui);
@@ -46,16 +46,11 @@ impl App {
             });
         // Um gesto de edição no painel também inclui moldes, conexões e parâmetros.
         if let Some(before) = before
-            && epoch == self.history_epoch
+            && epoch == self.history.epoch
             && before_bytes != serde_json::to_vec(&self.project()).ok()
         {
             if !self.chrome.sidebar_edit {
-                self.undo.push(before);
-                if self.undo.len() > 200 {
-                    self.undo.remove(0);
-                }
-                self.redo.clear();
-                self.history_epoch += 1;
+                self.history.empilhar("Editar no painel", before);
             }
             self.chrome.sidebar_edit = true;
         }

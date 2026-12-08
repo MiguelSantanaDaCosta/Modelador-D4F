@@ -85,7 +85,7 @@ impl App {
             DragPayload::Fritzing(_) | DragPayload::Shape(_) => unreachable!(),
         };
         if let Some(c) = comp {
-            self.push_undo();
+            self.push_undo_named("Soltar item");
             let mut m = PlacedMold::new(c);
             m.pos = world_point(view, at, depth);
             match view {
@@ -169,7 +169,7 @@ impl App {
             self.status = "Nada para aplicar: confira o texto e as medidas.".into();
             return;
         }
-        self.push_undo();
+        self.push_undo_named("Acabamento na face");
         self.next_group += 1;
         let n = shapes.len();
         let name = match self.finish.kind {
@@ -238,7 +238,7 @@ impl App {
         self.next_group += 1;
         match enclosure::place_feature(view, self.snap_pt(at), self.feature, &fp, self.next_group) {
             Ok(mut shapes) => {
-                self.push_undo();
+                self.push_undo_named("Colocar recurso");
                 if sign < 0.0 {
                     for s in &mut shapes {
                         s.span = s.span.map(|(a, b)| (2.0 * depth - b, 2.0 * depth - a));

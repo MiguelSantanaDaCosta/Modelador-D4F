@@ -184,8 +184,7 @@ impl App {
             }
         }
         self.restore_project(p);
-        self.undo.clear();
-        self.redo.clear();
+        self.history.limpar();
         self.selected = None;
         self.sel_mold = None;
         self.sel_guide = None;

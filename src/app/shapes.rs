@@ -115,7 +115,7 @@ impl App {
             });
         if (nw - w).abs() > 1e-4 || (nh - h).abs() > 1e-4 {
             if !self.chrome.dim_edit {
-                self.push_undo();
+                self.push_undo_named("Dimensionar");
                 self.chrome.dim_edit = true;
             }
             self.sk.view_mut(view)[i].set_size(nw, nh);

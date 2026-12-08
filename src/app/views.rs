@@ -412,7 +412,7 @@ impl App {
                     None
                 };
                 if let (Some(h), Some((_, si))) = (grab, self.selected) {
-                    self.push_undo();
+                    self.push_undo_named("Editar na vista");
                     self.drag_handle = Some((kind, si, h));
                     self.drag = None;
                     self.drag_mold = None;
@@ -437,13 +437,13 @@ impl App {
                         self.selected = hit.map(|h| (kind, h));
                         self.sel_guide = gh.map(|g| (kind, g));
                         if let Some(h) = hit {
-                            self.push_undo();
+                            self.push_undo_named("Editar na vista");
                             self.drag = Some((self.group_shapes(kind, h), p));
                             self.drag_mold = None;
                             self.drag_guide = None;
                             self.sel_mold = None;
                         } else if let Some(gi) = gh {
-                            self.push_undo();
+                            self.push_undo_named("Editar na vista");
                             let (a, b) = self.guides.view(kind)[gi];
                             self.drag_guide = Some((kind, gi, p, a, b));
                             self.drag = None;
@@ -452,7 +452,7 @@ impl App {
                         } else {
                             let mi = hit_mold(self, p);
                             if mi.is_some() {
-                                self.push_undo();
+                                self.push_undo_named("Editar na vista");
                             }
                             self.sel_mold = mi;
                             self.drag_mold = mi.map(|i| (i, self.molds[i].pos, p));

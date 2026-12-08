@@ -7,6 +7,7 @@ mod export_parts;
 mod feature_ui;
 mod flow;
 mod help;
+mod history;
 mod icons;
 mod interaction;
 mod layout;

@@ -309,7 +309,7 @@ impl App {
         if changed {
             // um gesto de edição = um passo de desfazer
             if !self.chrome.panel_edit_active {
-                self.push_undo();
+                self.push_undo_named("Propriedades da forma");
                 self.chrome.panel_edit_active = true;
             }
             self.sk.view_mut(k)[i] = s.clone();
@@ -322,7 +322,7 @@ impl App {
             self.copy_group(k, i, Vec2::new(self.copy.dx, self.copy.dy), self.copy.n);
         }
         if mirror {
-            self.push_undo();
+            self.push_undo_named("Propriedades da forma");
             self.next_group += 1;
             let group = self.group_shapes(k, i);
             let (axis, at) = match (k, self.copy.mirror_vertical) {

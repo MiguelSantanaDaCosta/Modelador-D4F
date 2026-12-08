@@ -8,13 +8,13 @@ impl App {
         let Some(i) = self.object_index(id) else {
             return false;
         };
-        self.push_undo();
+        self.push_undo_named("Operação no objeto");
         self.obj.list[i].ops.push(op);
         match self.obj.list[i].rebuild() {
             Ok(()) => true,
             Err(e) => {
                 self.obj.list[i].ops.pop();
-                self.undo.pop();
+                self.history.undo.pop(); // a operação falhou: descarta o instantâneo
                 self.status = format!("Não foi possível editar: {e}");
                 false
             }

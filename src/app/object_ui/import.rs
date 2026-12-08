@@ -17,7 +17,7 @@ impl App {
                     .and_then(|s| s.to_str())
                     .unwrap_or("Objeto")
                     .to_string();
-                self.push_undo();
+                self.push_undo_named("Importar objeto");
                 self.obj.next_id += 1;
                 let mut o = Object3D::new(self.obj.next_id, &name, &path, mesh);
                 // novos objetos entram ao lado dos existentes (sem se sobrepor)
@@ -107,7 +107,7 @@ impl App {
             }
         }
         let grupo = Vec3::new((lo.x + hi.x) / 2.0, lo.y, (lo.z + hi.z) / 2.0);
-        self.push_undo();
+        self.push_undo_named("Importar FCStd");
         let (mut ids, mut abertas) = (vec![], vec![]);
         for (p, m) in partes.drain(..) {
             let mut mesh = m;
