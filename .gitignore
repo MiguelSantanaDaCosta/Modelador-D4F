@@ -14,3 +14,6 @@ estrutura*.jpg
 estrutura*.zip
 estrutura*.xz
 /prebuilt
+
+# Cópia bruta das conversas (pode ter dados pessoais)
+/docs/sessoes/historico/
