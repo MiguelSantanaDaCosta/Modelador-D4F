@@ -63,6 +63,46 @@ impl App {
             let d = resp.drag_delta();
             vw.pan.x -= d.x / vw.zoom;
             vw.pan.y += d.y / vw.zoom;
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        }
+        // duplo clique no botão do meio: enquadrar tudo (zoom extents do AutoCAD)
+        if resp.double_clicked_by(PointerButton::Middle) {
+            self.focus_box = None;
+            self.focus[i] = true;
+        }
+        // Zoom janela (comando ZW): arrasta um retângulo e a vista enquadra a área
+        let mut zoom_rect: Option<Rect> = None;
+        if self.chrome.cmd.zoom_window {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ZoomIn);
+            if resp.drag_started_by(PointerButton::Primary)
+                && let Some(o) = ui.input(|i| i.pointer.press_origin())
+            {
+                self.chrome.cmd.zoom_start = Some((kind, to_world(rect, vw, o)));
+            }
+            if let Some((k, start)) = self.chrome.cmd.zoom_start
+                && k == kind
+                && let Some(p) = ui.input(|i| i.pointer.latest_pos())
+            {
+                let end = to_world(rect, vw, p);
+                zoom_rect = Some(Rect::from_two_pos(
+                    to_screen(rect, vw, start),
+                    to_screen(rect, vw, end),
+                ));
+                if resp.drag_stopped() {
+                    let (a, b) = (start.min(end), start.max(end));
+                    let size = b - a;
+                    if size.x > 1e-3 && size.y > 1e-3 {
+                        vw.zoom = (rect.width() / size.x)
+                            .min(rect.height() / size.y)
+                            .clamp(0.01, 200.0)
+                            * 0.95;
+                        vw.pan = (a + b) / 2.0;
+                    }
+                    self.chrome.cmd.zoom_window = false;
+                    self.chrome.cmd.zoom_start = None;
+                    zoom_rect = None;
+                }
+            }
         }
         if let (true, Some(h)) = (resp.hovered(), resp.hover_pos()) {
             let s = ui.input(|i| i.smooth_scroll_delta.y);
@@ -394,7 +434,13 @@ impl App {
         }
         resp.context_menu(|ui| self.view_context_menu(ui));
 
-        match self.tool {
+        // durante o zoom janela o arrasto não desenha nem seleciona
+        let ferramenta = if self.chrome.cmd.zoom_window {
+            Tool::Cut3d
+        } else {
+            self.tool
+        };
+        match ferramenta {
             // O corte por face acontece só na vista 3D.
             Tool::Cut3d | Tool::Finish => {}
             Tool::LidScrew => {
@@ -767,6 +813,15 @@ impl App {
                     Stroke::new(1.0, Color32::from_rgb(220, 185, 70)),
                 );
             }
+        }
+        if let Some(r) = zoom_rect {
+            painter.rect(
+                r,
+                0.0,
+                Color32::from_rgba_unmultiplied(80, 160, 255, 40),
+                Stroke::new(1.5, Color32::from_rgb(80, 160, 255)),
+                StrokeKind::Middle,
+            );
         }
         // Texto digitado (linha de comando / medida), junto ao cursor
         if !self.chrome.cmd.buf.is_empty()

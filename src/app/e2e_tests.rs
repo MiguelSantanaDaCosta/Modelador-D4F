@@ -4070,3 +4070,34 @@ fn digitar_comando_e_medidas_no_teclado() {
     );
     assert!(a.chrome.cmd.buf.is_empty());
 }
+
+/// Zoom janela (ZW): arrastar um retângulo enquadra aquela área, sem desenhar nada.
+#[test]
+fn zoom_janela_enquadra_a_area_arrastada() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.set_tool(Tool::Rect);
+    frame(&ctx, &mut a, vec![]);
+    let i = ViewKind::Top.index();
+    let antes = a.views[i].zoom;
+    a.chrome.cmd.buf = "zw".into();
+    a.run_command();
+    assert!(a.chrome.cmd.zoom_window);
+    let c = a.layout_area.center();
+    let (p1, p2) = (c + egui::vec2(-20.0, -15.0), c + egui::vec2(20.0, 15.0));
+    let n = a.sk.view(ViewKind::Top).len();
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p1)]);
+    frame(&ctx, &mut a, vec![press(p1, true)]);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p2)]);
+    frame(&ctx, &mut a, vec![press(p2, false)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(!a.chrome.cmd.zoom_window, "o modo termina ao soltar");
+    assert!(
+        a.views[i].zoom > antes * 2.0,
+        "{} -> {}",
+        antes,
+        a.views[i].zoom
+    );
+    assert_eq!(a.sk.view(ViewKind::Top).len(), n, "não desenhou");
+}

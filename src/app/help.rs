@@ -43,13 +43,17 @@ pub(crate) const SHORTCUTS: [(&str, &str); 14] = [
 ];
 
 /// Uso do mouse (onde, o que faz).
-pub(crate) const MOUSE: [(&str, &str); 9] = [
+pub(crate) const MOUSE: [(&str, &str); 10] = [
     (
         "Vistas 2D · arrastar",
         "Desenha com a ferramenta ativa ou move a seleção",
     ),
     ("Vistas 2D · botão direito ou do meio", "Desloca a vista"),
-    ("Vistas 2D · roda", "Zoom"),
+    ("Vistas 2D · roda", "Zoom no ponto sob o mouse"),
+    (
+        "Vistas 2D · duplo clique no botão do meio",
+        "Enquadrar tudo (ZE); ZW dá zoom por janela",
+    ),
     (
         "Vistas 2D · alças brancas",
         "Arraste para redimensionar a forma selecionada",
