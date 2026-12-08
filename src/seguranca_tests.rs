@@ -184,9 +184,9 @@ fn fuzz_brep_mutacao() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(20_000);
     let base: Vec<String> = vec![
-        crate::fcstd::brep::tests::CILINDRO.to_string(),
-        include_str!("scene/fcstd/fixtures/cubo.brp").to_string(),
-        include_str!("scene/fcstd/fixtures/tronco_de_cone.brp").to_string(),
+        m3d_scene::fixtures::CILINDRO.to_string(),
+        m3d_scene::fixtures::CUBO.to_string(),
+        m3d_scene::fixtures::TRONCO_DE_CONE.to_string(),
     ];
     let mut estado: u64 = std::env::var("SEED")
         .ok()

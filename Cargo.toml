@@ -6,7 +6,24 @@ description = "Gerador de caixas para projetos de eletrônica (Fritzing) e edito
 license = "MIT OR Apache-2.0"
 publish = false
 
+[workspace]
+members = ["crates/*"]
+
+# Funções de geometria recebem muitos escalares (eixos, limites) e tipos
+# compostos de arrasto; agrupá-los em structs só para satisfazer o lint pioraria
+# a leitura. Os laços indexados de grade/matriz espelham as fórmulas do texto.
+[workspace.lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+needless_range_loop = "allow"
+
+[lints]
+workspace = true
+
 [dependencies]
+m3d-core = { path = "crates/m3d-core" }
+m3d-scene = { path = "crates/m3d-scene" }
+m3d-features = { path = "crates/m3d-features" }
 eframe = "0.37.0"
 glam = { version = "0.34.3", features = ["serde"] }
 manifold3d = "0.4.2"

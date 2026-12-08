@@ -1,28 +1,20 @@
-// Funções de geometria recebem muitos escalares (eixos, limites) e tipos
-// compostos de arrasto; agrupá-los em structs só para satisfazer o lint pioraria
-// a leitura. Os laços indexados de grade/matriz espelham as fórmulas do texto.
-#![allow(
-    clippy::too_many_arguments,
-    clippy::type_complexity,
-    clippy::needless_range_loop
-)]
-
 mod app;
-mod core;
-mod features;
 mod render;
-mod scene;
 #[cfg(test)]
 mod seguranca_tests;
+
+// Camadas de baixo (crates do workspace), com os mesmos nomes de antes para que
+// `crate::solid`, `crate::mold`, `crate::enclosure`... continuem valendo no app.
+pub(crate) use m3d_features as features;
 
 #[allow(unused_imports)]
 pub(crate) use app::{App, DragPayload, Project, Tab, Tool, View2D, to_screen, to_world};
 #[allow(unused_imports)]
-pub(crate) use core::{handles, jobs, safeio, sketch, solid, thickness};
-pub(crate) use features::enclosure;
-pub(crate) use features::fritzing;
-pub(crate) use features::printing::{check, export, printcheck, profile};
-pub(crate) use scene::{
+pub(crate) use m3d_core::{handles, jobs, safeio, sketch, solid, thickness};
+pub(crate) use m3d_features::enclosure;
+pub(crate) use m3d_features::fritzing;
+pub(crate) use m3d_features::printing::{check, export, printcheck, profile};
+pub(crate) use m3d_scene::{
     circuit, combine, cuts, fcstd, finish, guides, mold, objects, objedit, picking, ports,
     primitives,
 };

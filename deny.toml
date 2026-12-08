@@ -30,6 +30,7 @@ confidence-threshold = 0.8
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+allow-wildcard-paths = true  # crates do próprio workspace
 
 [sources]
 unknown-registry = "deny"

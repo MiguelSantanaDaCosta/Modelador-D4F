@@ -13,14 +13,14 @@ use std::time::{Duration, Instant};
 
 /// Pedido de cancelamento compartilhado entre a interface e a tarefa.
 #[derive(Clone, Default)]
-pub(crate) struct Cancel(Arc<AtomicBool>);
+pub struct Cancel(Arc<AtomicBool>);
 
 impl Cancel {
-    pub(crate) fn cancel(&self) {
+    pub fn cancel(&self) {
         self.0.store(true, Ordering::Relaxed);
     }
 
-    pub(crate) fn is_cancelled(&self) -> bool {
+    pub fn is_cancelled(&self) -> bool {
         self.0.load(Ordering::Relaxed)
     }
 }
@@ -30,15 +30,15 @@ thread_local! {
 }
 
 /// A tarefa em execução nesta thread foi cancelada? Sempre `false` fora de uma tarefa.
-pub(crate) fn cancelada() -> bool {
+pub fn cancelada() -> bool {
     ATUAL.with(|c| c.borrow().as_ref().is_some_and(Cancel::is_cancelled))
 }
 
 /// Mensagem padrão devolvida por código que percebeu o cancelamento.
-pub(crate) const CANCELADO: &str = "cancelado pelo usuário";
+pub const CANCELADO: &str = "cancelado pelo usuário";
 
-pub(crate) struct Job<T> {
-    pub(crate) label: String,
+pub struct Job<T> {
+    pub label: String,
     rx: mpsc::Receiver<Result<T, String>>,
     cancel: Cancel,
     started: Instant,
@@ -46,7 +46,7 @@ pub(crate) struct Job<T> {
 
 impl<T: Send + 'static> Job<T> {
     /// Inicia `f` numa thread própria. Pânicos viram `Err("falha interna: ...")`.
-    pub(crate) fn spawn(
+    pub fn spawn(
         label: impl Into<String>,
         f: impl FnOnce() -> Result<T, String> + Send + 'static,
     ) -> Job<T> {
@@ -82,16 +82,16 @@ impl<T: Send + 'static> Job<T> {
         }
     }
 
-    pub(crate) fn cancel(&self) {
+    pub fn cancel(&self) {
         self.cancel.cancel();
     }
 
-    pub(crate) fn elapsed(&self) -> Duration {
+    pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
     }
 
     /// `Some` quando terminou (com sucesso, erro ou pânico); `None` se ainda roda.
-    pub(crate) fn poll(&self) -> Option<Result<T, String>> {
+    pub fn poll(&self) -> Option<Result<T, String>> {
         match self.rx.try_recv() {
             Ok(r) => Some(r),
             Err(mpsc::TryRecvError::Empty) => None,
@@ -102,7 +102,7 @@ impl<T: Send + 'static> Job<T> {
     }
 
     /// Espera o fim (usado em testes e em operações de linha de comando).
-    pub(crate) fn wait(&self) -> Result<T, String> {
+    pub fn wait(&self) -> Result<T, String> {
         self.rx
             .recv()
             .unwrap_or_else(|_| Err("a tarefa terminou sem resultado".into()))

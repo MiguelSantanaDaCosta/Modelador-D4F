@@ -1,0 +1,15 @@
+[package]
+name = "m3d-core"
+version = "0.1.0"
+edition = "2024"
+description = "Geometria pura do Modelador 3D: esboços, sólidos (CSG), espessura, tarefas e leitura segura de arquivos"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { version = "0.34.3", features = ["serde"] }
+manifold3d = "0.4.2"
+serde = { version = "1.0.229", features = ["derive"] }

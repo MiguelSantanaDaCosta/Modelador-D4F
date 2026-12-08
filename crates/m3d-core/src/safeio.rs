@@ -6,15 +6,15 @@ use std::io::Read;
 use std::path::Path;
 
 /// Teto para modelos 3D e pacotes (STL, OBJ, FCStd, fzz, fzpz).
-pub(crate) const MAX_MODELO: u64 = 1 << 30; // 1 GiB
+pub const MAX_MODELO: u64 = 1 << 30; // 1 GiB
 /// Teto para projetos salvos e bibliotecas em JSON.
-pub(crate) const MAX_PROJETO: u64 = 256 << 20; // 256 MiB
+pub const MAX_PROJETO: u64 = 256 << 20; // 256 MiB
 /// Teto para cada arquivo interno de um zip (XML, SVG, BREP) depois de expandido.
-pub(crate) const MAX_ENTRADA_ZIP: u64 = 512 << 20; // 512 MiB
+pub const MAX_ENTRADA_ZIP: u64 = 512 << 20; // 512 MiB
 
 /// Confere que o caminho é um arquivo comum (não FIFO, dispositivo ou pasta) e
 /// que cabe no teto.
-pub(crate) fn verificar(path: &Path, max: u64) -> Result<u64, String> {
+pub fn verificar(path: &Path, max: u64) -> Result<u64, String> {
     let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
     if !meta.is_file() {
         return Err("o caminho não é um arquivo comum".into());
@@ -30,20 +30,20 @@ pub(crate) fn verificar(path: &Path, max: u64) -> Result<u64, String> {
 }
 
 /// Lê um arquivo inteiro respeitando o teto, mesmo que ele cresça durante a leitura.
-pub(crate) fn ler(path: impl AsRef<Path>, max: u64) -> Result<Vec<u8>, String> {
+pub fn ler(path: impl AsRef<Path>, max: u64) -> Result<Vec<u8>, String> {
     let path = path.as_ref();
     verificar(path, max)?;
     let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
     ler_de(f, max)
 }
 
-pub(crate) fn ler_texto(path: impl AsRef<Path>, max: u64) -> Result<String, String> {
+pub fn ler_texto(path: impl AsRef<Path>, max: u64) -> Result<String, String> {
     let bytes = ler(path, max)?;
     String::from_utf8(bytes).map_err(|_| "o arquivo não é texto UTF-8".into())
 }
 
 /// Lê de qualquer fonte (por exemplo uma entrada de zip) com teto de bytes.
-pub(crate) fn ler_de(r: impl Read, max: u64) -> Result<Vec<u8>, String> {
+pub fn ler_de(r: impl Read, max: u64) -> Result<Vec<u8>, String> {
     let mut buf = vec![];
     r.take(max + 1)
         .read_to_end(&mut buf)
@@ -61,7 +61,7 @@ pub(crate) fn ler_de(r: impl Read, max: u64) -> Result<Vec<u8>, String> {
 /// pasta, força para o disco e troca por `rename` (atômico). A versão anterior
 /// fica em `<arquivo>.bak`. Uma queda de energia ou falha no meio da gravação
 /// deixa o arquivo antigo intacto.
-pub(crate) fn gravar_atomico(path: impl AsRef<Path>, dados: &[u8]) -> Result<(), String> {
+pub fn gravar_atomico(path: impl AsRef<Path>, dados: &[u8]) -> Result<(), String> {
     use std::io::Write;
     let path = path.as_ref();
     let nome = path

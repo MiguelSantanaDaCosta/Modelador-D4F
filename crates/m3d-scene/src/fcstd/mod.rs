@@ -3,36 +3,36 @@
 //! Sem egui.
 
 mod assembly;
-pub(crate) mod brep;
-pub(crate) mod document;
-pub(crate) mod geom;
-pub(crate) mod tessellate;
+pub mod brep;
+pub mod document;
+pub mod geom;
+pub mod tessellate;
 
-pub(crate) use tessellate::TessParams;
+pub use tessellate::TessParams;
 
 use crate::mold::MeshData;
 
 /// Uma peça do documento FreeCAD já em malha, em mm e com Z para cima, como
 /// no FreeCAD (a conversão de eixos fica por conta de quem importa).
-pub(crate) struct FcPart {
+pub struct FcPart {
     /// Nome interno do objeto no documento (único).
-    pub(crate) name: String,
+    pub name: String,
     /// Rótulo mostrado ao usuário.
-    pub(crate) label: String,
-    pub(crate) mesh: MeshData,
+    pub label: String,
+    pub mesh: MeshData,
     /// A malha é um sólido fechado (permite furos e combinações).
-    pub(crate) closed: bool,
+    pub closed: bool,
 }
 
-pub(crate) struct FcRead {
-    pub(crate) parts: Vec<FcPart>,
+pub struct FcRead {
+    pub parts: Vec<FcPart>,
     /// Avisos do que foi ignorado ou falhou (um texto por item).
-    pub(crate) notes: Vec<String>,
+    pub notes: Vec<String>,
 }
 
 /// Lê um `.FCStd` e transforma em malha os objetos visíveis que têm sólidos ou
 /// faces. Esboços e objetos sem geometria são ignorados e aparecem nos avisos.
-pub(crate) fn read_file(path: &str, p: &TessParams) -> Result<FcRead, String> {
+pub fn read_file(path: &str, p: &TessParams) -> Result<FcRead, String> {
     assembly::read(path, p)
 }
 

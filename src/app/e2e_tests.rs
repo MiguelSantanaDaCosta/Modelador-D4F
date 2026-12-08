@@ -3372,8 +3372,8 @@ fn botoes_de_escolher_arquivo_aparecem_e_travam_com_dialogo_aberto() {
 
 // ---------- Arquivos FreeCAD (.FCStd) ----------
 
-const FC_CILINDRO: &str = crate::scene::fcstd::brep::tests::CILINDRO;
-const FC_CUBO: &str = include_str!("../scene/fcstd/fixtures/cubo.brp");
+const FC_CILINDRO: &str = m3d_scene::fixtures::CILINDRO;
+const FC_CUBO: &str = m3d_scene::fixtures::CUBO;
 
 /// Um .FCStd mínimo: cilindro e cubo visíveis, outro cubo oculto e um esboço
 /// visível sem forma.
@@ -3631,7 +3631,7 @@ fn importacao_de_fcstd_reais_pelo_app() {
             .iter()
             .filter(|o| {
                 o.to_solid().is_some_and(|s| {
-                    crate::scene::fcstd::tessellate::is_closed(&crate::mold::MeshData {
+                    crate::fcstd::tessellate::is_closed(&crate::mold::MeshData {
                         verts: s.verts.clone(),
                         tris: s.tris.clone(),
                     })
@@ -3667,7 +3667,7 @@ fn importacao_de_fcstd_reais_pelo_app() {
                     )
                 });
                 let estado = if o.to_solid().is_some_and(|s| {
-                    crate::scene::fcstd::tessellate::is_closed(&crate::mold::MeshData {
+                    crate::fcstd::tessellate::is_closed(&crate::mold::MeshData {
                         verts: s.verts.clone(),
                         tris: s.tris.clone(),
                     })

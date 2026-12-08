@@ -736,7 +736,7 @@ fn open_edges(m: &MeshData) -> Vec<(u32, u32)> {
 }
 
 /// A malha é um sólido fechado (toda aresta com exatamente um triângulo em cada sentido).
-pub(crate) fn is_closed(m: &MeshData) -> bool {
+pub fn is_closed(m: &MeshData) -> bool {
     !m.tris.is_empty() && open_edges(m).is_empty()
 }
 
@@ -962,8 +962,8 @@ fn tessellate_com(b: &Brep, p: &TessParams, selecao: Option<&[usize]>) -> R<Tess
 }
 
 #[cfg(test)]
-pub(crate) mod tests_util {
-    pub(crate) use super::tests::{fechada, volume};
+pub mod tests_util {
+    pub use super::tests::{fechada, volume};
 }
 
 #[cfg(test)]
@@ -975,13 +975,13 @@ mod tests {
     const CUBO: &str = include_str!("fixtures/cubo.brp");
     const TRONCO: &str = include_str!("fixtures/tronco_de_cone.brp");
 
-    pub(crate) fn malha(txt: &str, p: &TessParams) -> Tess {
+    pub fn malha(txt: &str, p: &TessParams) -> Tess {
         tessellate(&brep::parse(txt).unwrap(), p).unwrap()
     }
 
     /// Cada aresta (par de vértices) pertence a exatamente dois triângulos,
     /// em sentidos opostos: a malha é um sólido fechado.
-    pub(crate) fn fechada(m: &MeshData) -> Result<(), String> {
+    pub fn fechada(m: &MeshData) -> Result<(), String> {
         let mut n: HashMap<(u32, u32), (i32, i32)> = HashMap::new();
         for t in &m.tris {
             for k in 0..3 {
@@ -1002,7 +1002,7 @@ mod tests {
         }
     }
 
-    pub(crate) fn volume(m: &MeshData) -> f64 {
+    pub fn volume(m: &MeshData) -> f64 {
         crate::objects::signed_volume(m) as f64
     }
 
@@ -1275,12 +1275,12 @@ mod tests {
 }
 
 #[cfg(test)]
-pub(crate) mod depuracao {
+pub mod depuracao {
     use super::*;
 
     /// Triângulos repetidos (mesmos três vértices), que deixam arestas com
     /// quatro triângulos em vez de dois.
-    pub(crate) fn triangulos_repetidos(m: &MeshData) -> usize {
+    pub fn triangulos_repetidos(m: &MeshData) -> usize {
         let mut vistos = std::collections::HashSet::new();
         m.tris
             .iter()
@@ -1293,7 +1293,7 @@ pub(crate) mod depuracao {
     }
 
     /// Triângulos repetidos com suas coordenadas e orientação.
-    pub(crate) fn repetidos_detalhados(m: &MeshData) -> Vec<String> {
+    pub fn repetidos_detalhados(m: &MeshData) -> Vec<String> {
         let mut grupos: HashMap<[u32; 3], Vec<usize>> = HashMap::new();
         for (i, t) in m.tris.iter().enumerate() {
             let mut k = *t;
@@ -1317,7 +1317,7 @@ pub(crate) mod depuracao {
     }
 
     /// Arestas que continuam abertas depois de soldar e reparar a malha.
-    pub(crate) fn arestas_abertas_finais(b: &Brep, p: &TessParams) -> Vec<String> {
+    pub fn arestas_abertas_finais(b: &Brep, p: &TessParams) -> Vec<String> {
         let Ok(t) = tessellate(b, p) else {
             return vec!["sem malha".into()];
         };
@@ -1350,7 +1350,7 @@ pub(crate) mod depuracao {
     }
 
     /// Para um BREP, aponta quais faces tocam as arestas que não fecham.
-    pub(crate) fn arestas_abertas(b: &Brep, p: &TessParams) -> Vec<String> {
+    pub fn arestas_abertas(b: &Brep, p: &TessParams) -> Vec<String> {
         let mut insts = vec![];
         walk(
             b,

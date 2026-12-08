@@ -33,6 +33,13 @@ Dependências diretas: 12 (`eframe`, `glam`, `manifold3d`, `resvg`, `rfd`, `roxm
 6. **Cultura de teste forte para o porte:** testes ponta a ponta com projetos Fritzing reais e com interações simuladas, e agora fuzzer de mutação e PoCs de segurança versionados.
 7. **Sem rede, sem telemetria, sem `unsafe` próprio.** Reduz muito a superfície de ataque (ver doc 3).
 
+> **Atualização (2026-12-08):** os problemas A2, A3 (parcial), A4, A5, A6, A9 e A11
+> foram tratados: dependência circular removida, workspace com 3 crates,
+> tarefas em segundo plano, formato versionado com autosave, Manifold
+> pré-compilado, `LICENSE`, CI e clippy limpo. Veja `CHANGELOG.md` e `docs/BUILD.md`.
+> Seguem abertos A1 (App grande), A7 (desfazer por instantâneo) e A8 (render por
+> software).
+
 ## 1.4 Problemas estruturais (por impacto)
 
 | # | Problema | Evidência | Impacto |

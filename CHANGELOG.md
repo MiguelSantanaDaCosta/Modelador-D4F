@@ -14,6 +14,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `LICENSE-MIT`, `LICENSE-APACHE`, `SECURITY.md`, CI (fmt, clippy, testes,
   `cargo audit`, `cargo deny`) em Linux, Windows e macOS.
 
+### Mudado
+- Workspace Cargo: `m3d-core`, `m3d-scene`, `m3d-features` e o app. A lógica de
+  negócio não depende mais de egui nem do `App`; `circuit` e `printcheck`
+  saíram do `core`.
+- Projeto salvo com `schema_version`, migrações e gravação atômica; autosave com
+  recuperação.
+- Verificar impressão, exportar e abrir projeto rodam em segundo plano
+  (cancelável).
+- Bibliotecas do Manifold pré-compiladas (`docs/BUILD.md`).
+
 ### Corrigido
 - Segurança: BREP forjado (contagens, nós, potência de localização, Delaunay
   sem fim), zip bombs, `/dev/zero` e FIFO como arquivo, NaN/Inf em OBJ/STL,

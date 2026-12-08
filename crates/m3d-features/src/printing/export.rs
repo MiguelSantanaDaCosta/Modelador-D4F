@@ -6,7 +6,7 @@ use std::io::Write;
 /// 3MF do sólido. Com `color`, o objeto leva um material base com essa cor de
 /// exibição (`displaycolor`), que visualizadores padrão mostram; o Bambu Studio
 /// pode preferir o filamento escolhido nele.
-#[cfg(test)]
+/// Atalho para uma peça só (usado nos testes e na linha de comando).
 pub fn to_3mf(solid: &Solid, title: &str, color: Option<[u8; 3]>) -> Result<Vec<u8>, String> {
     to_3mf_parts(&[(title, solid, color)], title)
 }

@@ -5,7 +5,7 @@ use crate::sketch::{Corner, Geometry, regular_polygon};
 use glam::Vec2;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum PrimKind {
+pub enum PrimKind {
     Box,
     Cylinder,
     Slot,
@@ -15,7 +15,7 @@ pub(crate) enum PrimKind {
 }
 
 impl PrimKind {
-    pub(crate) const ALL: [PrimKind; 6] = [
+    pub const ALL: [PrimKind; 6] = [
         PrimKind::Box,
         PrimKind::Cylinder,
         PrimKind::Slot,
@@ -24,7 +24,7 @@ impl PrimKind {
         PrimKind::Polygon,
     ];
 
-    pub(crate) fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             PrimKind::Box => "Caixa",
             PrimKind::Cylinder => "Cilindro",
@@ -36,7 +36,7 @@ impl PrimKind {
     }
 
     /// Usa diâmetro (círculo circunscrito) em vez de largura e altura.
-    pub(crate) fn uses_diameter(self) -> bool {
+    pub fn uses_diameter(self) -> bool {
         matches!(
             self,
             PrimKind::Cylinder | PrimKind::Hexagon | PrimKind::Polygon
@@ -46,15 +46,15 @@ impl PrimKind {
 
 /// Tipo e medidas (mm) da próxima forma colocada.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct PrimSpec {
-    pub(crate) kind: PrimKind,
-    pub(crate) width: f32,
-    pub(crate) height: f32,
-    pub(crate) diameter: f32,
+pub struct PrimSpec {
+    pub kind: PrimKind,
+    pub width: f32,
+    pub height: f32,
+    pub diameter: f32,
     /// Lados do polígono regular.
-    pub(crate) sides: u32,
+    pub sides: u32,
     /// Altura do relevo ou profundidade do furo quando colocada numa face 3D.
-    pub(crate) depth: f32,
+    pub depth: f32,
 }
 
 impl Default for PrimSpec {
@@ -71,7 +71,7 @@ impl Default for PrimSpec {
 }
 
 impl PrimSpec {
-    pub(crate) fn geometry(&self, at: Vec2) -> Geometry {
+    pub fn geometry(&self, at: Vec2) -> Geometry {
         let (w, h) = (self.width.abs().max(0.1), self.height.abs().max(0.1));
         let d = self.diameter.abs().max(0.1);
         match self.kind {
@@ -114,7 +114,7 @@ impl PrimSpec {
 
     /// Trecho de profundidade ao colocar na face `anchor` (normal `sign`):
     /// furo entra no material; relevo sai da face.
-    pub(crate) fn span(&self, cut: bool, anchor: f32, sign: f32) -> (f32, f32) {
+    pub fn span(&self, cut: bool, anchor: f32, sign: f32) -> (f32, f32) {
         let d = self.depth.abs().max(0.1);
         match (cut, sign >= 0.0) {
             (true, true) => (anchor - d, anchor + 1.0),

@@ -7,27 +7,33 @@ use crate::printcheck::PrintFace;
 use crate::thickness;
 use std::hash::{Hash, Hasher};
 
-pub(crate) struct PrintState {
+pub struct PrintState {
     /// Face apoiada na mesa (Automática segue a opção de virar a tampa).
-    pub(crate) face: PrintFace,
+    pub face: PrintFace,
     /// Vira a peça ao exportar (modo automático).
-    pub(crate) flip: bool,
+    pub flip: bool,
     /// Inclui a cor da aparência no 3MF.
-    pub(crate) color: bool,
-    pub(crate) scope: ExportScope,
+    pub color: bool,
+    pub scope: ExportScope,
     /// Versão do sólido na última exportação (para a etapa Imprimir).
-    pub(crate) exported_version: Option<u64>,
+    pub exported_version: Option<u64>,
     /// Última verificação de impressão (vale enquanto o resultado não muda).
-    pub(crate) report: Option<PrintReport>,
-    pub(crate) show_overhangs: bool,
+    pub report: Option<PrintReport>,
+    pub show_overhangs: bool,
     /// Última análise de espessura e a versão do sólido em que foi feita.
-    pub(crate) thick: Option<(u64, thickness::Report)>,
-    pub(crate) thick_limit: f32,
-    pub(crate) show_thin: bool,
+    pub thick: Option<(u64, thickness::Report)>,
+    pub thick_limit: f32,
+    pub show_thin: bool,
+}
+
+impl Default for PrintState {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl PrintState {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         PrintState {
             face: PrintFace::Auto,
             flip: false,
@@ -45,7 +51,7 @@ impl PrintState {
     /// Código do que a verificação analisa. Só a caixa depende apenas da
     /// versão do sólido; com objetos entram a combinação, o escopo e, para
     /// "só os objetos", a seleção.
-    pub(crate) fn stamp(&self, solid_version: u64, combined_key: u64, selected: &[u32]) -> u64 {
+    pub fn stamp(&self, solid_version: u64, combined_key: u64, selected: &[u32]) -> u64 {
         if self.scope == ExportScope::Box {
             return solid_version;
         }
@@ -58,12 +64,12 @@ impl PrintState {
     }
 
     /// A verificação guardada ainda corresponde ao resultado atual?
-    pub(crate) fn report_is_current(&self, stamp: u64) -> bool {
+    pub fn report_is_current(&self, stamp: u64) -> bool {
         self.report.as_ref().is_some_and(|r| r.version == stamp)
     }
 
     /// A análise de espessura guardada vale para esta versão do sólido?
-    pub(crate) fn thick_is_current(&self, solid_version: u64) -> bool {
+    pub fn thick_is_current(&self, solid_version: u64) -> bool {
         self.thick
             .as_ref()
             .is_some_and(|(v, _)| *v == solid_version)

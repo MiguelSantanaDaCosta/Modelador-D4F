@@ -478,29 +478,31 @@ Valores de perfil são pontos de partida editáveis, não calibração automáti
 
 ## Organização do código
 
-Camadas: `core/` e `scene/` são geometria pura (sem egui e sem depender de
-`app/`); `render/` desenha; `features/` e `app/` são a interface.
+Workspace Cargo com camadas que só dependem das de baixo (o compilador impede o
+contrário):
 
-- `src/core/`: `sketch`, `solid`, `circuit`, `printcheck` (verificações e
-  orientação de impressão), `thickness`, `handles`.
-- `src/scene/`: moldes, picking, cortes, acabamentos e os **objetos 3D**
-  (`objects` leitura e transformação, `objedit` edição não destrutiva,
-  `combine` caixa × objeto).
-- `src/render/`: rasterizador por software, vista 3D e `ViewState` (câmera,
-  imagem em cache e montagem).
-- `src/features/enclosure/`: geração da caixa e tampa, dividida em `params`,
-  `box_layout`, `generate`, `openings`, `mechanical` (postes, orelhas, reforços,
-  dobradiça), `features` (recursos colocados pelo clique), `ui` e `tests/`.
-- `src/features/printing/`: perfil, verificação (`check`), exportação STL/3MF e
-  `PrintState` (face na mesa, escopo, relatório e espessura).
-- `src/features/fritzing/`: biblioteca, importação e aba de componentes.
-- `src/app/`: o `App` e a interface. O estado é agrupado por assunto:
-  `App.obj` (`ObjectsState`), `App.print` (`PrintState`) e `App.view3d`
-  (`ViewState`), cada um com as regras de invalidação dos próprios caches.
-  Arquivos por assunto: `object_ui/` (seleção, importação, transformação, edição,
-  combinação, painel), `interaction/` (projeto, formas, colocação, mouse no 3D,
-  montagem), `panels/` (painel lateral por aba), além de `ribbon`, `flow`,
-  `views`, `layout`, `tree` e `e2e_tests`.
+```
+m3d-core      →  m3d-scene      →  m3d-features      →  modelador3d (app + render)
+geometria        cena e FCStd       regras de negócio     interface egui
+```
+
+- `crates/m3d-core/`: `sketch`, `solid` (CSG), `thickness`, `handles`, `jobs`
+  (tarefas com cancelamento) e `safeio` (leitura limitada e gravação atômica).
+  Sem egui.
+- `crates/m3d-scene/`: moldes, picking, cortes, acabamentos, `circuit`, os
+  **objetos 3D** (`objects`, `objedit`, `combine`) e o leitor **FCStd**
+  (`fcstd`: ZIP, XML, BREP, tesselação). Sem egui.
+- `crates/m3d-features/`: `enclosure` (caixa e tampa), `fritzing` (biblioteca e
+  importação) e `printing` (perfil, verificação, `printcheck`, exportação).
+  Sem egui e sem `App`.
+- `src/render/`: rasterizador por software e `ViewState` (câmera, imagem).
+- `src/app/`: o `App` e a interface: `object_ui/`, `interaction/`, `panels/`,
+  `feature_ui/` (painéis de caixa, Fritzing e impressão), `tasks` (executor em
+  segundo plano), `persistence` (projeto versionado, autosave), além de
+  `ribbon`, `flow`, `views`, `layout`, `tree` e `e2e_tests`.
+
+Os nomes `crate::solid`, `crate::mold`, `crate::enclosure`... continuam valendo
+no app por reexportação em `src/main.rs`.
 
 ## Verificar
 

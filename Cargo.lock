@@ -1877,6 +1877,45 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "m3d-core"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "manifold3d",
+ "serde",
+]
+
+[[package]]
+name = "m3d-features"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "m3d-core",
+ "m3d-scene",
+ "manifold3d",
+ "resvg",
+ "roxmltree 0.21.2",
+ "serde",
+ "serde_json",
+ "svgtypes",
+ "zip",
+]
+
+[[package]]
+name = "m3d-scene"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "m3d-core",
+ "manifold3d",
+ "roxmltree 0.21.2",
+ "serde",
+ "serde_json",
+ "spade",
+ "zip",
+]
+
+[[package]]
 name = "manifold-csg"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1955,6 +1994,9 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "glam",
+ "m3d-core",
+ "m3d-features",
+ "m3d-scene",
  "manifold3d",
  "resvg",
  "rfd",

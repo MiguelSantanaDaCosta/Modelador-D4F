@@ -6,19 +6,19 @@ use crate::sketch::{Corner, Geometry, Op};
 use glam::Vec2;
 
 /// Limite de formas por aplicação, para não travar a geração do sólido.
-pub(crate) const MAX_SHAPES: usize = 600;
+pub const MAX_SHAPES: usize = 600;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum FinishKind {
+pub enum FinishKind {
     Text,
     Slots,
     Dots,
 }
 
 impl FinishKind {
-    pub(crate) const ALL: [FinishKind; 3] = [FinishKind::Text, FinishKind::Slots, FinishKind::Dots];
+    pub const ALL: [FinishKind; 3] = [FinishKind::Text, FinishKind::Slots, FinishKind::Dots];
 
-    pub(crate) fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             FinishKind::Text => "Texto",
             FinishKind::Slots => "Ventilação (fendas)",
@@ -28,26 +28,26 @@ impl FinishKind {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct FinishSpec {
-    pub(crate) kind: FinishKind,
-    pub(crate) text: String,
+pub struct FinishSpec {
+    pub kind: FinishKind,
+    pub text: String,
     /// Altura das letras (mm).
-    pub(crate) text_h: f32,
+    pub text_h: f32,
     /// Relevo (une) em vez de gravado (corta).
-    pub(crate) emboss: bool,
+    pub emboss: bool,
     /// Profundidade da gravação ou altura do relevo (mm).
-    pub(crate) depth: f32,
-    pub(crate) cols: u32,
-    pub(crate) rows: u32,
+    pub depth: f32,
+    pub cols: u32,
+    pub rows: u32,
     /// Comprimento da fenda ou diâmetro do ponto.
-    pub(crate) size_a: f32,
+    pub size_a: f32,
     /// Largura da fenda.
-    pub(crate) size_b: f32,
+    pub size_b: f32,
     /// Distância centro a centro na horizontal e na vertical.
-    pub(crate) pitch_x: f32,
-    pub(crate) pitch_y: f32,
+    pub pitch_x: f32,
+    pub pitch_y: f32,
     /// Fendas na vertical.
-    pub(crate) vertical: bool,
+    pub vertical: bool,
 }
 
 impl Default for FinishSpec {
@@ -71,7 +71,7 @@ impl Default for FinishSpec {
 
 impl FinishSpec {
     /// Troca o tipo aplicando medidas iniciais sensatas para ele.
-    pub(crate) fn set_kind(&mut self, kind: FinishKind) {
+    pub fn set_kind(&mut self, kind: FinishKind) {
         self.kind = kind;
         match kind {
             FinishKind::Text => {
@@ -94,7 +94,7 @@ impl FinishSpec {
     }
 
     /// Estilos prontos para começar.
-    pub(crate) fn presets() -> Vec<(&'static str, FinishSpec)> {
+    pub fn presets() -> Vec<(&'static str, FinishSpec)> {
         let base = FinishSpec::default();
         let mut vent = base.clone();
         vent.set_kind(FinishKind::Slots);
@@ -116,13 +116,13 @@ impl FinishSpec {
         ]
     }
 
-    pub(crate) fn op(&self) -> Op {
+    pub fn op(&self) -> Op {
         if self.emboss { Op::Join } else { Op::Cut }
     }
 
     /// Faixa de profundidade (eixo da face) para uma face em `anchor`, com
     /// normal para fora de sinal `sign`. Gravar entra no sólido; relevo sai.
-    pub(crate) fn span(&self, anchor: f32, sign: f32) -> (f32, f32) {
+    pub fn span(&self, anchor: f32, sign: f32) -> (f32, f32) {
         let d = self.depth.abs().max(0.05);
         match (self.emboss, sign >= 0.0) {
             (false, true) => (anchor - d, anchor + 1.0),
@@ -134,7 +134,7 @@ impl FinishSpec {
 
     /// Formas centradas em `at`. `mirror` espelha o texto (faces voltadas
     /// para trás ou para baixo) para que leia certo vista de fora.
-    pub(crate) fn shapes(&self, at: Vec2, mirror: bool) -> Vec<Geometry> {
+    pub fn shapes(&self, at: Vec2, mirror: bool) -> Vec<Geometry> {
         let mut out = match self.kind {
             FinishKind::Text => text_rects(&self.text, self.text_h, mirror)
                 .into_iter()
@@ -347,7 +347,7 @@ fn glyph(c: char) -> [u8; 7] {
 /// Retângulos (min, max) do texto, centralizado na origem. Cada linha de
 /// pixels contínuos vira um único retângulo; `mirror` inverte da esquerda
 /// para a direita. Caracteres desconhecidos viram espaço.
-pub(crate) fn text_rects(text: &str, height: f32, mirror: bool) -> Vec<(Vec2, Vec2)> {
+pub fn text_rects(text: &str, height: f32, mirror: bool) -> Vec<(Vec2, Vec2)> {
     let chars: Vec<char> = text.chars().take(40).collect();
     if chars.is_empty() {
         return vec![];

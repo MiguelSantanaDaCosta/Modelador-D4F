@@ -5,7 +5,7 @@ use crate::sketch::{Corner, Geometry};
 use glam::Vec2;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum CutKind {
+pub enum CutKind {
     Round,
     Rect,
     Slot,
@@ -13,7 +13,7 @@ pub(crate) enum CutKind {
 }
 
 impl CutKind {
-    pub(crate) fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             CutKind::Round => "Furo redondo",
             CutKind::Rect => "Janela retangular",
@@ -25,13 +25,13 @@ impl CutKind {
 
 /// Forma e medidas (mm) do próximo recorte.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct CutSpec {
-    pub(crate) kind: CutKind,
+pub struct CutSpec {
+    pub kind: CutKind,
     /// Diâmetro do furo redondo.
-    pub(crate) diameter: f32,
+    pub diameter: f32,
     /// Largura e altura (retângulo, slot e saídas).
-    pub(crate) width: f32,
-    pub(crate) height: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
 impl Default for CutSpec {
@@ -47,7 +47,7 @@ impl Default for CutSpec {
 
 impl CutSpec {
     /// Troca o tipo; saídas da paleta carregam as medidas nominais do perfil.
-    pub(crate) fn set_kind(&mut self, kind: CutKind) {
+    pub fn set_kind(&mut self, kind: CutKind) {
         self.kind = kind;
         if let CutKind::Port(p) = kind {
             let (w, h) = p.nominal_size();
@@ -57,7 +57,7 @@ impl CutSpec {
     }
 
     /// Geometria 2D centrada em `at`, no plano da face.
-    pub(crate) fn geometry(&self, at: Vec2) -> Geometry {
+    pub fn geometry(&self, at: Vec2) -> Geometry {
         let (w, h) = (self.width.abs().max(0.1), self.height.abs().max(0.1));
         match self.kind {
             CutKind::Round => Geometry::Circle {

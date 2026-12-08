@@ -182,7 +182,7 @@ pub fn build(sk: &Sketches, opts: BuildOpts) -> Option<Solid> {
 }
 
 /// Converte o resultado do Manifold em `Solid` (com as arestas vivas).
-pub(crate) fn solid_from_manifold(solid: &Manifold) -> Option<Solid> {
+pub fn solid_from_manifold(solid: &Manifold) -> Option<Solid> {
     if solid.is_empty() {
         return None;
     }
