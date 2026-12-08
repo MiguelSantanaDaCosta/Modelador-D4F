@@ -230,14 +230,14 @@ impl App {
                 Icon::Rect,
                 "Retângulo",
                 Tool::Rect,
-                "Arraste na vista para desenhar um retângulo",
+                "Clique 2 cantos (ou arraste) para desenhar um retângulo",
             );
             self.tool_button(
                 ui,
                 Icon::Circle,
                 "Círculo",
                 Tool::Circle,
-                "Arraste do centro até a borda",
+                "Clique no centro e na borda (ou arraste)",
             );
             self.tool_button(
                 ui,

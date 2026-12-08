@@ -1568,10 +1568,7 @@ fn dica_da_ferramenta_cursor_e_esc() {
     let centro = a.layout_area.center();
     let _ = frame_at(&ctx, &mut a, 0.1, vec![egui::Event::PointerMoved(centro)]);
     let (t, cursor) = frame_at(&ctx, &mut a, 0.2, vec![egui::Event::PointerMoved(centro)]);
-    assert!(
-        has(&t, "Arraste na vista para desenhar um retângulo"),
-        "{t:?}"
-    );
+    assert!(has(&t, "Clique no 1º canto"), "{t:?}");
     assert!(has(&t, "Esc volta a Selecionar"));
     assert_eq!(cursor, egui::CursorIcon::Crosshair);
 
@@ -1660,7 +1657,7 @@ fn aviso_flutuante_aparece_some_e_status_envelhece() {
     );
     let dica = t
         .iter()
-        .filter(|x| x.contains("Arraste na vista para desenhar um retângulo"))
+        .filter(|x| x.contains("Clique no 1º canto"))
         .count();
     assert_eq!(dica, 2, "faixa de dica + barra de status: {t:?}");
 }
@@ -3937,4 +3934,69 @@ fn tarefa_lenta_estoura_o_prazo_e_o_usuario_ve_o_motivo() {
     let e = job.wait().unwrap_err();
     assert!(e.contains("demorou demais"), "{e}");
     let _ = &mut a;
+}
+
+/// Desenho estilo AutoCAD: dois cliques (canto, canto) criam a forma, e o
+/// arrasto continua funcionando.
+#[test]
+fn desenhar_por_dois_cliques_e_por_arrasto() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.snap = 0.0;
+    a.obj_snap = false;
+    a.set_tool(Tool::Rect);
+    frame(&ctx, &mut a, vec![]);
+    let c = a.layout_area.center();
+    let p1 = c + egui::vec2(-60.0, -40.0);
+    let p2 = c + egui::vec2(80.0, 50.0);
+    let n0 = a.sk.view(ViewKind::Top).len();
+
+    // 1º clique: só marca o ponto inicial
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p1)]);
+    frame(&ctx, &mut a, vec![press(p1, true)]);
+    frame(&ctx, &mut a, vec![press(p1, false)]);
+    assert!(a.draft.is_some(), "o primeiro clique inicia o rascunho");
+    assert_eq!(a.sk.view(ViewKind::Top).len(), n0);
+    // mover o mouse não cria nada
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p2)]);
+    assert_eq!(a.sk.view(ViewKind::Top).len(), n0);
+    // 2º clique: cria o retângulo
+    frame(&ctx, &mut a, vec![press(p2, true)]);
+    frame(&ctx, &mut a, vec![press(p2, false)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.draft.is_none());
+    assert_eq!(
+        a.sk.view(ViewKind::Top).len(),
+        n0 + 1,
+        "um retângulo criado"
+    );
+    let (w, h) = a.sk.view(ViewKind::Top)[n0].size().unwrap();
+    assert!(w > 1.0 && h > 1.0, "{w} x {h}");
+
+    // Esc no meio do desenho cancela sem criar
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p1)]);
+    frame(&ctx, &mut a, vec![press(p1, true)]);
+    frame(&ctx, &mut a, vec![press(p1, false)]);
+    assert!(a.draft.is_some());
+    a.escape();
+    assert!(a.draft.is_none());
+    assert_eq!(a.sk.view(ViewKind::Top).len(), n0 + 1);
+
+    // arrasto: pressiona, move, solta
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p1)]);
+    frame(&ctx, &mut a, vec![press(p1, true)]);
+    frame(
+        &ctx,
+        &mut a,
+        vec![egui::Event::PointerMoved(p1 + egui::vec2(40.0, 30.0))],
+    );
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p2)]);
+    frame(&ctx, &mut a, vec![press(p2, false)]);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(
+        a.sk.view(ViewKind::Top).len(),
+        n0 + 2,
+        "arrastar também cria"
+    );
 }

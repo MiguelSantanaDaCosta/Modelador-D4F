@@ -126,12 +126,20 @@ fn action_label(step: Step) -> &'static str {
 pub(crate) fn tool_hint(t: Tool) -> &'static str {
     match t {
         Tool::Select => "Clique numa forma ou componente para selecionar; arraste para mover.",
-        Tool::Rect => "Arraste na vista para desenhar um retângulo.",
-        Tool::Circle => "Arraste do centro até a borda para desenhar o círculo.",
-        Tool::Slot => "Arraste entre os centros das pontas; a largura está no painel.",
-        Tool::Polygon => "Arraste do centro até um vértice; o número de lados está no painel.",
+        Tool::Rect => {
+            "Clique no 1º canto e no canto oposto (ou arraste) para desenhar o retângulo."
+        }
+        Tool::Circle => {
+            "Clique no centro e na borda (ou arraste do centro até a borda) para o círculo."
+        }
+        Tool::Slot => "Clique nos centros das duas pontas (ou arraste); a largura está no painel.",
+        Tool::Polygon => {
+            "Clique no centro e num vértice (ou arraste); o número de lados está no painel."
+        }
         Tool::Poly => "Clique nos pontos da forma; Enter ou clicar no primeiro ponto fecha.",
-        Tool::Guide => "Arraste para criar uma linha de construção (não entra no sólido).",
+        Tool::Guide => {
+            "Clique dois pontos (ou arraste) para uma linha de construção; não entra no sólido."
+        }
         Tool::Feature => "Clique numa vista 2D ou numa face do 3D para ligar o recurso escolhido.",
         Tool::Cut3d => "Passe o mouse numa face do 3D e clique para abrir o furo ou corte.",
         Tool::Finish => "Passe o mouse numa face do 3D e clique para aplicar o acabamento.",

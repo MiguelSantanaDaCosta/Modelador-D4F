@@ -15,6 +15,39 @@ pub(crate) fn to_world(rect: Rect, vw: View2D, s: Pos2) -> Vec2 {
 }
 
 impl App {
+    /// Rascunho de uma forma, como no AutoCAD: ou arrasta (pressiona, move,
+    /// solta) ou clica o primeiro ponto, move o mouse e clica o segundo.
+    /// Devolve `true` quando o segundo ponto foi dado e a forma deve ser criada.
+    fn draft_step(
+        &mut self,
+        ui: &egui::Ui,
+        resp: &egui::Response,
+        kind: ViewKind,
+        rect: Rect,
+        vw: View2D,
+        hover: Option<Vec2>,
+    ) -> bool {
+        let here = matches!(self.draft, Some((k, _)) if k == kind);
+        if resp.drag_started_by(PointerButton::Primary)
+            && let Some(h) = resp.interact_pointer_pos()
+        {
+            // início do arrasto: usa a posição de origem do clique
+            let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or(h);
+            self.draft = Some((kind, self.snap_world(kind, rect, vw, origin)));
+            return false;
+        }
+        if resp.clicked_by(PointerButton::Primary) {
+            if here {
+                return true;
+            }
+            if let Some(p) = hover {
+                self.draft = Some((kind, p));
+            }
+            return false;
+        }
+        here && resp.drag_stopped()
+    }
+
     pub(crate) fn view2d(&mut self, ui: &mut egui::Ui, kind: ViewKind, rect: Rect) {
         let i = kind.index();
         let resp = ui.interact(
@@ -556,14 +589,8 @@ impl App {
                 }
             }
             Tool::Rect | Tool::Circle | Tool::Slot | Tool::Polygon => {
-                if resp.drag_started_by(PointerButton::Primary)
-                    && let Some(h) = resp.interact_pointer_pos()
-                {
-                    // início do arrasto: usa a posição de origem do clique
-                    let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or(h);
-                    self.draft = Some((kind, self.snap_world(kind, rect, vw, origin)));
-                }
-                if let (Some((k, start)), Some(end)) = (self.draft, press_w)
+                let commit = self.draft_step(ui, &resp, kind, rect, vw, hover_w);
+                if let (Some((k, start)), Some(end)) = (self.draft, press_w.or(hover_w))
                     && k == kind
                 {
                     let sp = to_screen(rect, vw, start);
@@ -650,7 +677,7 @@ impl App {
                         }
                         _ => unreachable!(),
                     };
-                    if resp.drag_stopped() {
+                    if commit {
                         self.draft = None;
                         self.add_shape(kind, Shape::new(geom, self.new_op));
                     }
@@ -660,13 +687,8 @@ impl App {
                 }
             }
             Tool::Guide => {
-                if resp.drag_started_by(PointerButton::Primary)
-                    && let Some(h) = resp.interact_pointer_pos()
-                {
-                    let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or(h);
-                    self.draft = Some((kind, self.snap_world(kind, rect, vw, origin)));
-                }
-                if let (Some((k, start)), Some(end)) = (self.draft, press_w)
+                let commit = self.draft_step(ui, &resp, kind, rect, vw, hover_w);
+                if let (Some((k, start)), Some(end)) = (self.draft, press_w.or(hover_w))
                     && k == kind
                 {
                     let sp = to_screen(rect, vw, start);
@@ -679,7 +701,7 @@ impl App {
                         FontId::proportional(12.0),
                         Color32::WHITE,
                     );
-                    if resp.drag_stopped() {
+                    if commit {
                         self.draft = None;
                         self.add_guide(kind, start, end);
                     }
