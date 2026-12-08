@@ -16,6 +16,7 @@ mod native;
 mod object_ui;
 mod panels;
 mod persistence;
+mod polar;
 mod projections;
 mod ribbon;
 mod shapes;

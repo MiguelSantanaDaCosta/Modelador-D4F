@@ -4146,3 +4146,35 @@ fn botao_direito_na_divisoria_volta_ao_padrao() {
         );
     }
 }
+
+/// Polilinha: o ponto novo é puxado para 90° do segmento anterior ao clicar.
+#[test]
+fn polilinha_puxa_o_ponto_para_90_graus() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.layout.focus = Some(Pane::Flat(ViewKind::Top));
+    a.snap = 0.0;
+    a.obj_snap = true;
+    a.set_tool(Tool::Poly);
+    a.poly = Some((
+        ViewKind::Top,
+        vec![Vec2::new(0.0, 0.0), Vec2::new(30.0, 0.0)],
+    ));
+    frame(&ctx, &mut a, vec![]);
+    let rect = a.layout_area;
+    let vw = a.views[ViewKind::Top.index()];
+    // ~3° fora da vertical a partir de (30, 0)
+    let alvo = Vec2::new(31.5, 28.0);
+    let tela = to_screen(rect, vw, alvo);
+    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(tela)]);
+    frame(&ctx, &mut a, vec![press(tela, true)]);
+    frame(&ctx, &mut a, vec![press(tela, false)]);
+    let (_, pts) = a.poly.clone().unwrap();
+    assert_eq!(pts.len(), 3);
+    assert!(
+        (pts[2].x - 30.0).abs() < 1e-3,
+        "ficou vertical, 90° do segmento anterior: {:?}",
+        pts[2]
+    );
+    assert!(pts[2].y > 20.0);
+}

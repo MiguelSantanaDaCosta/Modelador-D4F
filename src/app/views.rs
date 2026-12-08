@@ -407,7 +407,28 @@ impl App {
         }
 
         // Entrada do mouse
-        let hover_hit = resp.hover_pos().map(|h| self.snap_hit(kind, rect, vw, h));
+        let mut hover_hit = resp.hover_pos().map(|h| self.snap_hit(kind, rect, vw, h));
+        // Polilinha: o próximo ponto é puxado para 90° (ou para os eixos), exceto
+        // quando um snap de objeto (ponto final, centro...) já o capturou.
+        let mut polar: Option<polar::Polar> = None;
+        if self.tool == Tool::Poly
+            && let Some((k, pts)) = &self.poly
+            && *k == kind
+            && let (Some(&ultimo), Some(h)) = (pts.last(), hover_hit)
+            && h.kind.is_none()
+        {
+            let anterior = pts.len().checked_sub(2).map(|i| pts[i]);
+            let tol = if ui.input(|i| i.modifiers.shift) {
+                polar::TOL_ORTO
+            } else {
+                polar::TOL
+            };
+            let r = polar::ajustar(anterior, ultimo, h.p, tol, self.snap);
+            if r.trava.is_some() {
+                hover_hit = Some(snap::SnapHit { p: r.p, kind: None });
+                polar = Some(r);
+            }
+        }
         let hover_w = hover_hit.map(|h| h.p);
         if let Some(p) = hover_w {
             self.chrome.cmd.view = kind;
@@ -784,17 +805,8 @@ impl App {
                     let mut sp: Vec<Pos2> = pts.iter().map(|p| to_screen(rect, vw, *p)).collect();
                     if let Some(h) = hover_w {
                         if let Some(last) = pts.last() {
-                            painter.text(
-                                to_screen(rect, vw, h) + egui::vec2(8.0, 8.0),
-                                Align2::LEFT_TOP,
-                                format!(
-                                    "{:.1} mm  {:.0}°",
-                                    last.distance(h),
-                                    (h - *last).to_angle().to_degrees()
-                                ),
-                                FontId::proportional(12.0),
-                                Color32::WHITE,
-                            );
+                            let anterior = pts.len().checked_sub(2).map(|i| pts[i]);
+                            draw_polar_info(&painter, rect, vw, anterior, *last, h, polar);
                         }
                         sp.push(to_screen(rect, vw, h));
                     }
@@ -881,4 +893,84 @@ impl App {
             );
         }
     }
+}
+
+/// Ângulo, comprimento e guias de 90° da polilinha em desenho.
+fn draw_polar_info(
+    painter: &egui::Painter,
+    rect: Rect,
+    vw: View2D,
+    anterior: Option<Vec2>,
+    ultimo: Vec2,
+    p: Vec2,
+    polar: Option<polar::Polar>,
+) {
+    let len = ultimo.distance(p);
+    let verde = Color32::from_rgb(110, 230, 140);
+    let travado = polar.and_then(|r| r.trava);
+    let cor = if travado.is_some() {
+        verde
+    } else {
+        Color32::WHITE
+    };
+    // guia tracejada ao longo da direção travada
+    if let Some(r) = polar.filter(|r| r.trava.is_some()) {
+        let ponta = ultimo + r.dir * (len + 4000.0 / vw.zoom.max(0.01));
+        painter.extend(egui::Shape::dashed_line(
+            &[to_screen(rect, vw, ultimo), to_screen(rect, vw, ponta)],
+            Stroke::new(1.0, verde.gamma_multiply(0.7)),
+            6.0,
+            4.0,
+        ));
+    }
+    let mut texto = format!("{len:.1} mm");
+    if let Some(a) = anterior {
+        let interno = polar::angulo_interno(a, ultimo, p);
+        texto += &format!("  ∠ {interno:.0}°");
+        // arco do ângulo interno
+        let (u0, u1) = (
+            (a - ultimo).try_normalize().unwrap_or(Vec2::X),
+            (p - ultimo).try_normalize().unwrap_or(Vec2::X),
+        );
+        let r = 22.0 / vw.zoom.max(0.01);
+        let (a0, a1) = (u0.to_angle(), u1.to_angle());
+        let mut d = (a1 - a0).rem_euclid(std::f32::consts::TAU);
+        if d > std::f32::consts::PI {
+            d -= std::f32::consts::TAU;
+        }
+        if (interno - 90.0).abs() < 0.6 {
+            // ângulo reto: quadradinho no canto, como nos desenhos técnicos
+            let s = 12.0 / vw.zoom.max(0.01);
+            painter.add(egui::Shape::line(
+                vec![
+                    to_screen(rect, vw, ultimo + u0 * s),
+                    to_screen(rect, vw, ultimo + (u0 + u1) * s),
+                    to_screen(rect, vw, ultimo + u1 * s),
+                ],
+                Stroke::new(1.5, verde),
+            ));
+            texto += " ⟂";
+        } else {
+            let arco: Vec<Pos2> = (0..=16)
+                .map(|i| {
+                    let t = a0 + d * (i as f32 / 16.0);
+                    to_screen(rect, vw, ultimo + Vec2::from_angle(t) * r)
+                })
+                .collect();
+            painter.add(egui::Shape::line(
+                arco,
+                Stroke::new(1.0, cor.gamma_multiply(0.8)),
+            ));
+        }
+    } else {
+        texto += &format!(
+            "  {:.0}°",
+            (p - ultimo).to_angle().to_degrees().rem_euclid(360.0)
+        );
+    }
+    if travado.is_some() {
+        texto += "  (travado)";
+    }
+    let at = to_screen(rect, vw, p) + egui::vec2(8.0, 8.0);
+    painter.text(at, Align2::LEFT_TOP, texto, FontId::proportional(12.0), cor);
 }

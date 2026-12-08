@@ -136,7 +136,9 @@ pub(crate) fn tool_hint(t: Tool) -> &'static str {
         Tool::Polygon => {
             "Clique no centro e num vértice (ou arraste); o número de lados está no painel."
         }
-        Tool::Poly => "Clique nos pontos da forma; Enter ou clicar no primeiro ponto fecha.",
+        Tool::Poly => {
+            "Clique nos pontos; o ângulo aparece e puxa para 90° (Shift força). Enter ou o 1º ponto fecha."
+        }
         Tool::Guide => {
             "Clique dois pontos (ou arraste) para uma linha de construção; não entra no sólido."
         }
