@@ -128,17 +128,17 @@ impl App {
         let key = h.finish();
         if self.view3d.needs_redraw(key) {
             let ghosts = self.ghosts(moving);
-            let img = super::render_ss(
-                pw,
-                ph,
-                vp,
+            let img = self.view3d.renderer.render(&super::Frame {
+                width: pw,
+                height: ph,
+                view_proj: vp,
                 eye,
-                self.view_solid(),
-                &ghosts,
-                self.view3d.wireframe,
-                &self.material,
-                if moving { 1 } else { 2 },
-            );
+                solid: self.view_solid(),
+                ghosts: &ghosts,
+                wireframe: self.view3d.wireframe,
+                material: &self.material,
+                max_ss: if moving { 1 } else { 2 },
+            });
             self.view3d.store_image(ui.ctx(), img, key);
             if moving {
                 // garante o quadro final com suavização depois que o movimento parar

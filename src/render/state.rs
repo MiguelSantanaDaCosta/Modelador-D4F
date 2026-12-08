@@ -12,6 +12,8 @@ pub(crate) struct ViewState {
     pub(crate) dist: f32,
     pub(crate) target: Vec3,
     pub(crate) wireframe: bool,
+    /// Quem desenha a cena (hoje só o rasterizador por software).
+    pub(crate) renderer: Box<dyn super::Renderer>,
     /// Última imagem desenhada e o código do estado que a gerou.
     pub(crate) tex: Option<egui::TextureHandle>,
     pub(crate) tex_key: u64,
@@ -30,6 +32,7 @@ impl ViewState {
             dist: 160.0,
             target: Vec3::new(30.0, 10.0, -15.0),
             wireframe: false,
+            renderer: Box::new(super::CpuRaster),
             tex: None,
             tex_key: 0,
             assembly: false,

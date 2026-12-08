@@ -1,10 +1,12 @@
 //! Rasterizador por software com z-buffer e suavização (supersampling 2x).
 //! Gera uma imagem que a interface mostra como textura.
 
+mod backend;
 mod material;
 mod state;
 mod view3d;
 
+pub(crate) use backend::{CpuRaster, Frame, Renderer};
 pub use material::{COLORS, Material, Pattern};
 pub(crate) use state::ViewState;
 

@@ -3815,3 +3815,101 @@ fn desfazer_e_refazer_mostram_o_nome_da_acao() {
     assert_eq!(a.status, "Refeito: Desenhar forma");
     assert_eq!(a.sk.view(ViewKind::Top).len(), 1);
 }
+
+/// Esfera UV com `n` faixas (≈ 2·n² triângulos), em mm, para medir o renderizador.
+fn esfera_para_medir(n: usize) -> Solid {
+    let mut verts = vec![];
+    let mut tris = vec![];
+    for i in 0..=n {
+        let phi = std::f32::consts::PI * i as f32 / n as f32;
+        for j in 0..=(2 * n) {
+            let th = std::f32::consts::PI * j as f32 / n as f32;
+            verts.push(Vec3::new(
+                40.0 * phi.sin() * th.cos(),
+                40.0 * phi.cos(),
+                40.0 * phi.sin() * th.sin(),
+            ));
+        }
+    }
+    let w = (2 * n + 1) as u32;
+    for i in 0..n as u32 {
+        for j in 0..(2 * n) as u32 {
+            let a = i * w + j;
+            tris.push([a, a + w, a + 1]);
+            tris.push([a + 1, a + w, a + w + 1]);
+        }
+    }
+    Solid {
+        verts,
+        tris,
+        edges: vec![],
+    }
+}
+
+#[test]
+fn renderizador_cpu_atras_do_trait_gera_a_mesma_imagem_do_rasterizador() {
+    use crate::render::{CpuRaster, Frame, Renderer};
+    let s = esfera_para_medir(24);
+    let eye = Vec3::new(0.0, 30.0, 140.0);
+    let vp = glam::camera::rh::proj::opengl::perspective(45f32.to_radians(), 1.5, 1.0, 5000.0)
+        * glam::camera::rh::view::look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
+    let mat = render::Material::default();
+    let direto = render::render_ss(300, 200, vp, eye, Some(&s), &[], false, &mat, 1);
+    let r = CpuRaster;
+    assert_eq!(r.name(), "CPU (z-buffer)");
+    let via_trait = r.render(&Frame {
+        width: 300,
+        height: 200,
+        view_proj: vp,
+        eye,
+        solid: Some(&s),
+        ghosts: &[],
+        wireframe: false,
+        material: &mat,
+        max_ss: 1,
+    });
+    assert_eq!(direto.pixels, via_trait.pixels);
+    assert!(direto.pixels.iter().any(|p| p.a() > 0), "imagem vazia");
+}
+
+/// Mede o rasterizador por software contra o número de triângulos (para decidir
+/// quando um backend de GPU passa a valer a pena). Rode com `--ignored --nocapture`.
+#[test]
+#[ignore]
+fn medir_renderizador_cpu_por_triangulos() {
+    use crate::render::{CpuRaster, Frame, Renderer};
+    let eye = Vec3::new(0.0, 30.0, 140.0);
+    let vp = glam::camera::rh::proj::opengl::perspective(
+        45f32.to_radians(),
+        1400.0 / 900.0,
+        1.0,
+        5000.0,
+    ) * glam::camera::rh::view::look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
+    let mat = render::Material::default();
+    for n in [35, 70, 100, 140, 200, 316, 450] {
+        let s = esfera_para_medir(n);
+        let r = CpuRaster;
+        for (nome, ss) in [("em movimento (ss1)", 1), ("final (ss2)", 2)] {
+            let t = std::time::Instant::now();
+            let reps = 3;
+            for _ in 0..reps {
+                r.render(&Frame {
+                    width: 1400,
+                    height: 900,
+                    view_proj: vp,
+                    eye,
+                    solid: Some(&s),
+                    ghosts: &[],
+                    wireframe: false,
+                    material: &mat,
+                    max_ss: ss,
+                });
+            }
+            println!(
+                "{:>7} triângulos, {nome}: {:.1} ms",
+                s.tris.len(),
+                t.elapsed().as_secs_f64() * 1e3 / reps as f64
+            );
+        }
+    }
+}

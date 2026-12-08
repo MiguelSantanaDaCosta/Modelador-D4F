@@ -626,14 +626,15 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     egui::RichText::new(format!(
-                        "Ferramenta: {}   ·   Peça ativa: {}   ·   Snap: {} mm",
+                        "Ferramenta: {}   ·   Peça ativa: {}   ·   Snap: {} mm   ·   3D: {}",
                         tool_name(self.tool),
                         if self.enc_part == enclosure::Part::Base {
                             "Caixa"
                         } else {
                             "Tampa"
                         },
-                        self.snap
+                        self.snap,
+                        self.view3d.renderer.name()
                     ))
                     .size(12.0)
                     .color(ACCENT),
