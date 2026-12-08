@@ -8,7 +8,16 @@ use crate::solid::Solid;
 use glam::Vec3;
 use std::hash::{Hash, Hasher};
 
+/// Importação de FCStd em andamento em segundo plano.
+pub(crate) struct FcJob {
+    pub(crate) job: crate::jobs::Job<crate::fcstd::FcRead>,
+    pub(crate) path: String,
+    pub(crate) tol: f32,
+}
+
 pub(crate) struct ObjectsState {
+    /// Importação de FCStd rodando fora da thread da interface.
+    pub(crate) fc_job: Option<FcJob>,
     pub(crate) list: Vec<Object3D>,
     pub(crate) selected: Vec<u32>,
     pub(crate) next_id: u32,
@@ -43,6 +52,7 @@ pub(crate) struct ObjectsState {
 impl ObjectsState {
     pub(crate) fn new() -> Self {
         ObjectsState {
+            fc_job: None,
             list: vec![],
             selected: vec![],
             next_id: 0,

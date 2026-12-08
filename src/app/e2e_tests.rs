@@ -3681,3 +3681,58 @@ fn importacao_de_fcstd_reais_pelo_app() {
         }
     }
 }
+
+#[test]
+fn importacao_de_fcstd_pode_ser_cancelada_e_nao_trava_a_interface() {
+    let dir = pasta_temp("fcstd_cancela");
+    let arq = fcstd_de_teste(&dir, "peca.FCStd");
+    // a leitura percebe o cancelamento e devolve o erro padrão
+    let caminho = arq.clone();
+    let job = crate::jobs::Job::spawn("teste", move || {
+        while !crate::jobs::cancelada() {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        crate::fcstd::read_file(&caminho, &Default::default()).map(|_| ())
+    });
+    job.cancel();
+    assert_eq!(job.wait().unwrap_err(), crate::jobs::CANCELADO);
+
+    // no app: o resultado só chega pelo quadro (poll), sem bloquear a chamada
+    let mut a = App::new();
+    a.fz_rx = None;
+    let params = crate::fcstd::TessParams::default();
+    let c2 = arq.clone();
+    a.obj.fc_job = Some(crate::app::object_ui::FcJob {
+        job: crate::jobs::Job::spawn("importar", move || crate::fcstd::read_file(&c2, &params)),
+        path: arq,
+        tol: 0.1,
+    });
+    let ctx = egui::Context::default();
+    for _ in 0..500 {
+        a.poll_importacao(&ctx);
+        if a.obj.fc_job.is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(a.obj.fc_job.is_none(), "a importação não terminou");
+    assert!(!a.obj.list.is_empty(), "{}", a.status);
+    // cancelar descarta o trabalho sem importar nada
+    let mut b = App::new();
+    b.fz_rx = None;
+    b.obj.fc_job = Some(crate::app::object_ui::FcJob {
+        job: crate::jobs::Job::spawn("lenta", || {
+            while !crate::jobs::cancelada() {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            Err(crate::jobs::CANCELADO.into())
+        }),
+        path: "x".into(),
+        tol: 0.1,
+    });
+    b.cancelar_importacao();
+    assert!(b.obj.fc_job.is_none());
+    assert!(b.obj.list.is_empty());
+    assert!(b.status.contains("cancelada"));
+    let _ = std::fs::remove_dir_all(dir);
+}

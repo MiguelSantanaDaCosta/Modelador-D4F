@@ -580,6 +580,21 @@ impl App {
     /// Barra de status inferior.
     pub(crate) fn status_bar(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
+            if let Some(f) = &self.obj.fc_job {
+                ui.spinner();
+                ui.label(format!(
+                    "Importando… {:.0} s",
+                    f.job.elapsed().as_secs_f32()
+                ));
+                if ui
+                    .button("Cancelar")
+                    .on_hover_text(format!("Interrompe: {}", f.job.label))
+                    .clicked()
+                {
+                    self.cancelar_importacao();
+                }
+                ui.separator();
+            }
             // mensagem velha vira a dica da ferramenta (em cinza) para a barra
             // não ficar mostrando algo de minutos atrás
             let age = ui.input(|i| i.time) - self.status_since;

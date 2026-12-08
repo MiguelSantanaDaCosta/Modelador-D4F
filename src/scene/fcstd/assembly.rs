@@ -65,6 +65,9 @@ pub(super) fn read(path: &str, params: &TessParams) -> Result<FcRead, String> {
     for name in roots {
         r.visit(&path, &name, DMat4::IDENTITY, false, None, None);
     }
+    if crate::jobs::cancelada() {
+        return Err(crate::jobs::CANCELADO.into());
+    }
     if r.result.parts.is_empty() {
         let notas: Vec<&str> = r.result.notes.iter().take(3).map(String::as_str).collect();
         let resto = r.result.notes.len().saturating_sub(notas.len());
@@ -106,6 +109,9 @@ impl Reader<'_> {
         alias: Option<(String, String)>,
         sub: Option<Vec<String>>,
     ) {
+        if crate::jobs::cancelada() {
+            return;
+        }
         if let Err(e) = self.walk(path, name, parent, force, alias, sub) {
             self.result.notes.push(format!("{name}: {e}"));
         }

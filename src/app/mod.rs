@@ -90,6 +90,7 @@ impl App {
     pub(crate) fn draw_ui(&mut self, ui: &mut egui::Ui) {
         self.setup_style(ui.ctx());
         self.poll_dialog();
+        self.poll_importacao(ui.ctx());
         // Arrastar um arquivo do sistema para a janela: .fzz importa o projeto
         // inteiro; .fzpz acrescenta a peça à biblioteca.
         let dropped = ui.input(|i| i.raw.dropped_files.clone());

@@ -491,6 +491,9 @@ fn triangulate(
     for l in loops {
         let mut handles = vec![];
         let mut poly = vec![];
+        if crate::jobs::cancelada() {
+            return Err(crate::jobs::CANCELADO.into());
+        }
         for (q, p3) in l.uv.iter().zip(&l.p3) {
             let s = sc(*q);
             // Coordenadas absurdas (1e300 etc.) deixam o Delaunay girando e
@@ -924,6 +927,9 @@ fn tessellate_com(b: &Brep, p: &TessParams, selecao: Option<&[usize]>) -> R<Tess
     for (k, inst) in insts.iter().enumerate() {
         if selecao.is_some_and(|s| !s.contains(&k)) {
             continue;
+        }
+        if crate::jobs::cancelada() {
+            return Err(crate::jobs::CANCELADO.into());
         }
         usadas += 1;
         match tessellate_face(b, inst, p, &mut edges) {

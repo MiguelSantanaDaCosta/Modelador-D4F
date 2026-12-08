@@ -53,6 +53,10 @@ pub(crate) fn run() -> eframe::Result {
             let mut app = App::new();
             for path in std::env::args_os().skip(1) {
                 app.import_model(&path.to_string_lossy());
+                // com captura, o quadro precisa sair já com o modelo
+                if std::env::var_os("MODELADOR_CAPTURA").is_some() {
+                    app.esperar_importacao();
+                }
             }
             Ok(Box::new(Native {
                 app,
