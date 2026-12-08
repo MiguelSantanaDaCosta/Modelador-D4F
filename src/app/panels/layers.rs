@@ -21,7 +21,8 @@ impl App {
     pub(crate) fn layers_panel(&mut self, ui: &mut egui::Ui) {
         egui::CollapsingHeader::new(egui::RichText::new("Camadas").strong())
             .id_salt("camadas")
-            .default_open(false)
+            // aberto quando já há camadas além da Padrão
+            .default_open(self.sk.layers.len() > 1)
             .show(ui, |ui| {
                 let mut mudou = false;
                 let ativa = self.sk.active_layer;
@@ -31,7 +32,7 @@ impl App {
                 for l in self.sk.layers_for_display() {
                     let (id, nome, visivel, travada) = (l.id, l.name.clone(), l.visible, l.locked);
                     let formas = self.sk.shapes_in_layer(id);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         let ver = ui
                             .selectable_label(visivel, "Ver")
                             .on_hover_text("Mostrar ou ocultar. Oculta some do desenho e do 3D.");

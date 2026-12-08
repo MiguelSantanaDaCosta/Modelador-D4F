@@ -269,7 +269,14 @@ impl App {
         }
 
         // Projeções das formas manuais das outras vistas (linhas-guia)
-        let hover_world = resp.hover_pos().map(|h| to_world(rect, vw, h));
+        // `hover_sim` só existe nas capturas de documentação (cenários): finge o mouse.
+        let hover_pos = resp.hover_pos().or_else(|| {
+            self.chrome
+                .hover_sim
+                .filter(|(k, _)| *k == kind)
+                .map(|(_, p)| to_screen(rect, vw, p))
+        });
+        let hover_world = hover_pos.map(|h| to_world(rect, vw, h));
         for (source, si, (a, b)) in self.projections(kind) {
             let r = Rect::from_two_pos(to_screen(rect, vw, a), to_screen(rect, vw, b));
             let selected = self.selected == Some((source, si));
@@ -433,7 +440,7 @@ impl App {
         }
 
         // Entrada do mouse
-        let mut hover_hit = resp.hover_pos().map(|h| self.snap_hit(kind, rect, vw, h));
+        let mut hover_hit = hover_pos.map(|h| self.snap_hit(kind, rect, vw, h));
         // Polilinha: o próximo ponto é puxado para 90° (ou para os eixos), exceto
         // quando um snap de objeto (ponto final, centro...) já o capturou.
         let mut polar: Option<polar::Polar> = None;

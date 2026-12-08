@@ -12,6 +12,7 @@ CAD leve em Rust/egui (Linux): gerador de caixas a partir de projetos Fritzing (
 - Tarefas lentas (importar, verificar, exportar) rodam em segundo plano com Cancelar e prazo de 90 s.
 
 ## Regras de trabalho
+- **Documentação viva:** toda funcionalidade visível tem um cenário (`src/app/cenarios.rs`), uma captura em `docs/capturas/` e uma seção em `docs/FUNCIONALIDADES.md`. Ao mudar/corrigir/acrescentar uma funcionalidade: atualizar o cenário e rodar `scripts/capturas.sh` (apaga as capturas antigas e reescreve o documento). As capturas de `docs/sessoes/capturas/` são só histórico.
 - Pacotes pequenos, com teste e um commit por pacote; validar com `cargo fmt --all --check`, `cargo clippy --release --workspace --all-targets -- -D warnings` e `cargo test --release --workspace`.
 - Não adicionar dependências sem justificativa; preservar a ordem CSG de Base/Une/Corta.
 - Foco só em Linux, mas com caminhos e plataforma isolados para portar depois.

@@ -1,4 +1,5 @@
 mod actions;
+mod cenarios;
 mod command;
 mod dialogs;
 #[cfg(test)]
@@ -27,6 +28,7 @@ mod tasks;
 mod tree;
 mod views;
 
+pub(crate) use cenarios::CENARIOS;
 pub(crate) use command::COMANDOS;
 pub(crate) use dialogs::DialogTarget;
 pub(crate) use flow::tool_cursor;

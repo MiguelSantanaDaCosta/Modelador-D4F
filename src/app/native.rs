@@ -6,6 +6,8 @@ struct Native {
     app: App,
     capture: Option<std::path::PathBuf>,
     frames: u32,
+    /// Em quantos quadros a captura é feita (dá tempo de redimensionar a janela).
+    quadros: u32,
 }
 
 impl eframe::App for Native {
@@ -18,7 +20,7 @@ impl eframe::App for Native {
         if self.capture.is_some() {
             self.frames += 1;
             ui.ctx().request_repaint();
-            if self.frames == 10 {
+            if self.frames == self.quadros {
                 let path = self.capture.take().unwrap();
                 let ctx = ui.ctx().clone();
                 ui.ctx()
@@ -65,6 +67,13 @@ pub(crate) fn run() -> eframe::Result {
                 app.auto.oferta = None;
             }
             app.iniciar_autosave();
+            if let Some(nome) = std::env::var_os("MODELADOR_CENARIO") {
+                let nome = nome.to_string_lossy().to_string();
+                if let Err(e) = super::cenarios::aplicar(&mut app, &nome) {
+                    eprintln!("Cenário {nome} ignorado: {e}");
+                    std::process::exit(3);
+                }
+            }
             for path in std::env::args_os().skip(1) {
                 app.import_model(&path.to_string_lossy());
                 // com captura, o quadro precisa sair já com o modelo
@@ -76,6 +85,10 @@ pub(crate) fn run() -> eframe::Result {
                 app,
                 capture: std::env::var_os("MODELADOR_CAPTURA").map(Into::into),
                 frames: 0,
+                quadros: std::env::var("MODELADOR_CAPTURA_QUADROS")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(10),
             }))
         }),
     )

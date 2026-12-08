@@ -85,6 +85,8 @@ pub(crate) struct Chrome {
     pub(crate) ribbon_open: bool,
     /// O objeto 3D sob o clique já estava selecionado quando o botão foi apertado?
     pub(crate) obj_was_selected: bool,
+    /// Mouse de mentira (vista, ponto do desenho) usado só nas capturas de documentação.
+    pub(crate) hover_sim: Option<(ViewKind, Vec2)>,
 }
 
 impl Default for Chrome {
@@ -105,6 +107,7 @@ impl Default for Chrome {
             side_avail_w: 0.0,
             ribbon_open: false,
             obj_was_selected: false,
+            hover_sim: None,
         }
     }
 }

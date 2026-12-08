@@ -471,6 +471,8 @@ Valores de perfil são pontos de partida editáveis, não calibração automáti
 
 ## Documentação de engenharia
 
+- [`docs/FUNCIONALIDADES.md`](docs/FUNCIONALIDADES.md): todas as funcionalidades com capturas de tela (geradas por `scripts/capturas.sh` a partir de `src/app/cenarios.rs`).
+- [`docs/sessoes/INDEX.md`](docs/sessoes/INDEX.md): índice das sessões de trabalho, capturas históricas, plano e estado atual.
 - [`docs/01-arquitetura-e-situacao-atual.md`](docs/01-arquitetura-e-situacao-atual.md): estrutura, padrões, problemas e arquitetura-alvo.
 - [`docs/02-requisitos-e-comparativo.md`](docs/02-requisitos-e-comparativo.md): requisitos funcionais e não funcionais, comparação com o mercado e próximas implementações.
 - [`docs/03-seguranca.md`](docs/03-seguranca.md): análise de segurança, PoCs, fuzzing e dependências.

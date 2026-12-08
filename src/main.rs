@@ -28,6 +28,10 @@ fn main() -> eframe::Result {
             print!("{}", cli::ajuda());
             Ok(())
         }
+        cli::Cli::Cenarios => {
+            println!("{}", cli::cenarios_json());
+            Ok(())
+        }
         cli::Cli::Versao => {
             println!("{}", cli::versao());
             Ok(())

@@ -7,6 +7,8 @@ pub(crate) enum Cli {
     Abrir(Vec<std::ffi::OsString>),
     Ajuda,
     Versao,
+    /// Lista os cenários de documentação em JSON (usado por `scripts/capturas.sh`).
+    Cenarios,
     /// Opção desconhecida.
     Erro(String),
 }
@@ -22,6 +24,7 @@ pub(crate) fn analisar<I: IntoIterator<Item = std::ffi::OsString>>(args: I) -> C
         match a.to_str() {
             Some("-h" | "--help" | "-?") => return Cli::Ajuda,
             Some("-V" | "--version") => return Cli::Versao,
+            Some("--cenarios") => return Cli::Cenarios,
             Some("--") => so_arquivos = true,
             Some(s) if s.starts_with('-') && s.len() > 1 => {
                 return Cli::Erro(format!("opção desconhecida: {s}"));
@@ -30,6 +33,14 @@ pub(crate) fn analisar<I: IntoIterator<Item = std::ffi::OsString>>(args: I) -> C
         }
     }
     Cli::Abrir(arquivos)
+}
+
+pub(crate) fn cenarios_json() -> String {
+    let v: Vec<_> = crate::app::CENARIOS
+        .iter()
+        .map(|(n, t, d)| serde_json::json!({"nome": n, "titulo": t, "texto": d}))
+        .collect();
+    serde_json::to_string_pretty(&v).unwrap_or_default()
 }
 
 pub(crate) fn versao() -> String {
@@ -58,10 +69,17 @@ OPÇÕES
   -h, --help       mostra esta ajuda e sai
   -V, --version    mostra a versão e sai
 
+  --cenarios       lista em JSON os cenários de documentação (desenvolvimento)
+
 VARIÁVEIS DE AMBIENTE
   MODELADOR_CAPTURA=arquivo.png
                    salva uma captura da janela nesse PNG e fecha (diagnóstico;
                    desliga o autosave)
+  MODELADOR_CENARIO=nome
+                   monta um cenário de documentação antes de abrir (ver
+                   scripts/capturas.sh)
+  MODELADOR_CAPTURA_QUADROS=N
+                   quadros até a captura (padrão 10)
 
 NA JANELA
   F1 ou o botão Ajuda abre a ajuda rápida com atalhos e roteiro de uso.

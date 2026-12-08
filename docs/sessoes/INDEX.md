@@ -6,7 +6,7 @@ Esta pasta reúne, num lugar só, o contexto de todas as sessões de trabalho do
 
 | Pasta | O que tem | No git? |
 |---|---|---|
-| `capturas/` | 56 capturas numeradas em ordem cronológica (nome: `NNN_sessão_tema`) | sim |
+| `capturas/` | 56 capturas **históricas** numeradas em ordem cronológica (nome: `NNN_sessão_tema`), com origem e commit na tabela abaixo | sim |
 | `contexto/` | `PLANO.md` (plano original) e `estado-atual.md` (resumo do estado, decisões e pendências) | sim |
 | `historico/` | cópia bruta das conversas (`.jsonl`) das sessões relacionadas | **não** (ignorada; pode ter dados pessoais) |
 
@@ -162,73 +162,78 @@ Notas: `2f5552ef` é uma cópia de histórico que antecede a `0bcd395d`; a `27d8
 - `7b4b0f9` feat(ui): clicar de novo no que está ativo desliga ou tira a seleção
 - `5085889` fix(ui): abas da barra de comandos na ordem do fluxo
 
-## Capturas
+## Capturas históricas (origem e commit representado)
 
-| # | Arquivo | Sessão | Origem | KB |
-|---|---|---|---|---|
-| 1 | [`001_04f7b01b_caixa-com-furo-e-abertura.png`](capturas/001_04f7b01b_caixa-com-furo-e-abertura.png) | `04f7b01b` | sessão anterior (captura do app) | 7 |
-| 2 | [`002_04f7b01b_caixa-com-componente-acima.png`](capturas/002_04f7b01b_caixa-com-componente-acima.png) | `04f7b01b` | sessão anterior (captura do app) | 8 |
-| 3 | [`003_04f7b01b_caixa-aberta-com-componentes-dentro.png`](capturas/003_04f7b01b_caixa-aberta-com-componentes-dentro.png) | `04f7b01b` | sessão anterior (captura do app) | 19 |
-| 4 | [`004_fdba0abb_texto-echoes-gravado-parede.png`](capturas/004_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | 69 |
-| 5 | [`005_fdba0abb_texto-echoes-gravado-parede.png`](capturas/005_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | 66 |
-| 6 | [`006_fdba0abb_texto-echoes-gravado-parede.png`](capturas/006_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | 29 |
-| 7 | [`007_fdba0abb_texto-echoes-gravado-parede.png`](capturas/007_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | 72 |
-| 8 | [`008_fdba0abb_texto-echoes-gravado-parede.png`](capturas/008_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | 82 |
-| 9 | [`009_fdba0abb_texto-echoes-gravado-parede.png`](capturas/009_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | 57 |
-| 10 | [`010_fdba0abb_texto-echoes-gravado-parede.png`](capturas/010_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | 79 |
-| 11 | [`011_fdba0abb_texto-echoes-gravado-parede.png`](capturas/011_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | 78 |
-| 12 | [`012_fdba0abb_texto-echoes-gravado-parede.png`](capturas/012_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | 76 |
-| 13 | [`013_fdba0abb_esboco-tela-inteira.jpg`](capturas/013_fdba0abb_esboco-tela-inteira.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 191 |
-| 14 | [`014_fdba0abb_caixa-tela-inteira-3d-branco.jpg`](capturas/014_fdba0abb_caixa-tela-inteira-3d-branco.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 192 |
-| 15 | [`015_fdba0abb_barra-aba-avaliar-projecoes.png`](capturas/015_fdba0abb_barra-aba-avaliar-projecoes.png) | `fdba0abb` | sessão anterior (captura do app) | 50 |
-| 16 | [`016_fdba0abb_barra-aba-caixa.png`](capturas/016_fdba0abb_barra-aba-caixa.png) | `fdba0abb` | sessão anterior (captura do app) | 51 |
-| 17 | [`017_fdba0abb_barra-aba-recursos.png`](capturas/017_fdba0abb_barra-aba-recursos.png) | `fdba0abb` | sessão anterior (captura do app) | 51 |
-| 18 | [`018_fdba0abb_caixa-texto-3d-branco.jpg`](capturas/018_fdba0abb_caixa-texto-3d-branco.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 189 |
-| 19 | [`019_fdba0abb_esboco-texto-e-arvore.jpg`](capturas/019_fdba0abb_esboco-texto-e-arvore.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 204 |
-| 20 | [`020_fdba0abb_componentes-biblioteca.jpg`](capturas/020_fdba0abb_componentes-biblioteca.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 186 |
-| 21 | [`021_fdba0abb_arvore-perfil-impressao-exportar.png`](capturas/021_fdba0abb_arvore-perfil-impressao-exportar.png) | `fdba0abb` | sessão anterior (captura do app) | 121 |
-| 22 | [`022_fdba0abb_esboco-painel-formas.jpg`](capturas/022_fdba0abb_esboco-painel-formas.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 207 |
-| 23 | [`023_fdba0abb_ajuda-rapida-janela.jpg`](capturas/023_fdba0abb_ajuda-rapida-janela.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 145 |
-| 24 | [`024_fdba0abb_ajuda-rapida-sobreposta.png`](capturas/024_fdba0abb_ajuda-rapida-sobreposta.png) | `fdba0abb` | sessão anterior (captura do app) | 133 |
-| 25 | [`025_fdba0abb_ajuda-rapida-aberta.png`](capturas/025_fdba0abb_ajuda-rapida-aberta.png) | `fdba0abb` | sessão anterior (captura do app) | 150 |
-| 26 | [`026_fdba0abb_caixa-postes-e-orelhas-a.png`](capturas/026_fdba0abb_caixa-postes-e-orelhas-a.png) | `fdba0abb` | sessão anterior (captura do app) | 30 |
-| 27 | [`027_fdba0abb_caixa-postes-e-orelhas-b.png`](capturas/027_fdba0abb_caixa-postes-e-orelhas-b.png) | `fdba0abb` | sessão anterior (captura do app) | 25 |
-| 28 | [`028_fdba0abb_caixa-tampa-dobradica-aberta.png`](capturas/028_fdba0abb_caixa-tampa-dobradica-aberta.png) | `fdba0abb` | sessão anterior (captura do app) | 23 |
-| 29 | [`029_fdba0abb_tampa-com-dobradica-a.png`](capturas/029_fdba0abb_tampa-com-dobradica-a.png) | `fdba0abb` | sessão anterior (captura do app) | 9 |
-| 30 | [`030_fdba0abb_tampa-com-dobradica-b.png`](capturas/030_fdba0abb_tampa-com-dobradica-b.png) | `fdba0abb` | sessão anterior (captura do app) | 11 |
-| 31 | [`031_fdba0abb_caixa-dobradica-lateral.png`](capturas/031_fdba0abb_caixa-dobradica-lateral.png) | `fdba0abb` | sessão anterior (captura do app) | 24 |
-| 32 | [`032_fdba0abb_caixa-detalhe-orelha-a.png`](capturas/032_fdba0abb_caixa-detalhe-orelha-a.png) | `fdba0abb` | sessão anterior (captura do app) | 22 |
-| 33 | [`033_fdba0abb_caixa-detalhe-orelha-b.png`](capturas/033_fdba0abb_caixa-detalhe-orelha-b.png) | `fdba0abb` | sessão anterior (captura do app) | 20 |
-| 34 | [`034_fdba0abb_barra-caixa-com-arvore.png`](capturas/034_fdba0abb_barra-caixa-com-arvore.png) | `fdba0abb` | sessão anterior (captura do app) | 119 |
-| 35 | [`035_fdba0abb_caixa-dois-componentes.jpg`](capturas/035_fdba0abb_caixa-dois-componentes.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 190 |
-| 36 | [`036_fdba0abb_sensor-dht22-vistas.jpg`](capturas/036_fdba0abb_sensor-dht22-vistas.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 197 |
-| 37 | [`037_fdba0abb_componentes-busca-pecas.jpg`](capturas/037_fdba0abb_componentes-busca-pecas.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 169 |
-| 38 | [`038_fdba0abb_texto-echoes-esboco.jpg`](capturas/038_fdba0abb_texto-echoes-esboco.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 199 |
-| 39 | [`039_fdba0abb_caixa-parametros-paredes.jpg`](capturas/039_fdba0abb_caixa-parametros-paredes.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | 191 |
-| 40 | [`040_fdba0abb_faixa-fluxo-etapas.png`](capturas/040_fdba0abb_faixa-fluxo-etapas.png) | `fdba0abb` | sessão anterior (captura do app) | 70 |
-| 41 | [`041_fdba0abb_faixa-fluxo-e-vista-superior.png`](capturas/041_fdba0abb_faixa-fluxo-e-vista-superior.png) | `fdba0abb` | sessão anterior (captura do app) | 239 |
-| 42 | [`042_fdba0abb_painel-verificacao-impressao.png`](capturas/042_fdba0abb_painel-verificacao-impressao.png) | `fdba0abb` | sessão anterior (captura do app) | 156 |
-| 43 | [`043_99d8681a_objeto3d-painel-completo.png`](capturas/043_99d8681a_objeto3d-painel-completo.png) | `99d8681a` | sessão anterior (captura do app) | 178 |
-| 44 | [`044_99d8681a_objeto3d-barra-abas.png`](capturas/044_99d8681a_objeto3d-barra-abas.png) | `99d8681a` | sessão anterior (captura do app) | 38 |
-| 45 | [`045_99d8681a_objeto3d-acoes-girar-assentar.png`](capturas/045_99d8681a_objeto3d-acoes-girar-assentar.png) | `99d8681a` | sessão anterior (captura do app) | 54 |
-| 46 | [`046_99d8681a_objeto3d-posicao-tamanho.png`](capturas/046_99d8681a_objeto3d-posicao-tamanho.png) | `99d8681a` | sessão anterior (captura do app) | 38 |
-| 47 | [`047_99d8681a_objeto3d-campo-nome-glifos-faltando.png`](capturas/047_99d8681a_objeto3d-campo-nome-glifos-faltando.png) | `99d8681a` | sessão anterior (captura do app) | 30 |
-| 48 | [`048_99d8681a_objeto3d-painel-operacoes.png`](capturas/048_99d8681a_objeto3d-painel-operacoes.png) | `99d8681a` | sessão anterior (captura do app) | 108 |
-| 49 | [`049_99d8681a_objeto3d-furo-redondo-na-vista.png`](capturas/049_99d8681a_objeto3d-furo-redondo-na-vista.png) | `99d8681a` | sessão anterior (captura do app) | 115 |
-| 50 | [`050_99d8681a_objeto3d-painel-com-icones.png`](capturas/050_99d8681a_objeto3d-painel-com-icones.png) | `99d8681a` | sessão anterior (captura do app) | 58 |
-| 51 | [`051_27d8ef5b_barra-de-comandos-e-vistas-pequenas.png`](capturas/051_27d8ef5b_barra-de-comandos-e-vistas-pequenas.png) | `27d8ef5b` | sua (colada) | 54 |
-| 52 | [`052_27d8ef5b_painel-lateral-objetos3d-grande-demais.png`](capturas/052_27d8ef5b_painel-lateral-objetos3d-grande-demais.png) | `27d8ef5b` | sua (colada) | 38 |
-| 53 | [`053_27d8ef5b_polilinha-na-superior-e-projecao-amarela.png`](capturas/053_27d8ef5b_polilinha-na-superior-e-projecao-amarela.png) | `27d8ef5b` | sua (colada) | 48 |
-| 54 | [`054_27d8ef5b_painel-componentes-largo-demais.png`](capturas/054_27d8ef5b_painel-componentes-largo-demais.png) | `27d8ef5b` | sua (colada) | 85 |
-| 55 | [`055_27d8ef5b_abas-fora-da-ordem-do-fluxo.png`](capturas/055_27d8ef5b_abas-fora-da-ordem-do-fluxo.png) | `27d8ef5b` | sua (colada) | 6 |
-| 56 | [`056_27d8ef5b_painel-lateral-apos-ajuste.png`](capturas/056_27d8ef5b_painel-lateral-apos-ajuste.png) | `27d8ef5b` | minha (MODELADOR_CAPTURA) | 118 |
+Cada captura mostra o programa **como estava no último commit anterior ao momento em que ela foi tirada** (coluna "Último commit"); é uma aproximação, pois a captura pode incluir trabalho ainda não commitado. Elas são **históricas**: a referência atual das funcionalidades é [`../FUNCIONALIDADES.md`](../FUNCIONALIDADES.md).
 
-Limites: foram guardadas só as capturas que ainda existiam nas pastas das sessões. Capturas antigas gravadas em `/tmp/opencode/` (`diag*.png`, `current.png`, `x11.png`, `montagem_layout.png`, `stethoscope_layout.png`) e em `/tmp/claude-1000/cap/` (`ws.png`, `m.png`, `m2.png`) já não existem. Nada aqui mostra as mudanças de abas, camadas, perspectivas e polilinha oca depois da #56 além do que você colou.
+Origem: *sessão anterior* = imagem lida pelo assistente numa sessão passada (guardada em `~/.claude/projects/-home-santana/<sessão>/tool-results/`); *sua (colada)* = colada por você no chat (em `/tmp/claude-1000/-home-santana/27d8ef5b…/images/`); *minha* = gerada com `MODELADOR_CAPTURA` (`…/scratchpad/c.png`).
+
+| # | Arquivo | Sessão | Origem | Arquivo original | Tirada em | Último commit |
+|---|---|---|---|---|---|---|
+| 1 | [`001_04f7b01b_caixa-com-furo-e-abertura.png`](capturas/001_04f7b01b_caixa-com-furo-e-abertura.png) | `04f7b01b` | sessão anterior (captura do app) | `mcp-opencode-blob-1796067101611-wy4kvv.png` | 2026-11-30 16:31 | anterior ao 1º commit |
+| 2 | [`002_04f7b01b_caixa-com-componente-acima.png`](capturas/002_04f7b01b_caixa-com-componente-acima.png) | `04f7b01b` | sessão anterior (captura do app) | `mcp-opencode-blob-1796067118740-ysq2jm.png` | 2026-11-30 16:31 | anterior ao 1º commit |
+| 3 | [`003_04f7b01b_caixa-aberta-com-componentes-dentro.png`](capturas/003_04f7b01b_caixa-aberta-com-componentes-dentro.png) | `04f7b01b` | sessão anterior (captura do app) | `mcp-opencode-blob-1796068117449-17ut4j.png` | 2026-11-30 16:48 | anterior ao 1º commit |
+| 4 | [`004_fdba0abb_texto-echoes-gravado-parede.png`](capturas/004_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796164034266-g251r0.png` | 2026-12-01 19:27 | `db3e9cd` test(e2e): valida o fluxo completo com projetos reais e corr |
+| 5 | [`005_fdba0abb_texto-echoes-gravado-parede.png`](capturas/005_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796164034263-gdwi2z.png` | 2026-12-01 19:27 | `db3e9cd` test(e2e): valida o fluxo completo com projetos reais e corr |
+| 6 | [`006_fdba0abb_texto-echoes-gravado-parede.png`](capturas/006_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796164065791-92zcb5.png` | 2026-12-01 19:27 | `db3e9cd` test(e2e): valida o fluxo completo com projetos reais e corr |
+| 7 | [`007_fdba0abb_texto-echoes-gravado-parede.png`](capturas/007_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796164118767-dyj7tw.png` | 2026-12-01 19:28 | `db3e9cd` test(e2e): valida o fluxo completo com projetos reais e corr |
+| 8 | [`008_fdba0abb_texto-echoes-gravado-parede.png`](capturas/008_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796164118767-h3xx9p.png` | 2026-12-01 19:28 | `db3e9cd` test(e2e): valida o fluxo completo com projetos reais e corr |
+| 9 | [`009_fdba0abb_texto-echoes-gravado-parede.png`](capturas/009_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796164142923-nkrle7.png` | 2026-12-01 19:29 | `db3e9cd` test(e2e): valida o fluxo completo com projetos reais e corr |
+| 10 | [`010_fdba0abb_texto-echoes-gravado-parede.png`](capturas/010_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796164142923-3jebxv.png` | 2026-12-01 19:29 | `db3e9cd` test(e2e): valida o fluxo completo com projetos reais e corr |
+| 11 | [`011_fdba0abb_texto-echoes-gravado-parede.png`](capturas/011_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796164172634-t6boc3.png` | 2026-12-01 19:29 | `db3e9cd` test(e2e): valida o fluxo completo com projetos reais e corr |
+| 12 | [`012_fdba0abb_texto-echoes-gravado-parede.png`](capturas/012_fdba0abb_texto-echoes-gravado-parede.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796164685217-f1y6zd.png` | 2026-12-01 19:38 | `4730a57` fix(render): oclusão ambiente para detalhes pequenos e vinco |
+| 13 | [`013_fdba0abb_esboco-tela-inteira.jpg`](capturas/013_fdba0abb_esboco-tela-inteira.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796165315744-l15g7w.jpg` | 2026-12-01 19:48 | `142d48f` chore(render): restringe o atalho render() aos testes |
+| 14 | [`014_fdba0abb_caixa-tela-inteira-3d-branco.jpg`](capturas/014_fdba0abb_caixa-tela-inteira-3d-branco.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796165322782-e9nrho.jpg` | 2026-12-01 19:48 | `142d48f` chore(render): restringe o atalho render() aos testes |
+| 15 | [`015_fdba0abb_barra-aba-avaliar-projecoes.png`](capturas/015_fdba0abb_barra-aba-avaliar-projecoes.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796165359381-kjhqqy.png` | 2026-12-01 19:49 | `142d48f` chore(render): restringe o atalho render() aos testes |
+| 16 | [`016_fdba0abb_barra-aba-caixa.png`](capturas/016_fdba0abb_barra-aba-caixa.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796165359380-i7yq07.png` | 2026-12-01 19:49 | `142d48f` chore(render): restringe o atalho render() aos testes |
+| 17 | [`017_fdba0abb_barra-aba-recursos.png`](capturas/017_fdba0abb_barra-aba-recursos.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796165359381-9vwqe1.png` | 2026-12-01 19:49 | `142d48f` chore(render): restringe o atalho render() aos testes |
+| 18 | [`018_fdba0abb_caixa-texto-3d-branco.jpg`](capturas/018_fdba0abb_caixa-texto-3d-branco.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796165607898-bwu0wj.jpg` | 2026-12-01 19:53 | `4bf69c5` feat(ui): barra de comandos em abas com ícones e barra de st |
+| 19 | [`019_fdba0abb_esboco-texto-e-arvore.jpg`](capturas/019_fdba0abb_esboco-texto-e-arvore.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796165607898-nxsg5f.jpg` | 2026-12-01 19:53 | `4bf69c5` feat(ui): barra de comandos em abas com ícones e barra de st |
+| 20 | [`020_fdba0abb_componentes-biblioteca.jpg`](capturas/020_fdba0abb_componentes-biblioteca.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796165613279-akndyt.jpg` | 2026-12-01 19:53 | `4bf69c5` feat(ui): barra de comandos em abas com ícones e barra de st |
+| 21 | [`021_fdba0abb_arvore-perfil-impressao-exportar.png`](capturas/021_fdba0abb_arvore-perfil-impressao-exportar.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796165673863-w4e79t.png` | 2026-12-01 19:54 | `4bf69c5` feat(ui): barra de comandos em abas com ícones e barra de st |
+| 22 | [`022_fdba0abb_esboco-painel-formas.jpg`](capturas/022_fdba0abb_esboco-painel-formas.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796166004872-alve6l.jpg` | 2026-12-01 20:00 | `f0304f3` feat(ui): árvore de recursos, propriedades e nomes do CAD |
+| 23 | [`023_fdba0abb_ajuda-rapida-janela.jpg`](capturas/023_fdba0abb_ajuda-rapida-janela.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796166193245-779jvw.jpg` | 2026-12-01 20:03 | `5f931aa` docs(plano): descarta o tema de cores do CAD |
+| 24 | [`024_fdba0abb_ajuda-rapida-sobreposta.png`](capturas/024_fdba0abb_ajuda-rapida-sobreposta.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796166216461-j40l7g.png` | 2026-12-01 20:03 | `5f931aa` docs(plano): descarta o tema de cores do CAD |
+| 25 | [`025_fdba0abb_ajuda-rapida-aberta.png`](capturas/025_fdba0abb_ajuda-rapida-aberta.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796166256170-i5mm6p.png` | 2026-12-01 20:04 | `5f931aa` docs(plano): descarta o tema de cores do CAD |
+| 26 | [`026_fdba0abb_caixa-postes-e-orelhas-a.png`](capturas/026_fdba0abb_caixa-postes-e-orelhas-a.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796166737176-9cytnm.png` | 2026-12-01 20:12 | `45f5527` feat(caixa): parafusos livres da tampa |
+| 27 | [`027_fdba0abb_caixa-postes-e-orelhas-b.png`](capturas/027_fdba0abb_caixa-postes-e-orelhas-b.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796166866126-soazgc.png` | 2026-12-01 20:14 | `fb86c54` feat(caixa): orelhas de fixação com furo |
+| 28 | [`028_fdba0abb_caixa-tampa-dobradica-aberta.png`](capturas/028_fdba0abb_caixa-tampa-dobradica-aberta.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796167162043-azp6y1.png` | 2026-12-01 20:19 | `7d77a31` feat(caixa): reforços triangulares nos cantos internos |
+| 29 | [`029_fdba0abb_tampa-com-dobradica-a.png`](capturas/029_fdba0abb_tampa-com-dobradica-a.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796167162043-6jtoql.png` | 2026-12-01 20:19 | `7d77a31` feat(caixa): reforços triangulares nos cantos internos |
+| 30 | [`030_fdba0abb_tampa-com-dobradica-b.png`](capturas/030_fdba0abb_tampa-com-dobradica-b.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796168836315-9onkgz.png` | 2026-12-01 20:47 | `3a34aa2` perf(ui): não regera a caixa durante o arrasto e usa 3D simp |
+| 31 | [`031_fdba0abb_caixa-dobradica-lateral.png`](capturas/031_fdba0abb_caixa-dobradica-lateral.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796168836315-o65y09.png` | 2026-12-01 20:47 | `3a34aa2` perf(ui): não regera a caixa durante o arrasto e usa 3D simp |
+| 32 | [`032_fdba0abb_caixa-detalhe-orelha-a.png`](capturas/032_fdba0abb_caixa-detalhe-orelha-a.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796168894196-1e2z0r.png` | 2026-12-01 20:48 | `3a34aa2` perf(ui): não regera a caixa durante o arrasto e usa 3D simp |
+| 33 | [`033_fdba0abb_caixa-detalhe-orelha-b.png`](capturas/033_fdba0abb_caixa-detalhe-orelha-b.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796168979779-4i70oz.png` | 2026-12-01 20:49 | `3a34aa2` perf(ui): não regera a caixa durante o arrasto e usa 3D simp |
+| 34 | [`034_fdba0abb_barra-caixa-com-arvore.png`](capturas/034_fdba0abb_barra-caixa-com-arvore.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796169171889-9xnj38.png` | 2026-12-01 20:52 | `68bfd4f` feat(caixa): bordas bem mais redondas com estilos prontos |
+| 35 | [`035_fdba0abb_caixa-dois-componentes.jpg`](capturas/035_fdba0abb_caixa-dois-componentes.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796170013872-vzxe71.jpg` | 2026-12-01 21:06 | `0f4ca33` feat(caixa): moldar a caixa só em volta dos componentes esco |
+| 36 | [`036_fdba0abb_sensor-dht22-vistas.jpg`](capturas/036_fdba0abb_sensor-dht22-vistas.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796170013873-2olw2y.jpg` | 2026-12-01 21:06 | `0f4ca33` feat(caixa): moldar a caixa só em volta dos componentes esco |
+| 37 | [`037_fdba0abb_componentes-busca-pecas.jpg`](capturas/037_fdba0abb_componentes-busca-pecas.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796170013873-4x61mx.jpg` | 2026-12-01 21:06 | `0f4ca33` feat(caixa): moldar a caixa só em volta dos componentes esco |
+| 38 | [`038_fdba0abb_texto-echoes-esboco.jpg`](capturas/038_fdba0abb_texto-echoes-esboco.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796170349506-rj3c19.jpg` | 2026-12-01 21:12 | `b14dd60` docs(plano): revisão de usabilidade e pacotes U1 a U5 |
+| 39 | [`039_fdba0abb_caixa-parametros-paredes.jpg`](capturas/039_fdba0abb_caixa-parametros-paredes.jpg) | `fdba0abb` | sessão anterior (captura da janela inteira) | `mcp-opencode-blob-1796170349508-s6lucb.jpg` | 2026-12-01 21:12 | `b14dd60` docs(plano): revisão de usabilidade e pacotes U1 a U5 |
+| 40 | [`040_fdba0abb_faixa-fluxo-etapas.png`](capturas/040_fdba0abb_faixa-fluxo-etapas.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796171425057-5cmpz8.png` | 2026-12-01 21:30 | `5d32028` feat(ui): painel limpo e vistas legíveis (U1 e U5) |
+| 41 | [`041_fdba0abb_faixa-fluxo-e-vista-superior.png`](capturas/041_fdba0abb_faixa-fluxo-e-vista-superior.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796172181459-en3bgj.png` | 2026-12-01 21:43 | `6b0ed08` feat(ui): fluxo guiado em etapas e retorno das ferramentas ( |
+| 42 | [`042_fdba0abb_painel-verificacao-impressao.png`](capturas/042_fdba0abb_painel-verificacao-impressao.png) | `fdba0abb` | sessão anterior (captura do app) | `mcp-opencode-blob-1796227459121-7o2ntt.png` | 2026-12-02 13:04 | `256e9d7` feat(ui): edição direta com alças, menu de contexto, Ctrl+D, |
+| 43 | [`043_99d8681a_objeto3d-painel-completo.png`](capturas/043_99d8681a_objeto3d-painel-completo.png) | `99d8681a` | sessão anterior (captura do app) | `mcp-opencode-blob-1796232321319-ypa03q.png` | 2026-12-02 14:25 | `9e87620` refactor(enclosure): dividir o gerador da caixa em submódulo |
+| 44 | [`044_99d8681a_objeto3d-barra-abas.png`](capturas/044_99d8681a_objeto3d-barra-abas.png) | `99d8681a` | sessão anterior (captura do app) | `mcp-opencode-blob-1796232371283-iuc9y3.png` | 2026-12-02 14:26 | `9e87620` refactor(enclosure): dividir o gerador da caixa em submódulo |
+| 45 | [`045_99d8681a_objeto3d-acoes-girar-assentar.png`](capturas/045_99d8681a_objeto3d-acoes-girar-assentar.png) | `99d8681a` | sessão anterior (captura do app) | `mcp-opencode-blob-1796232402083-ect40d.png` | 2026-12-02 14:26 | `9e87620` refactor(enclosure): dividir o gerador da caixa em submódulo |
+| 46 | [`046_99d8681a_objeto3d-posicao-tamanho.png`](capturas/046_99d8681a_objeto3d-posicao-tamanho.png) | `99d8681a` | sessão anterior (captura do app) | `mcp-opencode-blob-1796232407750-7r2qdh.png` | 2026-12-02 14:26 | `9e87620` refactor(enclosure): dividir o gerador da caixa em submódulo |
+| 47 | [`047_99d8681a_objeto3d-campo-nome-glifos-faltando.png`](capturas/047_99d8681a_objeto3d-campo-nome-glifos-faltando.png) | `99d8681a` | sessão anterior (captura do app) | `mcp-opencode-blob-1796232417676-plv4n9.png` | 2026-12-02 14:26 | `9e87620` refactor(enclosure): dividir o gerador da caixa em submódulo |
+| 48 | [`048_99d8681a_objeto3d-painel-operacoes.png`](capturas/048_99d8681a_objeto3d-painel-operacoes.png) | `99d8681a` | sessão anterior (captura do app) | `mcp-opencode-blob-1796232556831-zmsnzu.png` | 2026-12-02 14:29 | `9e87620` refactor(enclosure): dividir o gerador da caixa em submódulo |
+| 49 | [`049_99d8681a_objeto3d-furo-redondo-na-vista.png`](capturas/049_99d8681a_objeto3d-furo-redondo-na-vista.png) | `99d8681a` | sessão anterior (captura do app) | `mcp-opencode-blob-1796232746490-x4bd19.png` | 2026-12-02 14:32 | `bd2cf0c` feat(ui): painel de objetos em seções recolhíveis e símbolos |
+| 50 | [`050_99d8681a_objeto3d-painel-com-icones.png`](capturas/050_99d8681a_objeto3d-painel-com-icones.png) | `99d8681a` | sessão anterior (captura do app) | `mcp-opencode-blob-1796232746490-pp2agu.png` | 2026-12-02 14:32 | `bd2cf0c` feat(ui): painel de objetos em seções recolhíveis e símbolos |
+| 51 | [`051_27d8ef5b_barra-de-comandos-e-vistas-pequenas.png`](capturas/051_27d8ef5b_barra-de-comandos-e-vistas-pequenas.png) | `27d8ef5b` | sua (colada) | `1.png` | 2026-12-08 16:18 | `1532c78` feat(seguranca): portão meshguard para o Manifold, fuzz com  |
+| 52 | [`052_27d8ef5b_painel-lateral-objetos3d-grande-demais.png`](capturas/052_27d8ef5b_painel-lateral-objetos3d-grande-demais.png) | `27d8ef5b` | sua (colada) | `2.png` | 2026-12-08 16:20 | `1532c78` feat(seguranca): portão meshguard para o Manifold, fuzz com  |
+| 53 | [`053_27d8ef5b_polilinha-na-superior-e-projecao-amarela.png`](capturas/053_27d8ef5b_polilinha-na-superior-e-projecao-amarela.png) | `27d8ef5b` | sua (colada) | `3.png` | 2026-12-08 17:07 | `63150dc` feat(desenho): polilinha mostra ângulos e puxa o ponto para  |
+| 54 | [`054_27d8ef5b_painel-componentes-largo-demais.png`](capturas/054_27d8ef5b_painel-componentes-largo-demais.png) | `27d8ef5b` | sua (colada) | `4.png` | 2026-12-08 17:22 | `87d034b` feat(3d): perspectivas prontas para a vista 3D (uma por vez) |
+| 55 | [`055_27d8ef5b_abas-fora-da-ordem-do-fluxo.png`](capturas/055_27d8ef5b_abas-fora-da-ordem-do-fluxo.png) | `27d8ef5b` | sua (colada) | `5.png` | 2026-12-08 17:33 | `7b4b0f9` feat(ui): clicar de novo no que está ativo desliga ou tira a |
+| 56 | [`056_27d8ef5b_painel-lateral-apos-ajuste.png`](capturas/056_27d8ef5b_painel-lateral-apos-ajuste.png) | `27d8ef5b` | minha (MODELADOR_CAPTURA) | `c.png` | 2026-12-08 16:21 | `1532c78` feat(seguranca): portão meshguard para o Manifold, fuzz com  |
+
+Limites: foram guardadas só as capturas que ainda existiam nas pastas das sessões. Capturas antigas gravadas em `/tmp/opencode/` (`diag*.png`, `current.png`, `x11.png`, `montagem_layout.png`, `stethoscope_layout.png`) e em `/tmp/claude-1000/cap/` (`ws.png`, `m.png`, `m2.png`) já não existem. As funcionalidades atuais estão em [`../FUNCIONALIDADES.md`](../FUNCIONALIDADES.md), com capturas em `../capturas/` regeneradas por `scripts/capturas.sh`.
 
 ## Fora do repositório
 
 Três arquivos de *core dump* do `modelador3d` (travamentos de 2026-12-08) estão em `/var/lib/systemd/coredump/` (`core.modelador3d-b66.*.zst`). Não foram copiados (grandes e do sistema). Vale analisá-los com `coredumpctl` se o travamento voltar.
 
 ## Como manter
+- **Funcionalidades novas, mudadas ou corrigidas:** ajuste/acrescente o cenário em `src/app/cenarios.rs` e rode `scripts/capturas.sh`. Ele refaz as capturas de `docs/capturas/`, **apaga as antigas** e reescreve `docs/FUNCIONALIDADES.md`; commite junto com a mudança. O teste `documentacao_tem_todos_os_cenarios_e_nenhuma_captura_velha` falha se a documentação ficar para trás.
 - Capturas novas: copie para `capturas/` com o próximo número e acrescente a linha na tabela acima.
 - Ao fim de cada sessão: atualize `contexto/estado-atual.md` e recopie o `.jsonl` da sessão para `historico/`.
