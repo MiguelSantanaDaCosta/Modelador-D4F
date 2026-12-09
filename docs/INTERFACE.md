@@ -1,8 +1,24 @@
+---
+instituicao: Projeto Modelador 3D
+autor: Equipe de desenvolvimento do Modelador 3D
+titulo: Interface do Modelador 3D
+subtitulo: design, posição dos componentes e ícones
+natureza: Documentação técnica da interface gráfica do programa Modelador 3D, parte integrante da documentação do software.
+local: Brasil
+ano: 2026
+resumo: Descreve a interface gráfica do Modelador 3D, programa para projetar caixas e suportes impressos em 3D a partir de projetos de eletrônica. O documento apresenta os princípios de design, a paleta de cores, a tipografia e as medidas; o mapa numerado das dez regiões da tela; a barra de comandos de cada aba, com o catálogo dos 36 ícones; o painel lateral, as vistas bidimensionais e tridimensional, o painel de formas, a barra de status, as janelas e os menus. As imagens são geradas pelo próprio programa e verificadas por testes automáticos, de modo que o texto acompanha o que está implementado.
+palavras_chave: interface gráfica; documentação de software; impressão 3D; projeto de caixas; ícones
+fonte: Fonte: elaborado pela equipe do projeto (2026).
+fonte_figuras: Fonte: captura de tela do programa Modelador 3D (2026).
+---
+
 # Interface do Modelador 3D: design, posição dos componentes e ícones
 
-Este documento descreve toda a tela do programa: como ela é organizada, o desenho visual (cores, fontes, tamanhos), onde fica cada componente, o que cada botão e ícone faz e como as partes se comportam. As imagens são geradas pelo próprio programa (`scripts/capturas.sh`) e este texto é conferido por testes automáticos: se um ícone for criado sem ser descrito aqui, ou se o layout mudar, o teste falha e avisa.
+## Introdução
 
-Janela padrão: 1500 × 900 pixels. Tema escuro. Tudo é desenhado pelo egui (sem imagens externas): os ícones são traços vetoriais do próprio programa.
+Este documento descreve toda a tela do programa: como ela é organizada, o desenho visual (cores, fontes, tamanhos), onde fica cada componente, o que cada botão e ícone faz e como as partes se comportam. As imagens são geradas pelo próprio programa (`scripts/capturas.sh`) e o texto é conferido por testes automáticos: se um ícone for criado sem ser descrito aqui, ou se o layout mudar, o teste falha e avisa.
+
+A janela padrão tem 1500 por 900 pixels e usa tema escuro. Toda a interface é desenhada pela biblioteca egui (EGUI, 2026), sem imagens externas: os ícones são traços vetoriais do próprio programa. Os requisitos funcionais e não funcionais do sistema estão em documento próprio (`REQUISITOS.md`).
 
 ## 1. Princípios de design
 
@@ -15,6 +31,8 @@ Janela padrão: 1500 × 900 pixels. Tema escuro. Tudo é desenhado pelo egui (se
 - **Nada trava.** Tarefas lentas rodam em segundo plano com botão Cancelar na barra de status.
 
 ### Cores, fontes e medidas
+
+Tabela: Cores, fontes e medidas da interface
 
 | Item | Valor |
 |---|---|
@@ -30,7 +48,9 @@ Janela padrão: 1500 × 900 pixels. Tema escuro. Tudo é desenhado pelo egui (se
 | Ladrilho de forma (painel Formas) | 96 × 66 px |
 | Botão de aba | mínimo 84 × 24 px, texto em negrito 13 px |
 
-Cores das formas nas vistas (menu **Legenda**):
+Cores das formas nas vistas (menu **Legenda**), conforme a Tabela 2.
+
+Tabela: Cores das formas nas vistas
 
 | Cor | Significa |
 |---|---|
@@ -47,6 +67,8 @@ Cores das formas nas vistas (menu **Legenda**):
 ## 2. Mapa da tela
 
 ![Mapa da interface](capturas/interface-mapa.png)
+
+Tabela: Regiões do mapa da tela
 
 | # | Região | Posição | O que tem |
 |---|---|---|---|
@@ -79,6 +101,8 @@ Os botões ficam em **grupos** separados por uma linha vertical; o título do gr
 
 ![Barra Componentes](capturas/interface-barra-components.png)
 
+Tabela: Botões da aba Componentes
+
 | Grupo | Botão | Ícone | O que faz |
 |---|---|---|---|
 | Componentes | Biblioteca | `Library` | busca peças do Fritzing e abre projetos `.fzz` e `.kicad_pcb` |
@@ -88,6 +112,8 @@ Os botões ficam em **grupos** separados por uma linha vertical; o título do gr
 ### Aba Caixa
 
 ![Barra Caixa](capturas/interface-barra-enclosure.png)
+
+Tabela: Botões da aba Caixa
 
 | Grupo | Botão | Ícone | O que faz |
 |---|---|---|---|
@@ -108,6 +134,8 @@ Os botões ficam em **grupos** separados por uma linha vertical; o título do gr
 ### Aba Esboço
 
 ![Barra Esboço](capturas/interface-barra-sketch.png)
+
+Tabela: Botões da aba Esboço
 
 | Grupo | Botão | Ícone | O que faz |
 |---|---|---|---|
@@ -130,6 +158,8 @@ Clicar na ferramenta ativa a desliga e volta a Selecionar.
 
 ![Barra Recursos](capturas/interface-barra-features.png)
 
+Tabela: Botões da aba Recursos
+
 | Grupo | Botão | Ícone | O que faz |
 |---|---|---|---|
 | Cortes e furos | Furo/corte | `HoleOnFace` | clique numa face do 3D para abrir furo ou corte |
@@ -141,6 +171,8 @@ Clicar na ferramenta ativa a desliga e volta a Selecionar.
 ### Aba Avaliar
 
 ![Barra Avaliar](capturas/interface-barra-evaluate.png)
+
+Tabela: Botões da aba Avaliar
 
 | Grupo | Botão | Ícone | O que faz |
 |---|---|---|---|
@@ -154,6 +186,8 @@ Clicar na ferramenta ativa a desliga e volta a Selecionar.
 
 ![Barra Imprimir](capturas/interface-barra-print.png)
 
+Tabela: Botões da aba Imprimir
+
 | Grupo | Botão | Ícone | O que faz |
 |---|---|---|---|
 | Exportar | STL | `Export` | grava o STL |
@@ -166,6 +200,8 @@ Clicar na ferramenta ativa a desliga e volta a Selecionar.
 Todos os ícones do programa, desenhados com traços simples (coordenadas de 0 a 1, redimensionáveis). Cor normal = texto; selecionado = azul de destaque; indisponível = cinza.
 
 ![Catálogo de ícones](capturas/interface-icones.png)
+
+Tabela: Onde cada ícone aparece
 
 | Ícone | Onde aparece |
 |---|---|
@@ -275,9 +311,25 @@ Aparece nas abas Esboço e Recursos (botão **Formas** liga e desliga). Mostra o
 
 Atalhos de uma tecla e comandos digitados (REC, C, L, SL, POL, XL, M, CO, MI, O, F, CHA, TR, EX, ZE, ZW, U, DEL, OS, ISO...) estão na Ajuda (F1) e em `FUNCIONALIDADES.md`. Medidas digitadas com um desenho em andamento: `40,20`, `15`, `10<45`, `D 12`.
 
-## 13. Como este documento é mantido
+## Manutenção deste documento
 
 - As imagens `interface-*.png` e as telas citadas são geradas por `scripts/capturas.sh`, desenhadas fora da tela (sem abrir janela e sem usar teclado nem mouse).
 - O teste `documento_da_interface_cobre_os_icones_e_as_imagens` exige que todo ícone esteja descrito aqui e que toda imagem citada exista.
 - O gerador do mapa confere o layout: se as regiões mudarem de lugar, ele falha e pede para atualizar os números do mapa e a seção 2.
 - A versão em PDF é `docs/INTERFACE.pdf`, gerada por `scripts/gerar_pdf_interface.py`.
+
+## Considerações finais
+
+A interface foi organizada para que o fluxo de trabalho (componentes, caixa, detalhes e impressão) fique à vista sem impedir o uso livre. Os mecanismos de verificação automática (testes que conferem o layout e a cobertura dos ícones) mantêm este documento fiel ao programa. Os recursos ainda por implementar, como a internacionalização e a acessibilidade da interface, constam do roteiro do projeto (`ROADMAP.md`).
+
+## Referências
+
+ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. **ABNT NBR 14724**: informação e documentação: trabalhos acadêmicos: apresentação. Rio de Janeiro: ABNT, 2011.
+
+EGUI. **egui**: an easy-to-use immediate mode GUI in Rust. 2026. Disponível em: https://github.com/emilk/egui. Acesso em: 8 dez. 2026.
+
+MODELADOR 3D. **Funcionalidades**: capturas e descrição de cada recurso (docs/FUNCIONALIDADES.md). Brasil: Projeto Modelador 3D, 2026.
+
+MODELADOR 3D. **Requisitos funcionais e não funcionais**: situação, histórico e próximos passos (docs/REQUISITOS.md). Brasil: Projeto Modelador 3D, 2026.
+
+THE RUST PROJECT. **The Rust programming language**. 2026. Disponível em: https://www.rust-lang.org. Acesso em: 8 dez. 2026.
