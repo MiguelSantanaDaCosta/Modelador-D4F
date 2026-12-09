@@ -242,6 +242,32 @@ fn gerar_imagens_da_interface() {
         salvar_recorte(&d, w, 0, 0, 1000.min(w), 138, &saida.join(nome));
     }
 
+    // 2b. as seis barras em três larguras de janela (1000, 1366 e 1920 px): cada
+    // imagem empilha o alto da janela de cada aba, para ver o que corta ou rola
+    for largura in [1000.0f32, 1366.0, 1920.0] {
+        let wi = largura as usize;
+        let alto = 138usize;
+        let mut pilha =
+            resvg::tiny_skia::Pixmap::new(wi as u32, (alto * RibbonTab::ALL.len()) as u32)
+                .expect("imagem das larguras");
+        for (n, t) in RibbonTab::ALL.iter().enumerate() {
+            let mut app = App::new();
+            app.fz.rx = None;
+            app.select_ribbon_tab(*t);
+            app.chrome.ribbon_open = true;
+            let (_, d, w, _) = renderizar(app, largura, ALTURA, None);
+            assert_eq!(w, wi);
+            let dst = pilha.data_mut();
+            for r in 0..alto {
+                let (a, b) = (r * w * 4, (n * alto + r) * wi * 4);
+                dst[b..b + wi * 4].copy_from_slice(&d[a..a + wi * 4]);
+            }
+        }
+        pilha
+            .save_png(saida.join(format!("interface-larguras-{wi}.png")))
+            .expect("gravar larguras");
+    }
+
     // 3. catálogo de ícones
     let mut app = App::new();
     app.fz.rx = None;

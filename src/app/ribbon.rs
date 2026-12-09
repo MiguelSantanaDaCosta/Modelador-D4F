@@ -67,7 +67,19 @@ pub(crate) fn tool_name(t: Tool) -> &'static str {
 }
 
 fn group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
+    let fonte = egui::FontId::proportional(super::tema::TEXTO_MIN_PX);
+    let largura_titulo = ui
+        .painter()
+        .layout_no_wrap(
+            title.to_string(),
+            fonte.clone(),
+            ui.visuals().weak_text_color(),
+        )
+        .size()
+        .x;
     ui.vertical(|ui| {
+        // o grupo nunca fica mais estreito que o próprio título
+        ui.set_min_width(largura_titulo + 8.0);
         let row = ui
             .horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
@@ -76,12 +88,13 @@ fn group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
             .response
             .rect;
         // título centralizado sob os botões, sem alargar o grupo
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(row.width(), 13.0), egui::Sense::hover());
+        let largura = row.width().max(largura_titulo + 8.0);
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(largura, 15.0), egui::Sense::hover());
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
             title,
-            egui::FontId::proportional(10.0),
+            fonte,
             ui.visuals().weak_text_color(),
         );
     });

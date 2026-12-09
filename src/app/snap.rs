@@ -287,7 +287,7 @@ pub(crate) fn desenhar_marcador(painter: &egui::Painter, c: Pos2, kind: Option<S
             c + egui::vec2(10.0, -14.0),
             Align2::LEFT_BOTTOM,
             k.label(),
-            FontId::proportional(11.0),
+            FontId::proportional(super::tema::TEXTO_MIN_PX),
             cor,
         );
     }

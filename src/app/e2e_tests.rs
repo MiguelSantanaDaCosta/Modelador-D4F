@@ -4106,7 +4106,10 @@ fn zoom_janela_enquadra_a_area_arrastada() {
 fn botao_direito_na_divisoria_volta_ao_padrao() {
     let mut a = app();
     let ctx = egui::Context::default();
-    frame(&ctx, &mut a, vec![]);
+    // o painel Formas ajusta a largura ao conteúdo no 2º quadro: espera assentar
+    for _ in 0..4 {
+        frame(&ctx, &mut a, vec![]);
+    }
     let area = a.layout_area;
     let padrao = a.layout.rects(area);
     // desloca a divisória horizontal e a vertical
@@ -4873,7 +4876,8 @@ fn aba_caixa_nomeia_o_que_cada_remocao_apaga() {
     );
 }
 
-/// Os rótulos de duas linhas dos botões de remover cabem no botão (66 px).
+/// Os rótulos de duas linhas dos botões de remover, já com 12 px, não ficam
+/// maiores que um botão de 80 px (o botão alarga sozinho acima de 66 px).
 #[test]
 fn rotulos_de_remover_cabem_no_botao() {
     let ctx = egui::Context::default();
@@ -4883,12 +4887,12 @@ fn rotulos_de_remover_cabem_no_botao() {
                 .painter()
                 .layout_no_wrap(
                     linha.to_string(),
-                    egui::FontId::proportional(11.0),
+                    egui::FontId::proportional(tema::TEXTO_MIN_PX),
                     egui::Color32::WHITE,
                 )
                 .size()
                 .x;
-            assert!(w <= 64.0, "{linha}: {w} px");
+            assert!(w + 10.0 <= 80.0, "{linha}: {w} px");
         }
     });
 }

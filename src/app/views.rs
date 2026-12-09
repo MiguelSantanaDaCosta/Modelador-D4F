@@ -56,7 +56,7 @@ impl App {
             Sense::click_and_drag(),
         );
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, Color32::from_gray(30));
+        painter.rect_filled(rect, 0.0, super::tema::FUNDO_VISTA_2D);
         let mut vw = self.views[i];
 
         if resp.dragged_by(PointerButton::Middle) || resp.dragged_by(PointerButton::Secondary) {
@@ -168,12 +168,12 @@ impl App {
         line(
             to_screen(rect, vw, Vec2::new(w0.x, 0.0)),
             to_screen(rect, vw, Vec2::new(w1.x, 0.0)),
-            Color32::from_rgb(160, 70, 70),
+            super::tema::EIXO_X,
         );
         line(
             to_screen(rect, vw, Vec2::new(0.0, w0.y)),
             to_screen(rect, vw, Vec2::new(0.0, w1.y)),
-            Color32::from_rgb(70, 160, 70),
+            super::tema::EIXO_Y,
         );
 
         // Objetos 3D importados (caixa envolvente)
@@ -193,7 +193,7 @@ impl App {
                 r.left_top() + egui::vec2(3.0, 2.0),
                 Align2::LEFT_TOP,
                 &o.name,
-                FontId::proportional(10.0),
+                FontId::proportional(super::tema::TEXTO_MIN_PX),
                 cor,
             );
         }
@@ -215,7 +215,7 @@ impl App {
                 r.left_top() + egui::vec2(3.0, 2.0),
                 Align2::LEFT_TOP,
                 &m.comp.name,
-                FontId::proportional(10.0),
+                FontId::proportional(super::tema::TEXTO_MIN_PX),
                 green,
             );
             for c in &m.comp.connectors {
@@ -360,7 +360,7 @@ impl App {
                         a,
                         b
                     ),
-                    FontId::proportional(10.0),
+                    FontId::proportional(super::tema::TEXTO_MIN_PX),
                     base,
                 );
             }
@@ -1023,7 +1023,7 @@ impl App {
             Align2::LEFT_TOP,
             kind.name(),
             FontId::proportional(14.0),
-            Color32::from_gray(210),
+            super::tema::TEXTO_VISTA,
         );
         if let Some(h) = hover_w {
             painter.text(
@@ -1031,7 +1031,7 @@ impl App {
                 Align2::LEFT_BOTTOM,
                 format!("{:.1}, {:.1} mm", h.x, h.y),
                 FontId::monospace(12.0),
-                Color32::from_gray(170),
+                super::tema::TEXTO_VISTA_FRACO,
             );
         }
     }

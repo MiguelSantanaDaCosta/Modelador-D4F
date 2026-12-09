@@ -39,12 +39,13 @@ Tabela: Cores, fontes e medidas da interface
 | Cor de destaque (selecionado, ferramenta ativa, texto de status) | azul `#569CEB` (86, 156, 235) |
 | Fundo das vistas 2D | cinza 30; vista 3D cinza 38 |
 | Grade 2D | linhas finas cinza 40; a cada 5 passos cinza 58 |
-| Eixos 2D | linha horizontal vermelha (160, 70, 70) em y = 0; vertical verde (70, 160, 70) em x = 0 |
+| Eixos 2D | linha horizontal vermelha (205, 90, 90) em y = 0; vertical verde (70, 160, 70) em x = 0; ambas com pelo menos 3:1 sobre o fundo |
 | Eixos 3D | X vermelho, Y verde, Z azul (30 mm de comprimento) |
 | Fonte | Ubuntu Light (do egui) com fontes de reserva do sistema para símbolos |
-| Tamanhos de texto | corpo 14 px, botões 14 px, pequeno 11,5 px, monoespaçada 13 px, rótulo de ícone 11 px, título de grupo 10 px |
+| Tamanhos de texto | mínimo de 12 px em qualquer texto: corpo 14 px, botões 14 px, pequeno 12 px, monoespaçada 13 px, rótulo de ícone 12 px, título de grupo 12 px |
+| Cores do texto | comum cinza 208, fraco (títulos de grupo, dicas) cinza 160, desabilitado cinza 105; título das vistas cinza 210, dica do 3D cinza 165; todos com pelo menos 4,5:1 sobre o fundo em que aparecem (o desabilitado é dispensado pela WCAG) |
 | Espaçamento | entre itens 8 × 5 px; preenchimento de botão 8 × 4 px |
-| Botão de comando (barra) | 66 × 62 px: ícone de 26 px no alto, rótulo embaixo; selecionado = fundo azul translúcido e borda azul |
+| Botão de comando (barra) | 66 × 62 px (alarga se o rótulo de 12 px não couber): ícone de 26 px no alto, rótulo embaixo; selecionado = fundo azul translúcido e borda azul |
 | Ladrilho de forma (painel Formas) | 96 × 66 px |
 | Botão de aba | mínimo 84 × 24 px, texto em negrito 13 px |
 
@@ -194,6 +195,16 @@ Tabela: Botões da aba Imprimir
 | Exportar | 3MF | `Export3mf` | grava o 3MF com cor |
 | Projeto | Salvar | `Save` | salva o projeto (pergunta antes de substituir um arquivo que já existe) |
 | Projeto | Abrir | `Open` | abre um projeto |
+
+### A barra em três larguras de janela
+
+Cada imagem empilha a barra das seis abas na ordem Componentes, Caixa, Esboço, Recursos, Avaliar e Imprimir. A 1000 px a barra da aba Caixa não cabe inteira e rola na horizontal (o botão Montagem fica fora da vista); a partir de 1366 px todos os botões aparecem.
+
+![Barras a 1000 px de largura](capturas/interface-larguras-1000.png)
+
+![Barras a 1366 px de largura](capturas/interface-larguras-1366.png)
+
+![Barras a 1920 px de largura](capturas/interface-larguras-1920.png)
 
 ## 5. Catálogo de ícones
 

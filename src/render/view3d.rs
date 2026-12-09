@@ -17,7 +17,7 @@ impl App {
     pub(crate) fn view3d(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let resp = ui.interact(rect, egui::Id::unique("view3d"), Sense::click_and_drag());
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, Color32::from_gray(38));
+        painter.rect_filled(rect, 0.0, crate::app::tema::FUNDO_VISTA_3D);
 
         if resp.hovered() && !resp.dragged() {
             ui.ctx().set_cursor_icon(crate::app::tool_cursor(self.tool));
@@ -256,14 +256,14 @@ impl App {
                 None => "3D".to_string(),
             },
             FontId::proportional(14.0),
-            Color32::from_gray(210),
+            crate::app::tema::TEXTO_VISTA,
         );
         painter.text(
             rect.right_bottom() + egui::vec2(-6.0, -4.0),
             Align2::RIGHT_BOTTOM,
             "arrastar orbita · Shift move · roda zoom",
-            FontId::proportional(11.0),
-            Color32::from_gray(125),
+            FontId::proportional(crate::app::tema::TEXTO_MIN_PX),
+            crate::app::tema::DICA_3D,
         );
         if self.solid.is_none()
             && self.molds.is_empty()

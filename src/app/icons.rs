@@ -620,7 +620,18 @@ pub(crate) fn command_button(
     selected: bool,
     enabled: bool,
 ) -> Response {
-    let size = vec2(66.0, 62.0);
+    // largura mínima de 66 px; cresce se o rótulo (12 px) não couber
+    let fonte = egui::FontId::proportional(super::tema::TEXTO_MIN_PX);
+    let largura_rotulo = label
+        .split('\n')
+        .map(|l| {
+            ui.painter()
+                .layout_no_wrap(l.to_string(), fonte.clone(), Color32::WHITE)
+                .size()
+                .x
+        })
+        .fold(0.0f32, f32::max);
+    let size = vec2((largura_rotulo + 10.0).max(66.0), 62.0);
     let (rect, resp) = ui.allocate_exact_size(
         size,
         if enabled {
@@ -651,7 +662,7 @@ pub(crate) fn command_button(
             egui::StrokeKind::Inside,
         );
         let color = if !enabled {
-            vis.weak_text_color()
+            super::tema::TEXTO_DESABILITADO
         } else if selected {
             ACCENT
         } else {
@@ -671,7 +682,7 @@ pub(crate) fn command_button(
                 Pos2::new(rect.center().x, rect.min.y + primeira_y + 12.0 * i as f32),
                 egui::Align2::CENTER_CENTER,
                 *linha,
-                egui::FontId::proportional(11.0),
+                fonte.clone(),
                 color,
             );
         }
@@ -742,7 +753,7 @@ pub(crate) fn icon_button(ui: &mut Ui, icon: Icon, hint: &str, enabled: bool) ->
         let color = if enabled {
             vis.text_color()
         } else {
-            vis.weak_text_color()
+            super::tema::TEXTO_DESABILITADO
         };
         icon.paint(ui.painter(), rect.shrink(5.0), color);
     }

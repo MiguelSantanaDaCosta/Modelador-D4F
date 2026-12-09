@@ -30,6 +30,7 @@ mod snap;
 mod state;
 mod substates;
 mod tasks;
+pub(crate) mod tema;
 mod tree;
 mod views;
 
@@ -91,7 +92,7 @@ impl App {
         ctx.global_style_mut(|s| {
             use egui::TextStyle::*;
             for (style, size) in [
-                (Small, 11.5),
+                (Small, tema::TEXTO_MIN_PX),
                 (Body, 14.0),
                 (Button, 14.0),
                 (Monospace, 13.0),
@@ -100,6 +101,9 @@ impl App {
                     f.size = size;
                 }
             }
+            // contraste: texto comum claro, texto fraco legível (4,5:1 no mínimo)
+            s.visuals.widgets.noninteractive.fg_stroke.color = tema::TEXTO;
+            s.visuals.weak_text_color = Some(tema::TEXTO_FRACO);
             s.spacing.item_spacing = egui::vec2(8.0, 5.0);
             s.spacing.button_padding = egui::vec2(8.0, 4.0);
         });

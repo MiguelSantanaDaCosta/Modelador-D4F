@@ -73,7 +73,7 @@ fn port_icon(ui: &mut egui::Ui, kind: PortKind) -> egui::Response {
         egui::pos2(rect.center().x, rect.bottom() - 3.0),
         Align2::CENTER_BOTTOM,
         kind.short_label(),
-        FontId::proportional(9.0),
+        FontId::proportional(crate::app::tema::TEXTO_MIN_PX),
         Color32::from_gray(215),
     );
     resp
