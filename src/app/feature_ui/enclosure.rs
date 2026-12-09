@@ -231,7 +231,7 @@ impl App {
     }
 
     pub(crate) fn clear_generated(&mut self) {
-        self.push_undo_named("Limpar formas geradas");
+        self.push_undo_named("Remover caixa gerada");
         for v in &mut self.sk.views {
             v.retain(|s| !s.auto);
         }
@@ -308,7 +308,11 @@ impl App {
                 self.generate_enclosure(Part::Lid, true);
                 self.focus_content();
             }
-            if ui.button("Remover gerado").clicked() {
+            if ui
+                .button("Remover caixa gerada")
+                .on_hover_text("Remove a caixa e a tampa geradas; o que foi desenhado à mão fica (Ctrl+Z desfaz)")
+                .clicked()
+            {
                 self.clear_generated();
             }
         });

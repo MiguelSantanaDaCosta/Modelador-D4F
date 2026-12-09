@@ -421,8 +421,8 @@ impl App {
             {
                 self.mark_on_box();
             }
-            if command_button(ui, Icon::Delete, "Limpar", false, true)
-                .on_hover_text("Remove as formas geradas automaticamente")
+            if command_button(ui, Icon::Delete, "Remover\ncaixa gerada", false, true)
+                .on_hover_text("Remove a caixa e a tampa geradas automaticamente; as formas desenhadas à mão ficam (Ctrl+Z desfaz)")
                 .clicked()
             {
                 self.clear_generated();
@@ -439,14 +439,16 @@ impl App {
             if command_button(
                 ui,
                 Icon::Delete,
-                "Limpar",
+                "Remover\nparafusos",
                 false,
                 !self.enc.lid_screws.is_empty(),
             )
-            .on_hover_text("Remove os parafusos livres (os dos cantos continuam)")
+            .on_hover_text(
+                "Remove os parafusos livres da tampa; os dos cantos continuam (Ctrl+Z desfaz)",
+            )
             .clicked()
             {
-                self.push_undo_named("Caixa");
+                self.push_undo_named("Remover parafusos livres");
                 self.enc.lid_screws.clear();
             }
         });

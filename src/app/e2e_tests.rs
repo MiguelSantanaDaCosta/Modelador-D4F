@@ -4839,3 +4839,56 @@ fn faixa_de_dicas_mostra_a_leitura_da_medida_digitada() {
     let (t, _) = frame_at(&ctx, &mut a, 0.2, vec![]);
     assert!(!has(&t, "lido como") && has(&t, "40x20"), "{t:?}");
 }
+
+/// P12: na aba Caixa não existe "Limpar"; os botões dizem o que removem.
+#[test]
+fn aba_caixa_nomeia_o_que_cada_remocao_apaga() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.select_ribbon_tab(RibbonTab::Enclosure);
+    frame_at(&ctx, &mut a, 0.0, vec![]);
+    let (t, _) = frame_at(&ctx, &mut a, 0.1, vec![]);
+    assert!(!has(&t, "Limpar") && !has(&t, "Remover gerado"), "{t:?}");
+    // botão da barra (duas linhas) e botão do painel lateral (uma linha)
+    assert!(
+        t.iter().any(|x| x == "Remover") && t.iter().any(|x| x == "caixa gerada"),
+        "{t:?}"
+    );
+    assert!(t.iter().any(|x| x == "Remover caixa gerada"), "{t:?}");
+    assert!(t.iter().any(|x| x == "parafusos"), "{t:?}");
+
+    // remover a caixa gerada mantém o que foi desenhado à mão e desfaz com Ctrl+Z
+    a.molds.push(PlacedMold::new(mold::custom_component(
+        "Placa",
+        Vec3::new(40.0, 10.0, 25.0),
+    )));
+    a.run_step(flow::Step::Enclosure);
+    let auto = |a: &App| a.sk.views.iter().flatten().filter(|s| s.auto).count();
+    assert!(auto(&a) > 0);
+    a.clear_generated();
+    assert_eq!(auto(&a), 0);
+    assert_eq!(
+        a.history.undo.last().map(|h| h.rotulo.as_str()),
+        Some("Remover caixa gerada")
+    );
+}
+
+/// Os rótulos de duas linhas dos botões de remover cabem no botão (66 px).
+#[test]
+fn rotulos_de_remover_cabem_no_botao() {
+    let ctx = egui::Context::default();
+    let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        for linha in ["Remover", "caixa gerada", "parafusos"] {
+            let w = ui
+                .painter()
+                .layout_no_wrap(
+                    linha.to_string(),
+                    egui::FontId::proportional(11.0),
+                    egui::Color32::WHITE,
+                )
+                .size()
+                .x;
+            assert!(w <= 64.0, "{linha}: {w} px");
+        }
+    });
+}

@@ -236,7 +236,7 @@ na aba **Caixa**, escolha **Livre** (grupo Parafusos da tampa) e clique na vista
 Superior (ou numa face do 3D). Cada clique cria um poste com furo piloto na
 caixa e o furo passante com rebaixo na tampa. As posições aparecem como círculos
 na vista Superior, podem ser editadas ou removidas na lista da seção Parafusos
-do painel e são trazidas para dentro da cavidade se ficarem fora. **Limpar**
+do painel e são trazidas para dentro da cavidade se ficarem fora. **Remover parafusos**
 remove os parafusos livres. Dá para desligar os postes de canto e usar só os seus.
 
 ## Dobradiça

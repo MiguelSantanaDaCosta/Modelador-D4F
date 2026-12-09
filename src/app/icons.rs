@@ -439,18 +439,24 @@ pub(crate) fn command_button(
         } else {
             vis.text_color()
         };
+        // rótulo de uma ou duas linhas (`\n`); com duas, o ícone sobe um pouco
+        let linhas: Vec<&str> = label.split('\n').take(2).collect();
+        let icone_y = if linhas.len() > 1 { 17.0 } else { 21.0 };
         let icon_rect = Rect::from_center_size(
-            Pos2::new(rect.center().x, rect.min.y + 21.0),
+            Pos2::new(rect.center().x, rect.min.y + icone_y),
             Vec2::splat(26.0),
         );
         icon.paint(painter, icon_rect, color);
-        painter.text(
-            Pos2::new(rect.center().x, rect.max.y - 10.0),
-            egui::Align2::CENTER_CENTER,
-            label,
-            egui::FontId::proportional(11.0),
-            color,
-        );
+        let primeira_y = if linhas.len() > 1 { 41.0 } else { 52.0 };
+        for (i, linha) in linhas.iter().enumerate() {
+            painter.text(
+                Pos2::new(rect.center().x, rect.min.y + primeira_y + 12.0 * i as f32),
+                egui::Align2::CENTER_CENTER,
+                *linha,
+                egui::FontId::proportional(11.0),
+                color,
+            );
+        }
     }
     resp
 }

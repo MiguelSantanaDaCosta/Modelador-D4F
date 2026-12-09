@@ -120,9 +120,9 @@ Tabela: Botões da aba Caixa
 | Gerar | Nova caixa | `Box` | gera a caixa ao redor dos componentes marcados |
 | Gerar | Nova tampa | `Lid` | gera a tampa |
 | Gerar | Marcar tudo | `Mark` | marca todos os componentes como "na caixa" |
-| Gerar | Limpar | `Delete` | remove o que foi gerado |
+| Gerar | Remover caixa gerada | `Delete` | remove a caixa e a tampa geradas; o desenhado à mão fica (rótulo em duas linhas) |
 | Parafusos da tampa | Livre | `Screw` | ferramenta: clique na vista Superior para pôr um parafuso fora dos cantos |
-| Parafusos da tampa | Limpar | `Delete` | remove os parafusos livres |
+| Parafusos da tampa | Remover parafusos | `Delete` | remove os parafusos livres; os dos cantos continuam |
 | Tampa | Dobradiça | `Lid` | liga a dobradiça de pino |
 | Reforço | Cantos | `Polygon` | reforços nos cantos |
 | Fixação da caixa | Orelhas | `Fit` | orelhas para parafusar a caixa |
@@ -217,7 +217,7 @@ Tabela: Onde cada ícone aparece
 | `Join` | extrusão Saliência |
 | `Cut` | extrusão Corte |
 | `Rotate` | Girar 90° |
-| `Delete` | Excluir e os botões Limpar |
+| `Delete` | Excluir e os botões Remover caixa gerada e Remover parafusos |
 | `Undo` | Desfazer (região 2) |
 | `Redo` | Refazer (região 2) |
 | `Save` | Salvar (região 2 e aba Imprimir) |
