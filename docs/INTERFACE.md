@@ -260,7 +260,7 @@ De cima para baixo:
 
 ## 7. Faixa de fluxo, barra de vistas e dica (regiões 5, 6 e 7)
 
-**Faixa de fluxo.** Quatro etapas com círculos numerados: 1 Componentes, 2 Caixa, 3 Detalhes (opcional), 4 Imprimir. Círculo azul = etapa atual; círculo verde com marca = concluída; cinza = pendente. Clicar numa etapa abre a aba correspondente (clicar de novo recolhe a barra). O botão **Próximo: ...** à direita executa a próxima ação sugerida.
+**Faixa de fluxo.** Quatro etapas com círculos numerados: 1 Componentes, 2 Caixa, 3 Detalhes (opcional), 4 Imprimir. Círculo azul = etapa atual; círculo verde com marca = concluída; cinza = pendente. O estado vem só do modelo (função `flow::etapas`): sem componentes na caixa nenhuma etapa aparece concluída, e Detalhes só conta depois que a caixa foi gerada. Clicar numa etapa abre a aba correspondente (clicar de novo recolhe a barra). O botão **Próximo: ...** à direita executa a próxima ação sugerida.
 
 **Barra de vistas.**
 - **Superior, 3D, Frontal, Lateral:** clique mostra só aquela vista (tecla 1 a 4); clicar de novo volta ao layout. Arrastar o botão para a borda de outra vista encaixa a vista ali; soltar no centro troca as duas de lugar.

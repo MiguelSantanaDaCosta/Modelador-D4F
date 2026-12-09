@@ -69,39 +69,62 @@ impl Step {
     }
 }
 
-/// A etapa já foi cumprida?
-pub(crate) fn is_done(app: &App, step: Step) -> bool {
-    match step {
-        Step::Components => app.molds.iter().any(|m| m.boxed()),
-        Step::Enclosure => {
-            let auto = |sk: &crate::sketch::Sketches| sk.views.iter().flatten().any(|s| s.auto);
-            auto(&app.sk) && auto(&app.other_sk)
-        }
-        Step::Details => {
-            let manual = tree::counts(&app.sk).0 + tree::counts(&app.other_sk).0;
-            manual > 0
+/// O que o modelo diz sobre o trabalho feito. É o único insumo do estado das
+/// etapas: a regra fica numa função pura (`etapas`), testável sem interface.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Fatos {
+    /// Componentes marcados para entrar na caixa.
+    pub(crate) componentes_na_caixa: usize,
+    /// Caixa e tampa já geradas (formas automáticas nas duas vistas).
+    pub(crate) caixa_gerada: bool,
+    /// Formas desenhadas à mão ou recursos de detalhe ligados.
+    pub(crate) detalhes: bool,
+    /// O sólido atual já foi exportado.
+    pub(crate) exportado: bool,
+}
+
+impl Fatos {
+    pub(crate) fn do_app(app: &App) -> Self {
+        let auto = |sk: &crate::sketch::Sketches| sk.views.iter().flatten().any(|s| s.auto);
+        let manuais = tree::counts(&app.sk).0 + tree::counts(&app.other_sk).0;
+        Fatos {
+            componentes_na_caixa: app.molds.iter().filter(|m| m.boxed()).count(),
+            caixa_gerada: auto(&app.sk) && auto(&app.other_sk),
+            detalhes: manuais > 0
                 || !app.enc.lid_screws.is_empty()
                 || app.enc.ears.layout != enclosure::EarLayout::None
                 || app.enc.hinge.on
                 || app.enc.braces.on
-                || app.enc.edge_r >= 0.2
+                || app.enc.edge_r >= 0.2,
+            // exportou o sólido atual (mudar o desenho exige exportar de novo)
+            exportado: app.print.exported_version == Some(app.solid_version),
         }
-        // exportou o sólido atual (mudar o desenho exige exportar de novo)
-        Step::Print => app.print.exported_version == Some(app.solid_version),
+    }
+
+    fn feita(self, step: Step) -> bool {
+        match step {
+            Step::Components => self.componentes_na_caixa > 0,
+            Step::Enclosure => self.caixa_gerada,
+            // detalhes só valem sobre uma caixa que já existe
+            Step::Details => self.caixa_gerada && self.detalhes,
+            // só vale exportar o que foi gerado
+            Step::Print => self.caixa_gerada && self.exportado,
+        }
     }
 }
 
 /// Primeira etapa obrigatória ainda não cumprida.
-pub(crate) fn next_required(app: &App) -> Option<Step> {
+pub(crate) fn proxima_etapa(f: Fatos) -> Option<Step> {
     [Step::Components, Step::Enclosure, Step::Print]
         .into_iter()
-        .find(|s| !is_done(app, *s))
+        .find(|s| !f.feita(*s))
 }
 
-pub(crate) fn states(app: &App) -> [(Step, StepState); 4] {
-    let cur = next_required(app);
+/// Estado de cada etapa, a partir só dos fatos do modelo.
+pub(crate) fn etapas(f: Fatos) -> [(Step, StepState); 4] {
+    let cur = proxima_etapa(f);
     Step::ALL.map(|s| {
-        let st = if is_done(app, s) {
+        let st = if f.feita(s) {
             StepState::Done
         } else if cur == Some(s) {
             StepState::Current
@@ -110,6 +133,21 @@ pub(crate) fn states(app: &App) -> [(Step, StepState); 4] {
         };
         (s, st)
     })
+}
+
+/// A etapa já foi cumprida?
+#[cfg(test)]
+pub(crate) fn is_done(app: &App, step: Step) -> bool {
+    Fatos::do_app(app).feita(step)
+}
+
+/// Primeira etapa obrigatória ainda não cumprida.
+pub(crate) fn next_required(app: &App) -> Option<Step> {
+    proxima_etapa(Fatos::do_app(app))
+}
+
+pub(crate) fn states(app: &App) -> [(Step, StepState); 4] {
+    etapas(Fatos::do_app(app))
 }
 
 /// Rótulo do botão que executa a etapa.
@@ -466,6 +504,101 @@ mod tests {
             "Placa",
             Vec3::new(40.0, 10.0, 25.0),
         )));
+    }
+
+    /// P1: nenhuma combinação de fatos sem componentes e sem caixa mostra etapa
+    /// concluída (antes, um desenho à mão pintava "Detalhes" de verde).
+    #[test]
+    fn sem_componente_nem_caixa_nenhuma_etapa_fica_concluida() {
+        for detalhes in [false, true] {
+            for exportado in [false, true] {
+                let f = Fatos {
+                    componentes_na_caixa: 0,
+                    caixa_gerada: false,
+                    detalhes,
+                    exportado,
+                };
+                let st = etapas(f);
+                assert!(
+                    st.iter().all(|(_, s)| *s != StepState::Done),
+                    "{f:?} -> {st:?}"
+                );
+                assert_eq!(st[0], (Step::Components, StepState::Current));
+            }
+        }
+        assert_eq!(etapas(Fatos::default())[0].1, StepState::Current);
+    }
+
+    #[test]
+    fn etapas_por_tabela_de_fatos() {
+        use StepState::*;
+        let casos = [
+            // componente marcado, sem caixa: falta a caixa
+            (
+                Fatos {
+                    componentes_na_caixa: 2,
+                    ..Fatos::default()
+                },
+                [Done, Current, Pending, Pending],
+            ),
+            // caixa gerada: falta imprimir; detalhes seguem opcionais
+            (
+                Fatos {
+                    componentes_na_caixa: 1,
+                    caixa_gerada: true,
+                    ..Fatos::default()
+                },
+                [Done, Done, Pending, Current],
+            ),
+            // detalhe feito
+            (
+                Fatos {
+                    componentes_na_caixa: 1,
+                    caixa_gerada: true,
+                    detalhes: true,
+                    exportado: false,
+                },
+                [Done, Done, Done, Current],
+            ),
+            // tudo
+            (
+                Fatos {
+                    componentes_na_caixa: 1,
+                    caixa_gerada: true,
+                    detalhes: true,
+                    exportado: true,
+                },
+                [Done, Done, Done, Done],
+            ),
+            // "exportado" sem caixa não conta
+            (
+                Fatos {
+                    exportado: true,
+                    ..Fatos::default()
+                },
+                [Current, Pending, Pending, Pending],
+            ),
+        ];
+        for (f, esperado) in casos {
+            let st: Vec<StepState> = etapas(f).iter().map(|(_, s)| *s).collect();
+            assert_eq!(st, esperado, "{f:?}");
+        }
+    }
+
+    #[test]
+    fn desenho_a_mao_sem_componentes_nao_conclui_detalhes() {
+        let mut a = app();
+        a.sk.views[0].push(crate::sketch::Shape::new(
+            crate::sketch::Geometry::Rect {
+                min: Vec2::new(0.0, 0.0),
+                max: Vec2::new(10.0, 10.0),
+                corner: crate::sketch::Corner::default(),
+            },
+            Op::Add,
+        ));
+        assert!(Fatos::do_app(&a).detalhes, "o fato existe");
+        assert!(!is_done(&a, Step::Details), "mas a etapa não se conclui");
+        assert!(states(&a).iter().all(|(_, s)| *s != StepState::Done));
     }
 
     #[test]
