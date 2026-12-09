@@ -6,7 +6,7 @@ subtitulo: design, posição dos componentes e ícones
 natureza: Documentação técnica da interface gráfica do programa Modelador 3D, parte integrante da documentação do software.
 local: Brasil
 ano: 2026
-resumo: Descreve a interface gráfica do Modelador 3D, programa para projetar caixas e suportes impressos em 3D a partir de projetos de eletrônica. O documento apresenta os princípios de design, a paleta de cores, a tipografia e as medidas; o mapa numerado das dez regiões da tela; a barra de comandos de cada aba, com o catálogo dos 36 ícones; o painel lateral, as vistas bidimensionais e tridimensional, o painel de formas, a barra de status, as janelas e os menus. As imagens são geradas pelo próprio programa e verificadas por testes automáticos, de modo que o texto acompanha o que está implementado.
+resumo: Descreve a interface gráfica do Modelador 3D, programa para projetar caixas e suportes impressos em 3D a partir de projetos de eletrônica. O documento apresenta os princípios de design, a paleta de cores, a tipografia e as medidas; o mapa numerado das dez regiões da tela; a barra de comandos de cada aba, com o catálogo dos 49 ícones; o painel lateral, as vistas bidimensionais e tridimensional, o painel de formas, a barra de status, as janelas e os menus. As imagens são geradas pelo próprio programa e verificadas por testes automáticos, de modo que o texto acompanha o que está implementado.
 palavras_chave: interface gráfica; documentação de software; impressão 3D; projeto de caixas; ícones
 fonte: Fonte: elaborado pela equipe do projeto (2026).
 fonte_figuras: Fonte: captura de tela do programa Modelador 3D (2026).
@@ -117,17 +117,17 @@ Tabela: Botões da aba Caixa
 
 | Grupo | Botão | Ícone | O que faz |
 |---|---|---|---|
-| Gerar | Nova caixa | `Box` | gera a caixa ao redor dos componentes marcados |
-| Gerar | Nova tampa | `Lid` | gera a tampa |
+| Gerar | Nova caixa | `NewBox` | gera a caixa ao redor dos componentes marcados |
+| Gerar | Nova tampa | `NewLid` | gera a tampa |
 | Gerar | Marcar tudo | `Mark` | marca todos os componentes como "na caixa" |
-| Gerar | Remover caixa gerada | `Delete` | remove a caixa e a tampa geradas; o desenhado à mão fica (rótulo em duas linhas) |
-| Parafusos da tampa | Livre | `Screw` | ferramenta: clique na vista Superior para pôr um parafuso fora dos cantos |
-| Parafusos da tampa | Remover parafusos | `Delete` | remove os parafusos livres; os dos cantos continuam |
-| Tampa | Dobradiça | `Lid` | liga a dobradiça de pino |
-| Reforço | Cantos | `Polygon` | reforços nos cantos |
-| Fixação da caixa | Orelhas | `Fit` | orelhas para parafusar a caixa |
-| Em volta de | Só este | `Chip` | caixa só em volta do componente selecionado |
-| Em volta de | Todos | `Library` | volta a incluir todos |
+| Gerar | Remover caixa gerada | `RemoveBox` | remove a caixa e a tampa geradas; o desenhado à mão fica (rótulo em duas linhas) |
+| Parafusos da tampa | Livre | `FreeScrew` | ferramenta: clique na vista Superior para pôr um parafuso fora dos cantos |
+| Parafusos da tampa | Remover parafusos | `RemoveScrews` | remove os parafusos livres; os dos cantos continuam |
+| Tampa | Dobradiça | `Hinge` | liga a dobradiça de pino |
+| Reforço | Cantos | `Corner` | reforços nos cantos |
+| Fixação da caixa | Orelhas | `Ear` | orelhas para parafusar a caixa |
+| Em volta de | Só este | `FocusChip` | caixa só em volta do componente selecionado |
+| Em volta de | Todos | `AllChips` | volta a incluir todos |
 | Peça ativa | Caixa / Tampa | `Box` / `Lid` | escolhe qual peça aparece e recebe as edições |
 | Visualizar | Montagem | `Assembly` | mostra a outra peça montada, com explosão |
 
@@ -177,7 +177,7 @@ Tabela: Botões da aba Avaliar
 | Grupo | Botão | Ícone | O que faz |
 |---|---|---|---|
 | Avaliar | Espessura | `Thickness` | mede a menor espessura de parede e marca regiões finas no 3D |
-| Impressão | Verificar | `Mark` | balanços, detalhes pequenos, folgas e interferências |
+| Impressão | Verificar | `Checklist` | balanços, detalhes pequenos, folgas e interferências |
 | Exibição | Arame | `Wireframe` | alterna o 3D em arame |
 | Exibição | Projeções | `Projection` | mostra as formas de uma vista nas outras |
 | Exibição | Enquadrar | `Fit` | enquadra tudo nas vistas |
@@ -190,14 +190,14 @@ Tabela: Botões da aba Imprimir
 
 | Grupo | Botão | Ícone | O que faz |
 |---|---|---|---|
-| Exportar | STL | `Export` | grava o STL |
-| Exportar | 3MF | `Export` | grava o 3MF com cor |
+| Exportar | STL | `ExportStl` | grava o STL |
+| Exportar | 3MF | `Export3mf` | grava o 3MF com cor |
 | Projeto | Salvar | `Save` | salva o projeto (pergunta antes de substituir um arquivo que já existe) |
 | Projeto | Abrir | `Open` | abre um projeto |
 
 ## 5. Catálogo de ícones
 
-Todos os ícones do programa, desenhados com traços simples (coordenadas de 0 a 1, redimensionáveis). Cor normal = texto; selecionado = azul de destaque; indisponível = cinza.
+Todos os ícones do programa (49), cada ação com um desenho só dela, desenhados com traços simples (coordenadas de 0 a 1, redimensionáveis). Cor normal = texto; selecionado = azul de destaque; indisponível = cinza.
 
 ![Catálogo de ícones](capturas/interface-icones.png)
 
@@ -209,15 +209,15 @@ Tabela: Onde cada ícone aparece
 | `Rect` | ferramenta Retângulo; tile "Caixa" do painel Formas |
 | `Circle` | ferramenta Círculo; tile "Cilindro" |
 | `Slot` | ferramenta Ranhura; tile "Ranhura" |
-| `Polygon` | ferramenta Polígono; reforço de Cantos; tiles "Hexágono" e "Polígono" |
+| `Polygon` | ferramenta Polígono; tiles "Hexágono" e "Polígono" do painel Formas |
 | `Triangle` | tile "Triângulo" do painel Formas |
 | `Polyline` | ferramenta Polilinha |
 | `Guide` | ferramenta Construção |
 | `Base` | extrusão Base |
 | `Join` | extrusão Saliência |
 | `Cut` | extrusão Corte |
-| `Rotate` | Girar 90° |
-| `Delete` | Excluir e os botões Remover caixa gerada e Remover parafusos |
+| `Rotate` | Girar 90° (forma) e Girar em X, Y, Z (objetos) |
+| `Delete` | Excluir (formas e objetos) |
 | `Undo` | Desfazer (região 2) |
 | `Redo` | Refazer (região 2) |
 | `Save` | Salvar (região 2 e aba Imprimir) |
@@ -226,21 +226,34 @@ Tabela: Onde cada ícone aparece
 | `Text` | acabamento de texto |
 | `Vent` | acabamento de ventilação |
 | `Dots` | acabamento de textura |
-| `Screw` | Fixação e parafuso Livre |
-| `Box` | Nova caixa e peça ativa Caixa |
-| `Lid` | Nova tampa, Dobradiça e peça ativa Tampa |
-| `Mark` | Marcar tudo e Verificar |
+| `Screw` | Fixação (parafuso visto de lado) |
+| `Box` | peça ativa Caixa (caixa aberta) |
+| `Lid` | peça ativa Tampa |
+| `Mark` | Marcar tudo (caixa de seleção marcada) |
 | `Assembly` | Montagem |
-| `Chip` | Moldes e "Só este" |
-| `Library` | Biblioteca e "Todos" |
+| `Chip` | Moldes |
+| `Library` | Biblioteca |
 | `Thickness` | Espessura |
 | `Wireframe` | Arame |
 | `Projection` | Projeções |
-| `Fit` | Enquadrar e Orelhas |
-| `Export` | STL e 3MF |
+| `Fit` | Enquadrar (todas as vistas) |
+| `ExportStl` | Exportar STL |
 | `Duplicate` | duplicar objeto 3D |
 | `Floor` | assentar objeto no plano |
-| `Object` | Objetos 3D |
+| `Object` | Objetos 3D (malha facetada) |
+| `Hinge` | Dobradiça |
+| `Ear` | Orelhas |
+| `Corner` | reforço de Cantos |
+| `Checklist` | Verificar (lista com vistos) |
+| `AllChips` | "Todos" (volta a incluir todos os componentes) |
+| `FocusChip` | "Só este" (caixa só em volta de um componente) |
+| `NewBox` | Nova caixa (caixa com sinal de mais) |
+| `NewLid` | Nova tampa (tampa com sinal de mais) |
+| `RemoveBox` | Remover caixa gerada (caixa com X) |
+| `RemoveScrews` | Remover parafusos (parafuso com X) |
+| `FreeScrew` | parafuso Livre (alvo que marca a posição) |
+| `Export3mf` | Exportar 3MF |
+| `FitSel` | Enquadrar a seleção (painel de objetos) |
 
 ## 6. Painel lateral esquerdo (região 4)
 

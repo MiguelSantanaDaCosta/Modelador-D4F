@@ -259,14 +259,14 @@ impl App {
     }
 
     pub(super) fn object_actions(&mut self, ui: &mut egui::Ui) {
-        use super::super::icons::{Icon, icon_label_button};
+        use super::super::icons::{Acao, icon_label_button};
         ui.add_space(2.0);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(5.0, 5.0);
             for (name, axis) in [("X", Vec3::X), ("Y", Vec3::Y), ("Z", Vec3::Z)] {
                 if icon_label_button(
                     ui,
-                    Icon::Rotate,
+                    Acao::Girar.icone(),
                     name,
                     &format!("Girar 90° em torno do eixo {name}"),
                 )
@@ -277,7 +277,7 @@ impl App {
             }
             if icon_label_button(
                 ui,
-                Icon::Floor,
+                Acao::Assentar.icone(),
                 "Assentar",
                 "Apoiar a seleção no plano Y = 0",
             )
@@ -285,14 +285,19 @@ impl App {
             {
                 self.drop_objects_to_floor();
             }
-            if icon_label_button(ui, Icon::Fit, "Enquadrar", "Ajustar as vistas só à seleção")
-                .clicked()
+            if icon_label_button(
+                ui,
+                Acao::EnquadrarSelecao.icone(),
+                "Enquadrar",
+                "Ajustar as vistas só à seleção",
+            )
+            .clicked()
             {
                 self.focus_selection();
             }
             if icon_label_button(
                 ui,
-                Icon::Duplicate,
+                Acao::Duplicar.icone(),
                 "Duplicar",
                 "Duplicar a seleção (Ctrl+D)",
             )
@@ -300,7 +305,13 @@ impl App {
             {
                 self.duplicate_objects();
             }
-            if icon_label_button(ui, Icon::Delete, "Excluir", "Excluir a seleção (Del)").clicked()
+            if icon_label_button(
+                ui,
+                Acao::Excluir.icone(),
+                "Excluir",
+                "Excluir a seleção (Del)",
+            )
+            .clicked()
             {
                 self.delete_objects();
             }

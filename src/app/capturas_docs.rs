@@ -245,8 +245,8 @@ fn gerar_imagens_da_interface() {
     // 3. catálogo de ícones
     let mut app = App::new();
     app.fz.rx = None;
-    let (_, d, w, _) = renderizar(app, 1000.0, 560.0, Some(catalogo_de_icones));
-    salvar_recorte(&d, w, 0, 0, w, 560, &saida.join("interface-icones.png"));
+    let (_, d, w, _) = renderizar(app, 1000.0, 640.0, Some(catalogo_de_icones));
+    salvar_recorte(&d, w, 0, 0, w, 640, &saida.join("interface-icones.png"));
     println!("OK interface");
 }
 

@@ -1,6 +1,6 @@
 //! Barra de comandos em abas (estilo SolidWorks) e barra de status.
 
-use super::icons::{ACCENT, Icon, command_button, icon_button};
+use super::icons::{ACCENT, Acao, Icon, command_button, icon_button};
 use super::*;
 use crate::finish::FinishKind;
 
@@ -185,13 +185,14 @@ impl App {
                 {
                     self.chrome.show_shapes = !self.chrome.show_shapes;
                 }
-                if icon_button(ui, Icon::Save, "Salvar projeto (Ctrl+S)", true).clicked() {
+                if icon_button(ui, Acao::Salvar.icone(), "Salvar projeto (Ctrl+S)", true).clicked()
+                {
                     self.save_project();
                 }
                 // Abrir fica sempre à vista, em qualquer aba: um clique abre o seletor
                 if icon_button(
                     ui,
-                    Icon::Open,
+                    Acao::Abrir.icone(),
                     "Abrir projeto: escolhe o arquivo na janela do sistema",
                     self.dialog.is_none(),
                 )
@@ -202,7 +203,7 @@ impl App {
                 }
                 if icon_button(
                     ui,
-                    Icon::Redo,
+                    Acao::Refazer.icone(),
                     &self.dica_refazer(),
                     !self.history.redo.is_empty(),
                 )
@@ -212,7 +213,7 @@ impl App {
                 }
                 if icon_button(
                     ui,
-                    Icon::Undo,
+                    Acao::Desfazer.icone(),
                     &self.dica_desfazer(),
                     !self.history.undo.is_empty(),
                 )
@@ -264,49 +265,49 @@ impl App {
         group(ui, "Esboço", |ui| {
             self.tool_button(
                 ui,
-                Icon::Select,
+                Acao::Selecionar.icone(),
                 "Selecionar",
                 Tool::Select,
                 "Selecionar e mover formas e componentes",
             );
             self.tool_button(
                 ui,
-                Icon::Rect,
+                Acao::Retangulo.icone(),
                 "Retângulo",
                 Tool::Rect,
                 "Clique 2 cantos (ou arraste) para desenhar um retângulo",
             );
             self.tool_button(
                 ui,
-                Icon::Circle,
+                Acao::Circulo.icone(),
                 "Círculo",
                 Tool::Circle,
                 "Clique no centro e na borda (ou arraste)",
             );
             self.tool_button(
                 ui,
-                Icon::Slot,
+                Acao::Ranhura.icone(),
                 "Ranhura",
                 Tool::Slot,
                 "Ranhura (slot): arraste entre os centros das pontas; a largura fica no painel",
             );
             self.tool_button(
                 ui,
-                Icon::Polygon,
+                Acao::Poligono.icone(),
                 "Polígono",
                 Tool::Polygon,
                 "Arraste do centro até um vértice; os lados ficam no painel",
             );
             self.tool_button(
                 ui,
-                Icon::Polyline,
+                Acao::Polilinha.icone(),
                 "Polilinha",
                 Tool::Poly,
                 "Clique nos pontos; Enter ou clicar no primeiro ponto fecha",
             );
             self.tool_button(
                 ui,
-                Icon::Guide,
+                Acao::Construcao.icone(),
                 "Construção",
                 Tool::Guide,
                 "Linha de construção: auxiliar tracejada com snap; não entra no sólido",
@@ -314,9 +315,17 @@ impl App {
         });
         group(ui, "Extrusão", |ui| {
             for (op, icon, hint) in [
-                (Op::Add, Icon::Base, "volume principal da peça"),
-                (Op::Join, Icon::Join, "pino ou reforço unido ao volume"),
-                (Op::Cut, Icon::Cut, "furo ou recorte que remove material"),
+                (Op::Add, Acao::Base.icone(), "volume principal da peça"),
+                (
+                    Op::Join,
+                    Acao::Saliencia.icone(),
+                    "pino ou reforço unido ao volume",
+                ),
+                (
+                    Op::Cut,
+                    Acao::Corte.icone(),
+                    "furo ou recorte que remove material",
+                ),
             ] {
                 if command_button(ui, icon, op.short(), self.new_op == op, true)
                     .on_hover_text(format!("{}: {hint}", op.label()))
@@ -329,7 +338,7 @@ impl App {
         group(ui, "Editar", |ui| {
             if command_button(
                 ui,
-                Icon::Rotate,
+                Acao::Girar.icone(),
                 "Girar 90°",
                 false,
                 self.selected.is_some(),
@@ -340,7 +349,7 @@ impl App {
                 self.rotate_selected();
             }
             let can_delete = self.selected.is_some() || self.sel_guide.is_some();
-            if command_button(ui, Icon::Delete, "Excluir", false, can_delete)
+            if command_button(ui, Acao::Excluir.icone(), "Excluir", false, can_delete)
                 .on_hover_text("Exclui a seleção (Del)")
                 .clicked()
             {
@@ -353,14 +362,14 @@ impl App {
         group(ui, "Cortes e furos", |ui| {
             self.tool_button(
                 ui,
-                Icon::HoleOnFace,
+                Acao::FuroNaFace.icone(),
                 "Furo/corte",
                 Tool::Cut3d,
                 "Furo ou corte na face: clique numa face do 3D para furar ou abrir uma janela",
             );
             self.tool_button(
                 ui,
-                Icon::Screw,
+                Acao::Fixacao.icone(),
                 "Fixação",
                 Tool::Feature,
                 "Fixação: poste, furo de parafuso ou encaixe ligado à face clicada",
@@ -369,18 +378,23 @@ impl App {
         group(ui, "Detalhes", |ui| {
             for (icon, name, kind, hint) in [
                 (
-                    Icon::Text,
+                    Acao::Texto.icone(),
                     "Texto",
                     FinishKind::Text,
                     "Texto gravado ou em relevo",
                 ),
                 (
-                    Icon::Vent,
+                    Acao::Ventilacao.icone(),
                     "Ventilação",
                     FinishKind::Slots,
                     "Grade de fendas",
                 ),
-                (Icon::Dots, "Textura", FinishKind::Dots, "Grade de pontos"),
+                (
+                    Acao::Textura.icone(),
+                    "Textura",
+                    FinishKind::Dots,
+                    "Grade de pontos",
+                ),
             ] {
                 let on = self.tool == Tool::Finish && self.finish.kind == kind;
                 if command_button(ui, icon, name, on, true)
@@ -401,27 +415,33 @@ impl App {
 
     fn ribbon_enclosure(&mut self, ui: &mut Ui) {
         group(ui, "Gerar", |ui| {
-            if command_button(ui, Icon::Box, "Nova caixa", false, true)
+            if command_button(ui, Acao::NovaCaixa.icone(), "Nova caixa", false, true)
                 .on_hover_text("Gera a caixa ao redor dos componentes")
                 .clicked()
             {
                 self.generate_enclosure(enclosure::Part::Base, true);
                 self.focus_content();
             }
-            if command_button(ui, Icon::Lid, "Nova tampa", false, true)
+            if command_button(ui, Acao::NovaTampa.icone(), "Nova tampa", false, true)
                 .on_hover_text("Gera a tampa com borda de encaixe")
                 .clicked()
             {
                 self.generate_enclosure(enclosure::Part::Lid, true);
                 self.focus_content();
             }
-            if command_button(ui, Icon::Mark, "Marcar tudo", false, !self.molds.is_empty())
-                .on_hover_text("Gera caixa e tampa com as portas, telas e parafusos marcados")
-                .clicked()
+            if command_button(
+                ui,
+                Acao::MarcarTudo.icone(),
+                "Marcar tudo",
+                false,
+                !self.molds.is_empty(),
+            )
+            .on_hover_text("Gera caixa e tampa com as portas, telas e parafusos marcados")
+            .clicked()
             {
                 self.mark_on_box();
             }
-            if command_button(ui, Icon::Delete, "Remover\ncaixa gerada", false, true)
+            if command_button(ui, Acao::RemoverCaixaGerada.icone(), "Remover\ncaixa gerada", false, true)
                 .on_hover_text("Remove a caixa e a tampa geradas automaticamente; as formas desenhadas à mão ficam (Ctrl+Z desfaz)")
                 .clicked()
             {
@@ -431,14 +451,14 @@ impl App {
         group(ui, "Parafusos da tampa", |ui| {
             self.tool_button(
                 ui,
-                Icon::Screw,
+                Acao::ParafusoLivre.icone(),
                 "Livre",
                 Tool::LidScrew,
                 "Parafuso livre: clique na vista Superior (ou numa face do 3D) para pôr um poste na caixa e o furo na tampa",
             );
             if command_button(
                 ui,
-                Icon::Delete,
+                Acao::RemoverParafusos.icone(),
                 "Remover\nparafusos",
                 false,
                 !self.enc.lid_screws.is_empty(),
@@ -454,7 +474,7 @@ impl App {
         });
         group(ui, "Tampa", |ui| {
             let on = self.enc.hinge.on;
-            if command_button(ui, Icon::Lid, "Dobradiça", on, true)
+            if command_button(ui, Acao::Dobradica.icone(), "Dobradiça", on, true)
                 .on_hover_text("Dobradiça de pino na parede de trás (ajustes na seção Dobradiça)")
                 .clicked()
             {
@@ -463,7 +483,7 @@ impl App {
         });
         group(ui, "Reforço", |ui| {
             let on = self.enc.braces.on;
-            if command_button(ui, Icon::Polygon, "Cantos", on, true)
+            if command_button(ui, Acao::Cantos.icone(), "Cantos", on, true)
                 .on_hover_text("Reforços triangulares (cotovelos) nos cantos internos da caixa")
                 .clicked()
             {
@@ -472,7 +492,7 @@ impl App {
         });
         group(ui, "Fixação da caixa", |ui| {
             let on = self.enc.ears.layout != enclosure::EarLayout::None;
-            if command_button(ui, Icon::Fit, "Orelhas", on, true)
+            if command_button(ui, Acao::Orelhas.icone(), "Orelhas", on, true)
                 .on_hover_text("Abas com furo para parafusar a caixa numa superfície (ajustes na seção Orelhas de fixação)")
                 .clicked()
             {
@@ -485,23 +505,29 @@ impl App {
         });
         group(ui, "Em volta de", |ui| {
             let sel = self.sel_mold.filter(|i| *i < self.molds.len());
-            if command_button(ui, Icon::Chip, "Só este", false, sel.is_some())
+            if command_button(ui, Acao::SoEste.icone(), "Só este", false, sel.is_some())
                 .on_hover_text("Moldar a caixa só em volta do componente selecionado")
                 .clicked()
             {
                 self.box_around_only(sel.unwrap());
             }
-            if command_button(ui, Icon::Library, "Todos", false, !self.molds.is_empty())
-                .on_hover_text("Moldar a caixa em volta de todos os componentes visíveis")
-                .clicked()
+            if command_button(
+                ui,
+                Acao::Todos.icone(),
+                "Todos",
+                false,
+                !self.molds.is_empty(),
+            )
+            .on_hover_text("Moldar a caixa em volta de todos os componentes visíveis")
+            .clicked()
             {
                 self.box_around_all();
             }
         });
         group(ui, "Peça ativa", |ui| {
             for (part, icon, name) in [
-                (enclosure::Part::Base, Icon::Box, "Caixa"),
-                (enclosure::Part::Lid, Icon::Lid, "Tampa"),
+                (enclosure::Part::Base, Acao::PecaCaixa.icone(), "Caixa"),
+                (enclosure::Part::Lid, Acao::PecaTampa.icone(), "Tampa"),
             ] {
                 if command_button(ui, icon, name, self.enc_part == part, true)
                     .on_hover_text("Recebe os recortes manuais e a exportação")
@@ -512,9 +538,15 @@ impl App {
             }
         });
         group(ui, "Visualizar", |ui| {
-            if command_button(ui, Icon::Assembly, "Montagem", self.view3d.assembly, true)
-                .on_hover_text("Mostra caixa e tampa montadas")
-                .clicked()
+            if command_button(
+                ui,
+                Acao::Montagem.icone(),
+                "Montagem",
+                self.view3d.assembly,
+                true,
+            )
+            .on_hover_text("Mostra caixa e tampa montadas")
+            .clicked()
             {
                 self.view3d.assembly = !self.view3d.assembly;
             }
@@ -525,7 +557,7 @@ impl App {
         group(ui, "Componentes", |ui| {
             if command_button(
                 ui,
-                Icon::Library,
+                Acao::Biblioteca.icone(),
                 "Biblioteca",
                 self.tab == Tab::Fritz,
                 true,
@@ -535,15 +567,21 @@ impl App {
             {
                 self.side_tab_button(Tab::Fritz);
             }
-            if command_button(ui, Icon::Chip, "Moldes", self.tab == Tab::Molds, true)
-                .on_hover_text("Posição, medidas e conectores dos componentes no projeto")
-                .clicked()
+            if command_button(
+                ui,
+                Acao::Moldes.icone(),
+                "Moldes",
+                self.tab == Tab::Molds,
+                true,
+            )
+            .on_hover_text("Posição, medidas e conectores dos componentes no projeto")
+            .clicked()
             {
                 self.side_tab_button(Tab::Molds);
             }
             if command_button(
                 ui,
-                Icon::Object,
+                Acao::Objetos3d.icone(),
                 "Objetos 3D",
                 self.tab == Tab::Objects,
                 true,
@@ -560,7 +598,7 @@ impl App {
         group(ui, "Avaliar", |ui| {
             if command_button(
                 ui,
-                Icon::Thickness,
+                Acao::Espessura.icone(),
                 "Espessura",
                 false,
                 self.solid.is_some(),
@@ -572,7 +610,7 @@ impl App {
             }
         });
         group(ui, "Impressão", |ui| {
-            if command_button(ui, Icon::Mark, "Verificar", false, self.solid.is_some())
+            if command_button(ui, Acao::Verificar.icone(), "Verificar", false, self.solid.is_some())
                 .on_hover_text("Balanços sem apoio, detalhes pequenos, folgas, interferência, espessura e orientação")
                 .clicked()
             {
@@ -581,15 +619,21 @@ impl App {
             }
         });
         group(ui, "Exibição", |ui| {
-            if command_button(ui, Icon::Wireframe, "Arame", self.view3d.wireframe, true)
-                .on_hover_text("Mostra só as arestas no 3D")
-                .clicked()
+            if command_button(
+                ui,
+                Acao::Arame.icone(),
+                "Arame",
+                self.view3d.wireframe,
+                true,
+            )
+            .on_hover_text("Mostra só as arestas no 3D")
+            .clicked()
             {
                 self.view3d.wireframe = !self.view3d.wireframe;
             }
             if command_button(
                 ui,
-                Icon::Projection,
+                Acao::Projecoes.icone(),
                 "Projeções",
                 self.show_projections,
                 true,
@@ -599,7 +643,7 @@ impl App {
             {
                 self.show_projections = !self.show_projections;
             }
-            if command_button(ui, Icon::Fit, "Enquadrar", false, true)
+            if command_button(ui, Acao::Enquadrar.icone(), "Enquadrar", false, true)
                 .on_hover_text("Ajusta todas as vistas ao conteúdo")
                 .clicked()
             {
@@ -610,27 +654,39 @@ impl App {
 
     fn ribbon_print(&mut self, ui: &mut Ui) {
         group(ui, "Exportar", |ui| {
-            if command_button(ui, Icon::Export, "STL", false, self.solid.is_some())
-                .on_hover_text("Exporta o sólido da peça ativa em STL")
-                .clicked()
+            if command_button(
+                ui,
+                Acao::ExportarStl.icone(),
+                "STL",
+                false,
+                self.solid.is_some(),
+            )
+            .on_hover_text("Exporta o sólido da peça ativa em STL")
+            .clicked()
             {
                 self.export(false);
             }
-            if command_button(ui, Icon::Export, "3MF", false, self.solid.is_some())
-                .on_hover_text("Exporta o sólido da peça ativa em 3MF")
-                .clicked()
+            if command_button(
+                ui,
+                Acao::Exportar3mf.icone(),
+                "3MF",
+                false,
+                self.solid.is_some(),
+            )
+            .on_hover_text("Exporta o sólido da peça ativa em 3MF")
+            .clicked()
             {
                 self.export(true);
             }
         });
         group(ui, "Projeto", |ui| {
-            if command_button(ui, Icon::Save, "Salvar", false, true)
+            if command_button(ui, Acao::Salvar.icone(), "Salvar", false, true)
                 .on_hover_text("Salva o projeto (Ctrl+S)")
                 .clicked()
             {
                 self.save_project();
             }
-            if command_button(ui, Icon::Open, "Abrir", false, true)
+            if command_button(ui, Acao::Abrir.icone(), "Abrir", false, true)
                 .on_hover_text("Abre o projeto do caminho definido na aba Imprimir")
                 .clicked()
             {
