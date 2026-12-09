@@ -378,8 +378,12 @@ impl App {
                     .strong()
                     .color(ACCENT),
             );
-            ui.label(format!("{}{progress}", tool_hint(self.tool)));
-            if !esc.is_empty() {
+            // digitando uma medida, a faixa cede o lugar à leitura (sem quebrar linha)
+            let digitando = self.leitura_atual().is_some();
+            if !digitando {
+                ui.label(format!("{}{progress}", tool_hint(self.tool)));
+            }
+            if !esc.is_empty() && !digitando {
                 ui.label(egui::RichText::new(format!("·  {esc}")).weak());
             }
             if self.editando() {
@@ -391,8 +395,22 @@ impl App {
                         .monospace()
                         .color(ACCENT),
                 );
+                // como a medida será lida, antes do Enter (P15)
+                if let Some(l) = self.leitura_atual() {
+                    ui.label(egui::RichText::new(format!("=  lido como {l}")).strong());
+                    if self.chrome.cmd.buf.contains(',') {
+                        ui.label(
+                            egui::RichText::new(
+                                "(a vírgula separa os dois valores; decimal é ponto: 40.5)",
+                            )
+                            .weak(),
+                        );
+                    }
+                }
             } else if self.draft.is_some() || self.poly.is_some() {
-                ui.label(egui::RichText::new("·  digite a medida (ex.: 40,20) e Enter").weak());
+                ui.label(
+                    egui::RichText::new("·  digite a medida (ex.: 40,20 ou 40x20) e Enter").weak(),
+                );
             }
         });
     }

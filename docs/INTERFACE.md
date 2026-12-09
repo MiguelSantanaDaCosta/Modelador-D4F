@@ -27,7 +27,7 @@ A janela padrão tem 1500 por 900 pixels e usa tema escuro. Toda a interface é 
 - **Clicar de novo desliga.** Ferramenta ativa, aba ativa, forma selecionada: um segundo clique tira a seleção.
 - **Três vistas mais o 3D, sempre juntas.** O 3D só aparece quando as vistas desenhadas bastam para defini-lo.
 - **Texto onde o ícone não basta.** Todo botão grande tem ícone e nome; a dica completa aparece ao passar o mouse.
-- **Teclado como no AutoCAD.** Digitar comandos (REC, C, L, M, CO, ZE...) e medidas (40,20) funciona sem clicar em campo nenhum.
+- **Teclado como no AutoCAD.** Digitar comandos (REC, C, L, M, CO, ZE...) e medidas (40,20 ou 40x20) funciona sem clicar em campo nenhum.
 - **Nada trava.** Tarefas lentas rodam em segundo plano com botão Cancelar na barra de status.
 
 ### Cores, fontes e medidas
@@ -309,7 +309,7 @@ Aparece nas abas Esboço e Recursos (botão **Formas** liga e desliga). Mostra o
 
 ## 12. Teclado e comandos
 
-Atalhos de uma tecla e comandos digitados (REC, C, L, SL, POL, XL, M, CO, MI, O, F, CHA, TR, EX, ZE, ZW, U, DEL, OS, ISO...) estão na Ajuda (F1) e em `FUNCIONALIDADES.md`. Medidas digitadas com um desenho em andamento: `40,20`, `15`, `10<45`, `D 12`.
+Atalhos de uma tecla e comandos digitados (REC, C, L, SL, POL, XL, M, CO, MI, O, F, CHA, TR, EX, ZE, ZW, U, DEL, OS, ISO...) estão na Ajuda (F1) e em `FUNCIONALIDADES.md`. Medidas digitadas com um desenho em andamento: `40,20` (também `40;20` e `40x20`), `15`, `10<45`, `D 12`. A vírgula separa os dois valores (largura e altura); o separador decimal é o ponto (`40.5`). Antes do Enter, a faixa de dicas mostra **Lido como:** com a interpretação (por exemplo, `40,5` aparece como "40 × 5 mm" num retângulo, "raio 12 mm" num círculo, "30 mm a 45°" numa linha), para que ninguém crie uma forma errada por engano.
 
 ## Manutenção deste documento
 

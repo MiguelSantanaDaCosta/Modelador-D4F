@@ -95,7 +95,7 @@ pub(crate) const CENARIOS: &[(&str, &str, &str)] = &[
     (
         "linha-de-comando",
         "Linha de comando e medidas digitadas",
-        "Digite REC, C, L, SL, POL, XL, ZE, ZW, U, DEL, OS, ISO… e Enter. Com um desenho em andamento digite medidas: 40,20 · 15 · 10<45 · D 12. #x,y marca o ponto inicial. Enter sozinho repete o último comando.",
+        "Digite REC, C, L, SL, POL, XL, ZE, ZW, U, DEL, OS, ISO… e Enter. Com um desenho em andamento digite medidas: 40,20 (ou 40;20, 40x20) · 15 · 10<45 · D 12; antes do Enter a faixa de dicas mostra como a medida será lida (40,5 vira 40 × 5 mm; o decimal é o ponto: 40.5). #x,y marca o ponto inicial. Enter sozinho repete o último comando.",
     ),
     (
         "camadas",
@@ -295,7 +295,7 @@ pub(crate) fn aplicar(app: &mut App, nome: &str) -> Result<(), String> {
             app.set_tool(Tool::Rect);
             app.draft = Some((ViewKind::Top, Vec2::new(10.0, -10.0)));
             app.chrome.hover_sim = Some((ViewKind::Top, Vec2::new(50.0, -30.0)));
-            app.chrome.cmd.buf = "40,20".into();
+            app.chrome.cmd.buf = "40,5".into();
             app.layout.focus = Some(Pane::Flat(ViewKind::Top));
         }
         "camadas" => {

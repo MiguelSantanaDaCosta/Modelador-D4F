@@ -4820,3 +4820,22 @@ fn abrir_projeto_esta_no_topo_em_qualquer_aba_com_um_clique() {
         );
     }
 }
+
+/// P15: digitar uma medida mostra, na faixa de dicas, como ela será lida.
+#[test]
+fn faixa_de_dicas_mostra_a_leitura_da_medida_digitada() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.set_tool(Tool::Rect);
+    a.draft = Some((ViewKind::Top, Vec2::ZERO));
+    a.chrome.cmd.buf = "40,5".into();
+    let (t, _) = frame_at(&ctx, &mut a, 0.0, vec![]);
+    assert!(has(&t, "40 × 5 mm"), "{t:?}");
+    assert!(has(&t, "decimal é ponto"), "{t:?}");
+    a.chrome.cmd.buf = "40x5".into();
+    let (t, _) = frame_at(&ctx, &mut a, 0.1, vec![]);
+    assert!(has(&t, "40 × 5 mm") && !has(&t, "decimal é ponto"), "{t:?}");
+    a.chrome.cmd.buf.clear();
+    let (t, _) = frame_at(&ctx, &mut a, 0.2, vec![]);
+    assert!(!has(&t, "lido como") && has(&t, "40x20"), "{t:?}");
+}

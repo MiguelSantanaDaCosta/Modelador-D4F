@@ -4,7 +4,8 @@
 //! vai para um buffer mostrado na faixa de dicas e junto ao cursor. Enter (ou
 //! Espaço, quando o texto já é um comando) executa:
 //! - um atalho (`REC`, `C`, `L`, `ZE`, `U`…) troca a ferramenta ou age;
-//! - com um desenho em andamento, números são medidas (`40,20`, `15`, `10<45`).
+//! - com um desenho em andamento, números são medidas (`40,20`, `40;20`, `40x20`,
+//!   `15`, `10<45`); a faixa de dicas mostra como a medida será lida antes do Enter.
 
 use super::edicao::ModoEdicao;
 use super::*;
@@ -123,8 +124,13 @@ pub(crate) fn entrada(texto: &str) -> Option<Entrada> {
         None => (t, None),
     };
     e.ang = ang;
+    // "40x20" também separa largura e altura, mas o x precisa ter número dos dois lados
+    let m = medidas.trim();
+    if m.starts_with(['x', 'X']) || m.ends_with(['x', 'X']) {
+        return None;
+    }
     let mut nums = medidas
-        .split([',', ';', ' '])
+        .split([',', ';', 'x', 'X', ' '])
         .filter(|s| !s.is_empty())
         .map(|s| s.parse::<f32>().ok());
     e.a = nums.next()??;
@@ -136,6 +142,86 @@ pub(crate) fn entrada(texto: &str) -> Option<Entrada> {
         return None;
     }
     Some(e)
+}
+
+/// Em que a medida digitada vai ser usada (decide como ela é lida).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ContextoLeitura {
+    /// Sem desenho em andamento: `x,y` marca o primeiro ponto.
+    PontoInicial,
+    Retangulo,
+    Circulo,
+    Ranhura,
+    /// Polígono regular ou linha de construção: comprimento e ângulo.
+    Comprimento,
+    Polilinha,
+    /// Mover ou copiar com ponto base: deslocamento.
+    Deslocamento,
+    /// Deslocar, filete ou chanfro: um valor, com o nome dele.
+    Valor(&'static str),
+    Nenhum,
+}
+
+/// Número como se escreve na tela: sem zeros à toa, ponto como decimal.
+fn num(v: f32) -> String {
+    let t = format!("{v:.2}");
+    t.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+fn com_angulo(base: String, ang: Option<f32>) -> String {
+    match ang {
+        Some(a) => format!("{base} a {}°", num(a)),
+        None => base,
+    }
+}
+
+/// Como a medida digitada será lida, para mostrar antes do Enter. Função pura:
+/// `None` quando não há nada a dizer (buffer vazio, comando ou sem contexto).
+pub(crate) fn leitura(texto: &str, ctx: ContextoLeitura) -> Option<String> {
+    let t = texto.trim();
+    if t.is_empty() || ctx == ContextoLeitura::Nenhum || alias(t).is_some() {
+        return None;
+    }
+    let Some(e) = entrada(t) else {
+        let parece_medida = t.starts_with(|c: char| c.is_ascii_digit() || "#@-.".contains(c));
+        return parece_medida.then(|| "medida incompleta ou inválida".to_string());
+    };
+    if ctx != ContextoLeitura::PontoInicial
+        && ctx != ContextoLeitura::Deslocamento
+        && (e.a <= 0.0 || e.b.is_some_and(|b| b <= 0.0))
+    {
+        return Some("a medida precisa ser maior que zero".into());
+    }
+    Some(match ctx {
+        ContextoLeitura::PontoInicial => match e.b {
+            Some(y) if e.ang.is_none() => format!("ponto inicial ({}; {}) mm", num(e.a), num(y)),
+            _ => "digite o ponto inicial como x,y".into(),
+        },
+        ContextoLeitura::Retangulo => match e.b {
+            Some(h) => format!("{} × {} mm", num(e.a), num(h)),
+            None => format!("{} × {} mm (quadrado)", num(e.a), num(e.a)),
+        },
+        ContextoLeitura::Circulo if e.diametro => {
+            format!("diâmetro {} mm (raio {})", num(e.a), num(e.a / 2.0))
+        }
+        ContextoLeitura::Circulo => format!("raio {} mm", num(e.a)),
+        ContextoLeitura::Ranhura => {
+            let mut r = format!("comprimento {} mm", num(e.a));
+            if let Some(l) = e.b {
+                r += &format!(", largura {} mm", num(l));
+            }
+            com_angulo(r, e.ang)
+        }
+        ContextoLeitura::Comprimento => com_angulo(format!("{} mm", num(e.a)), e.ang),
+        ContextoLeitura::Polilinha => com_angulo(format!("próximo ponto a {} mm", num(e.a)), e.ang),
+        ContextoLeitura::Deslocamento => match (e.b, e.ang) {
+            (_, Some(_)) => com_angulo(format!("{} mm", num(e.a)), e.ang),
+            (Some(y), None) => format!("{} mm em X e {} mm em Y", num(e.a), num(y)),
+            (None, None) => format!("{} mm na direção do mouse", num(e.a)),
+        },
+        ContextoLeitura::Valor(nome) => format!("{nome} {} mm", num(e.a)),
+        ContextoLeitura::Nenhum => return None,
+    })
 }
 
 /// Estado da linha de comando (só interface; não entra no projeto).
@@ -220,7 +306,7 @@ impl App {
                             consumido = true;
                             continue;
                         }
-                        let numero = ch.is_ascii_digit() || ".,-<;".contains(ch);
+                        let numero = ch.is_ascii_digit() || ".,-<;xX".contains(ch);
                         let pega = !self.chrome.cmd.buf.is_empty()
                             || ch.is_alphabetic()
                             || ch == '#'
@@ -280,6 +366,44 @@ impl App {
         consumido
     }
 
+    /// Contexto em que a próxima medida digitada será usada.
+    pub(crate) fn contexto_leitura(&self) -> ContextoLeitura {
+        if let Some(m) = self.chrome.edit.modo {
+            return match m {
+                ModoEdicao::Mover | ModoEdicao::Copiar if self.chrome.edit.base.is_some() => {
+                    ContextoLeitura::Deslocamento
+                }
+                ModoEdicao::Deslocar => ContextoLeitura::Valor("distância"),
+                ModoEdicao::Filete => ContextoLeitura::Valor("raio"),
+                ModoEdicao::Chanfro => ContextoLeitura::Valor("chanfro de"),
+                _ => ContextoLeitura::Nenhum,
+            };
+        }
+        if self.poly.is_some() {
+            return ContextoLeitura::Polilinha;
+        }
+        if self.draft.is_some() {
+            return match self.tool {
+                Tool::Rect => ContextoLeitura::Retangulo,
+                Tool::Circle => ContextoLeitura::Circulo,
+                Tool::Slot => ContextoLeitura::Ranhura,
+                Tool::Polygon | Tool::Guide => ContextoLeitura::Comprimento,
+                _ => ContextoLeitura::Nenhum,
+            };
+        }
+        match self.tool {
+            Tool::Rect | Tool::Circle | Tool::Slot | Tool::Polygon | Tool::Guide | Tool::Poly => {
+                ContextoLeitura::PontoInicial
+            }
+            _ => ContextoLeitura::Nenhum,
+        }
+    }
+
+    /// Texto da leitura prévia do que está no buffer da linha de comando.
+    pub(crate) fn leitura_atual(&self) -> Option<String> {
+        leitura(&self.chrome.cmd.buf, self.contexto_leitura())
+    }
+
     /// Executa o texto do buffer.
     pub(crate) fn run_command(&mut self) {
         let texto = std::mem::take(&mut self.chrome.cmd.buf);
@@ -299,7 +423,7 @@ impl App {
             },
             None => {
                 self.status = format!(
-                    "Comando desconhecido: {texto}. Tente REC, C, L, SL, POL, ZE, U ou uma medida (ex.: 40,20)."
+                    "Comando desconhecido: {texto}. Tente REC, C, L, SL, POL, ZE, U ou uma medida (ex.: 40,20 ou 40x20)."
                 );
             }
         }
@@ -483,6 +607,96 @@ mod tests {
         assert!(entrada("abc").is_none());
         assert!(entrada("1,2,3").is_none());
         assert!(entrada("nan").is_none());
+    }
+
+    #[test]
+    fn x_e_ponto_e_virgula_separam_largura_e_altura() {
+        for t in ["40,20", "40;20", "40x20", "40X20", "40 20", " 40 x 20 "] {
+            let e = entrada(t).unwrap_or_else(|| panic!("{t}"));
+            assert_eq!((e.a, e.b), (40.0, Some(20.0)), "{t}");
+        }
+        assert_eq!(
+            entrada("40,5").unwrap().b,
+            Some(5.0),
+            "vírgula continua separando"
+        );
+        assert_eq!(entrada("40.5").unwrap().a, 40.5, "ponto é o decimal");
+        // x sem número dos dois lados, ou mais de dois valores, não vale
+        for t in ["40x", "x40", "1x2x3", "x"] {
+            assert!(entrada(t).is_none(), "{t}");
+        }
+        // comandos com x continuam sendo comandos
+        assert_eq!(alias("xl"), Some(Cmd::Guide));
+    }
+
+    #[test]
+    fn leitura_previa_da_medida_antes_do_enter() {
+        use ContextoLeitura::*;
+        // o caso do P15
+        assert_eq!(leitura("40,5", Retangulo).as_deref(), Some("40 × 5 mm"));
+        assert_eq!(leitura("40;5", Retangulo).as_deref(), Some("40 × 5 mm"));
+        assert_eq!(leitura("40x5", Retangulo).as_deref(), Some("40 × 5 mm"));
+        assert_eq!(
+            leitura("40.5", Retangulo).as_deref(),
+            Some("40.5 × 40.5 mm (quadrado)")
+        );
+        assert_eq!(leitura("40.5x5", Retangulo).as_deref(), Some("40.5 × 5 mm"));
+        let tabela = [
+            ("12", Circulo, "raio 12 mm"),
+            ("d 12", Circulo, "diâmetro 12 mm (raio 6)"),
+            ("30,6", Ranhura, "comprimento 30 mm, largura 6 mm"),
+            ("30<45", Ranhura, "comprimento 30 mm a 45°"),
+            ("25<90", Comprimento, "25 mm a 90°"),
+            ("10", Polilinha, "próximo ponto a 10 mm"),
+            ("#10,20", PontoInicial, "ponto inicial (10; 20) mm"),
+            ("5,3", Deslocamento, "5 mm em X e 3 mm em Y"),
+            ("5", Deslocamento, "5 mm na direção do mouse"),
+            ("2", Valor("raio"), "raio 2 mm"),
+        ];
+        for (t, c, esperado) in tabela {
+            assert_eq!(leitura(t, c).as_deref(), Some(esperado), "{t} em {c:?}");
+        }
+        // nada a dizer: vazio, comando, sem contexto
+        assert_eq!(leitura("", Retangulo), None);
+        assert_eq!(leitura("rec", Retangulo), None);
+        assert_eq!(leitura("40,5", Nenhum), None);
+        // inválidas
+        assert_eq!(
+            leitura("40x", Retangulo).as_deref(),
+            Some("medida incompleta ou inválida")
+        );
+        assert_eq!(
+            leitura("0,5", Retangulo).as_deref(),
+            Some("a medida precisa ser maior que zero")
+        );
+    }
+
+    #[test]
+    fn leitura_segue_o_estado_do_desenho() {
+        let mut a = desenho(Tool::Rect);
+        assert_eq!(a.contexto_leitura(), ContextoLeitura::PontoInicial);
+        corre(&mut a, "#10,10");
+        assert_eq!(a.contexto_leitura(), ContextoLeitura::Retangulo);
+        a.chrome.cmd.buf = "40,5".into();
+        assert_eq!(a.leitura_atual().as_deref(), Some("40 × 5 mm"));
+        let mut b = desenho(Tool::Select);
+        b.chrome.cmd.buf = "40,5".into();
+        assert_eq!(b.leitura_atual(), None);
+    }
+
+    #[test]
+    fn medida_com_x_desenha_o_retangulo() {
+        let mut a = desenho(Tool::Rect);
+        corre(&mut a, "#0,0");
+        a.chrome.cmd.cursor = Vec2::new(5.0, 5.0);
+        let n = a.sk.view(ViewKind::Top).len();
+        corre(&mut a, "40x20");
+        match &a.sk.view(ViewKind::Top)[n].geom {
+            Geometry::Rect { min, max, .. } => {
+                assert_eq!((*min, *max), (Vec2::new(0.0, 0.0), Vec2::new(40.0, 20.0)));
+            }
+            g => panic!("{g:?}"),
+        }
     }
 
     fn desenho(tool: Tool) -> App {

@@ -190,7 +190,7 @@ VARIÁVEIS DE AMBIENTE
 NA JANELA
   F1 ou o botão Ajuda abre a ajuda rápida com atalhos e roteiro de uso.
   Digite comandos no teclado (Enter executa), como no AutoCAD:
-{comandos}  Com um desenho em andamento, digite medidas: 40,20 · 15 · 10<45 · D 12.
+{comandos}  Com um desenho em andamento, digite medidas: 40,20 · 40x20 · 15 · 10<45 · D 12 (decimal é ponto).
   Esc cancela. Enter sozinho repete o último comando.
 
 DADOS

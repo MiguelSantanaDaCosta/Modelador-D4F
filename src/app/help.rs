@@ -38,7 +38,7 @@ pub(crate) const SHORTCUTS: [(&str, &str); 15] = [
         "Linha de comando: troca a ferramenta. Enter sozinho repete o último comando",
     ),
     (
-        "Digitar medidas (40,20 · 15 · 10<45 · D 12)",
+        "Digitar medidas (40,20 · 40x20 · 15 · 10<45 · D 12); a faixa mostra como foi lida",
         "Com um desenho em andamento: largura,altura · raio · comprimento<ângulo · diâmetro. #x,y marca o ponto inicial",
     ),
     (
