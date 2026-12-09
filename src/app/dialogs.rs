@@ -39,6 +39,8 @@ impl DialogTarget {
     }
 
     /// Nome do filtro e extensões aceitas (vazio = pasta).
+    /// Nos testes o seletor do sistema não abre, então ninguém chama.
+    #[cfg_attr(test, allow(dead_code))]
     fn filter(self) -> (&'static str, &'static [&'static str]) {
         match self {
             DialogTarget::Model3D => ("Modelos 3D (STL, OBJ, FreeCAD)", &["stl", "obj", "fcstd"]),
@@ -91,6 +93,10 @@ impl App {
             .map(|n| n.to_string_lossy().to_string());
         let (tx, rx) = mpsc::channel();
         let ctx = ctx.clone();
+        // nos testes nunca se abre janela do sistema: o diálogo fica pendente
+        #[cfg(test)]
+        let _ = (&start, &save_name, &ctx);
+        #[cfg(not(test))]
         std::thread::spawn(move || {
             let mut d = rfd::FileDialog::new().set_title(target.title());
             let (nome, exts) = target.filter();
@@ -113,6 +119,8 @@ impl App {
             let _ = tx.send(r);
             ctx.request_repaint();
         });
+        #[cfg(test)]
+        std::mem::forget(tx); // canal aberto: o diálogo fica pendente
         self.dialog = Some(PendingDialog { target, rx });
         self.status = format!(
             "{}: escolha o arquivo na janela do sistema.",

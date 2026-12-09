@@ -266,13 +266,9 @@ fn clicar_na_barra_de_comandos_muda_a_ferramenta() {
     // Os botões ficam logo abaixo das abas; varre uma linha de pontos e confere
     // que algum clique troca a ferramenta.
     a.set_tool(Tool::Select);
-    // a barra começa recolhida: clicar na aba ativa a abre (aqui, Esboço)
+    // a barra agora abre aberta (P3): basta mostrar a aba Esboço, sem clicar nela
     a.select_ribbon_tab(RibbonTab::Sketch);
-    frame(&ctx, &mut a, vec![]);
-    let aba = Pos2::new(80.0 + 2.0 * 88.0, 16.0); // Esboço é a 3ª aba
-    frame(&ctx, &mut a, vec![egui::Event::PointerMoved(aba)]);
-    frame(&ctx, &mut a, vec![press(aba, true)]);
-    frame(&ctx, &mut a, vec![press(aba, false)]);
+    assert!(a.chrome.ribbon_open, "a barra começa aberta");
     frame(&ctx, &mut a, vec![]);
     let y = 70.0;
     let mut trocou = false;
@@ -4346,11 +4342,13 @@ fn painel_lateral_nao_cresce_com_o_conteudo() {
 }
 
 /// Clicar na aba ativa da barra de comandos recolhe; clicar de novo abre.
+/// (A barra começa aberta desde o P3; este teste media o contrário.)
 #[test]
 fn clicar_na_aba_ativa_recolhe_a_barra() {
     let mut a = app();
     let ctx = egui::Context::default();
     a.select_ribbon_tab(RibbonTab::Components);
+    assert!(a.chrome.ribbon_open, "começa aberta");
     frame(&ctx, &mut a, vec![]);
     let aba = Pos2::new(80.0, 16.0); // 1ª aba: Componentes (ativa)
     let clique = |a: &mut App, ctx: &egui::Context| {
@@ -4360,14 +4358,17 @@ fn clicar_na_aba_ativa_recolhe_a_barra() {
         frame(ctx, a, vec![]);
     };
     let altura = |a: &App| a.layout_area.min.y;
-    let fechada = altura(&a);
-    clique(&mut a, &ctx); // abre
     let aberta = altura(&a);
-    assert!(aberta > fechada + 20.0, "abriu: {fechada} -> {aberta}");
     clique(&mut a, &ctx); // mesma aba de novo: recolhe
+    let fechada = altura(&a);
     assert!(
-        altura(&a) < aberta - 60.0 && !a.chrome.ribbon_open,
-        "recolheu: {}",
+        fechada < aberta - 60.0 && !a.chrome.ribbon_open,
+        "recolheu: {aberta} -> {fechada}"
+    );
+    clique(&mut a, &ctx); // abre de novo
+    assert!(
+        altura(&a) > fechada + 20.0 && a.chrome.ribbon_open,
+        "abriu: {fechada} -> {}",
         altura(&a)
     );
 }
@@ -4483,7 +4484,7 @@ fn programa_abre_no_primeiro_passo_do_fluxo() {
     a.aba_inicial();
     assert_eq!(a.ribbon, RibbonTab::Components);
     assert_eq!(a.tab, Tab::Fritz);
-    assert!(!a.chrome.ribbon_open);
+    assert!(a.chrome.ribbon_open, "a barra de comandos abre aberta (P3)");
 }
 
 /// S-14: salvar ou exportar por cima de um arquivo que já existia pergunta antes;
@@ -4783,4 +4784,39 @@ fn caixa_acompanha_o_contorno_da_placa_no_solido() {
         s_r.volume()
     );
     assert!(s_l.volume() > 1000.0);
+}
+
+/// P9: Abrir projeto fica no topo, em qualquer aba, e um clique abre o seletor.
+#[test]
+fn abrir_projeto_esta_no_topo_em_qualquer_aba_com_um_clique() {
+    for ribbon in RibbonTab::ALL {
+        let mut a = app();
+        let tmp = std::env::temp_dir().join(format!("m3d_p9_{ribbon:?}.json"));
+        a.project_path = tmp.to_string_lossy().into();
+        let _ = std::fs::remove_file(&tmp);
+        let ctx = egui::Context::default();
+        a.select_ribbon_tab(ribbon);
+        frame(&ctx, &mut a, vec![]);
+        // varre os ícones rápidos, à esquerda de Formas e Ajuda (a partir de x = 1280
+        // numa janela de 1400 px; clicar neles abriria a ajuda)
+        let mut achou = false;
+        let mut x = 1272.0;
+        while x > 1100.0 && !achou {
+            let p = Pos2::new(x, 16.0);
+            frame(&ctx, &mut a, vec![egui::Event::PointerMoved(p)]);
+            frame(&ctx, &mut a, vec![press(p, true)]);
+            frame(&ctx, &mut a, vec![press(p, false)]);
+            frame(&ctx, &mut a, vec![]);
+            achou = a
+                .dialog
+                .as_ref()
+                .is_some_and(|d| d.target == dialogs::DialogTarget::ProjectOpen);
+            x -= 4.0;
+        }
+        let _ = std::fs::remove_file(&tmp);
+        assert!(
+            achou,
+            "{ribbon:?}: um clique no topo deveria abrir o seletor de projeto"
+        );
+    }
 }

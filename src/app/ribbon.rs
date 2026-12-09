@@ -106,10 +106,10 @@ impl App {
     }
 
     /// Estado ao abrir o programa: no primeiro passo do fluxo (Componentes),
-    /// com a barra recolhida.
+    /// com a barra de comandos aberta (quem começa vê as ferramentas).
     pub(crate) fn aba_inicial(&mut self) {
         self.select_ribbon_tab(RibbonTab::Components);
-        self.chrome.ribbon_open = false;
+        self.chrome.ribbon_open = true;
     }
 
     /// Clicar numa aba: abre a barra nela; clicar de novo na ativa recolhe a barra.
@@ -138,7 +138,7 @@ impl App {
 
     /// Barra superior: abas, acesso rápido e comandos da aba ativa.
     pub(crate) fn ribbon_bar(&mut self, ui: &mut Ui) {
-        let mut open = self.chrome.ribbon_open; // recolhida por padrão: mais espaço para o desenho
+        let mut open = self.chrome.ribbon_open;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             if ui
@@ -187,6 +187,18 @@ impl App {
                 }
                 if icon_button(ui, Icon::Save, "Salvar projeto (Ctrl+S)", true).clicked() {
                     self.save_project();
+                }
+                // Abrir fica sempre à vista, em qualquer aba: um clique abre o seletor
+                if icon_button(
+                    ui,
+                    Icon::Open,
+                    "Abrir projeto: escolhe o arquivo na janela do sistema",
+                    self.dialog.is_none(),
+                )
+                .clicked()
+                {
+                    let ctx = ui.ctx().clone();
+                    self.browse(&ctx, super::dialogs::DialogTarget::ProjectOpen);
                 }
                 if icon_button(
                     ui,

@@ -23,7 +23,7 @@ A janela padrão tem 1500 por 900 pixels e usa tema escuro. Toda a interface é 
 ## 1. Princípios de design
 
 - **Fluxo guiado, uso livre.** As abas da barra seguem as etapas do trabalho (Componentes, Caixa, Esboço, Recursos, Avaliar, Imprimir), mas nada impede de ir direto a qualquer uma.
-- **O desenho manda.** A barra de comandos começa recolhida para dar o máximo de espaço às vistas. Clicar numa aba a abre; clicar de novo na aba ativa a recolhe.
+- **Ferramentas à vista, desenho em primeiro lugar.** A barra de comandos começa aberta, para quem está começando ver as ferramentas. Quem quiser mais espaço para as vistas recolhe a barra: clicar de novo na aba ativa (ou na seta) a recolhe.
 - **Clicar de novo desliga.** Ferramenta ativa, aba ativa, forma selecionada: um segundo clique tira a seleção.
 - **Três vistas mais o 3D, sempre juntas.** O 3D só aparece quando as vistas desenhadas bastam para defini-lo.
 - **Texto onde o ícone não basta.** Todo botão grande tem ícone e nome; a dica completa aparece ao passar o mouse.
@@ -74,7 +74,7 @@ Tabela: Regiões do mapa da tela
 |---|---|---|---|
 | 1 | Abas da barra | topo, à esquerda | botão de recolher/abrir (triângulo) e as seis abas |
 | 2 | Atalhos | topo, à direita | Desfazer, Refazer, Salvar, **Formas** (mostra/oculta o painel da direita) e **Ajuda** |
-| 3 | Barra de comandos | abaixo das abas | botões em grupos da aba ativa; fica recolhida por padrão |
+| 3 | Barra de comandos | abaixo das abas | botões em grupos da aba ativa; começa aberta; pode ser recolhida |
 | 4 | Painel lateral esquerdo | esquerda | árvore de recursos, propriedades e o conteúdo da aba lateral |
 | 5 | Faixa de fluxo | topo da área central | etapas 1 a 4 e o botão "Próximo" |
 | 6 | Barra de vistas | abaixo do fluxo | botões Superior, 3D, Frontal, Lateral, menus Layout, Perspectiva, Legenda e "Todas" |
@@ -91,7 +91,7 @@ A seta à esquerda (triângulo para baixo = aberta, para a direita = recolhida) 
 
 - Clicar numa aba abre a barra nela e troca o conteúdo do painel lateral.
 - Clicar de novo na aba ativa recolhe a barra.
-- Na região 2: **Desfazer** e **Refazer** (com o nome da ação na dica), **Salvar** (Ctrl+S), **Formas** e **? Ajuda** (F1).
+- Na região 2: **Desfazer** e **Refazer** (com o nome da ação na dica), **Salvar** (Ctrl+S), **Abrir projeto** (ícone de pasta, abre o seletor de arquivos em qualquer aba), **Formas** e **? Ajuda** (F1).
 
 ## 4. Barra de comandos (região 3): botões e ícones por aba
 
@@ -221,7 +221,7 @@ Tabela: Onde cada ícone aparece
 | `Undo` | Desfazer (região 2) |
 | `Redo` | Refazer (região 2) |
 | `Save` | Salvar (região 2 e aba Imprimir) |
-| `Open` | Abrir projeto |
+| `Open` | Abrir projeto: no acesso rápido do topo (seletor de arquivos, em qualquer aba) e na aba Imprimir (abre o caminho digitado) |
 | `HoleOnFace` | Furo/corte na face |
 | `Text` | acabamento de texto |
 | `Vent` | acabamento de ventilação |

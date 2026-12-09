@@ -35,7 +35,7 @@ pub(crate) const CENARIOS: &[(&str, &str, &str)] = &[
     (
         "inicio",
         "Tela inicial",
-        "Ao abrir, a barra de comandos fica recolhida para dar espaço ao desenho. Clique numa aba (Componentes, Caixa, Esboço, Recursos, Avaliar, Imprimir) para abri-la; clicar de novo na aba ativa recolhe. As abas seguem o fluxo: Componentes, Caixa, Detalhes e Imprimir.",
+        "Ao abrir, a barra de comandos já aparece aberta, com os botões da aba Componentes. Clique noutra aba (Caixa, Esboço, Recursos, Avaliar, Imprimir) para trocar; clicar de novo na aba ativa recolhe a barra e libera espaço para o desenho. O ícone de pasta, no canto superior direito, abre um projeto em qualquer aba. As abas seguem o fluxo: Componentes, Caixa, Detalhes e Imprimir.",
     ),
     (
         "barra-componentes",
