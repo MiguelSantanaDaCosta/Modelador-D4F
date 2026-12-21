@@ -523,5 +523,8 @@ autocontidos.
 
 ## Licença
 
-Duplo licenciamento, à sua escolha: [MIT](LICENSE-MIT) ou [Apache-2.0](LICENSE-APACHE).
+Copyright © 2026 Miguel Santana. Duplo licenciamento, à sua escolha:
+[MIT](LICENSE-MIT) ou [Apache-2.0](LICENSE-APACHE) (aviso em [NOTICE](NOTICE)).
+Ao enviar uma contribuição (pull request), você concorda em licenciá-la sob
+esses mesmos termos. Componentes de terceiros: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 Vulnerabilidades: veja [SECURITY.md](SECURITY.md). Histórico: [CHANGELOG.md](CHANGELOG.md).

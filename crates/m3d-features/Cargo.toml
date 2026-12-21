@@ -3,6 +3,7 @@ name = "m3d-features"
 version = "0.1.0"
 edition = "2024"
 description = "Regras de negócio do Modelador 3D: gerador de caixa, importação Fritzing e impressão (sem interface)"
+authors = ["Miguel Santana"]
 license = "MIT OR Apache-2.0"
 publish = false
 
