@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Geometria pura do Modelador 3D: esboços, sólidos (CSG), espessura, tarefas e leitura segura de arquivos"
 authors = ["Miguel Santana"]
+repository = "https://github.com/MiguelSantanaDaCosta/Modelador-D4F"
 license = "MIT OR Apache-2.0"
 publish = false
 

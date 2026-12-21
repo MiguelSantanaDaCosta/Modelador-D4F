@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Cena do Modelador 3D: moldes, objetos importados, cortes, acabamentos e o leitor de FCStd"
 authors = ["Miguel Santana"]
+repository = "https://github.com/MiguelSantanaDaCosta/Modelador-D4F"
 license = "MIT OR Apache-2.0"
 publish = false
 

@@ -17,3 +17,6 @@ estrutura*.xz
 
 # Cópia bruta das conversas (pode ter dados pessoais)
 /docs/sessoes/historico/
+
+# PDF de avaliação local (não faz parte do repositório)
+/docs/Modelador 3D avaliacao de interface.pdf
